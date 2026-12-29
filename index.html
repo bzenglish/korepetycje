@@ -174,6 +174,23 @@ legend{font-weight:700;padding:0 .3rem}
 .lock{position:fixed;inset:0;background:var(--bg);z-index:300;display:flex;align-items:center;justify-content:center;padding:1rem}
 .lock form,.lock .lockbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:1.5rem;max-width:380px;width:100%}
 .lock input{width:100%;padding:.6rem;border:1px solid #d1d5db;border-radius:8px;margin:.5rem 0}
+/* pomoc: dymek „?” i okno z instrukcją (README.md) */
+.tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;border-radius:50%;background:var(--primary,#4f46e5);color:#fff;font-size:.75rem;font-weight:700;border:0;cursor:pointer;vertical-align:middle;margin-left:.3rem;padding:0}
+.tip::after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);width:min(280px,80vw);background:#111827;color:#fff;font-weight:400;font-size:.8rem;line-height:1.35;text-align:left;padding:.55rem .7rem;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:0;visibility:hidden;transition:opacity .15s;z-index:5;white-space:normal}
+.tip:hover::after,.tip:focus::after{opacity:1;visibility:visible}
+.helplink{display:flex;align-items:center;gap:.5rem;width:100%;margin-top:.8rem;padding:.6rem .8rem;border:1px dashed #c7d2fe;border-radius:10px;background:#eef2ff;color:#3730a3;font:inherit;font-size:.9rem;text-align:left;cursor:pointer}
+.helplink:hover{background:#e0e7ff}
+.helpbg{position:fixed;inset:0;background:rgba(17,24,39,.5);z-index:400;display:flex;justify-content:center;align-items:flex-start;padding:3vh .6rem}
+.helpbox{background:#fff;border-radius:14px;width:100%;max-width:760px;max-height:94vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.helphead{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.8rem 1rem;border-bottom:1px solid var(--line)}
+.helphead h2{margin:0;font-size:1.1rem}
+.helpbody{overflow-y:auto;padding:.4rem 1.2rem 1.4rem;-webkit-overflow-scrolling:touch;font-size:.95rem;line-height:1.5}
+.helpbody h1{font-size:1.4rem;margin:1rem 0 .4rem}.helpbody h2{font-size:1.2rem;margin:1.4rem 0 .4rem;padding-top:.6rem;border-top:1px solid var(--line)}.helpbody h3{font-size:1.05rem;margin:1.1rem 0 .3rem}
+.helpbody ul,.helpbody ol{padding-left:1.3rem;margin:.3rem 0}.helpbody li{margin:.2rem 0}
+.helpbody table{border-collapse:collapse;margin:.5rem 0;font-size:.88rem;width:100%}.helpbody td,.helpbody th{border:1px solid var(--line);padding:.3rem .5rem;text-align:left;vertical-align:top}.helpbody th{background:#f9fafb}
+.helpbody code{background:#f3f4f6;padding:.05rem .3rem;border-radius:4px;font-size:.88em}
+.helpbody hr{border:0;border-top:1px solid var(--line);margin:1rem 0}
+.helpbody .focus{background:#fef9c3;border-radius:6px;box-shadow:0 0 0 6px #fef9c3}
 .err{color:var(--danger);font-size:.9rem;min-height:1.2em}
 .sec{margin-bottom:1rem}
 .sec p{margin:.3rem 0 .6rem}
@@ -699,9 +716,11 @@ function dbxSetup(err){
       <p class="hint" style="margin-top:.8rem">Klucz aplikacji Dropbox na tym urządzeniu: <code>${esc(key)}</code> – musi być taki sam jak w Twoim panelu Dropbox (Poświadczenia → Klucz).</p>
       <details style="margin-top:.4rem"><summary class="small">Zmień klucz aplikacji Dropbox</summary><button class="btn sm" type="button" id="dsReset" style="margin-top:.5rem">Wpisz inny klucz</button></details>`
     : `
-      <p><b>Pierwsza konfiguracja.</b> Wklej <b>klucz aplikacji</b> (App key) z ustawień aplikacji w Dropbox – instrukcja jest w pliku INSTRUKCJA-DROPBOX.txt, krok 2.</p>
-      <form class="form" id="dsKey"><label>Klucz aplikacji Dropbox (App key)<input name="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="np. a1b2c3d4e5f6g7h"></label><button class="btn primary" style="width:100%;justify-content:center;margin-top:.5rem">Zapisz klucz</button></form>
-      <div class="err" id="dsErr"></div>`}`);
+      <p><b>Pierwsza konfiguracja.</b> Wklej <b>klucz aplikacji</b> (App key) ze swojej aplikacji w Dropbox.</p>
+      <form class="form" id="dsKey"><label><span style="display:flex;align-items:center;gap:.1rem">Klucz aplikacji Dropbox (App key)<button type="button" class="tip" data-help="dropbox" aria-label="Pomoc: skąd wziąć klucz" data-tip="Klucz znajdziesz w Dropbox: dropbox.com/developers/apps → Twoja aplikacja Korepetycje → w menu po lewej „Poświadczenia” → kolumna „Klucz” (ok. 15 małych liter i cyfr). NIE wklejaj „Klucza tajnego” (App secret). Kliknij, aby zobaczyć pełną instrukcję.">?</button></span><input name="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="np. a1b2c3d4e5f6g7h"></label><button class="btn primary" style="width:100%;justify-content:center;margin-top:.5rem">Zapisz klucz</button></form>
+      <div class="err" id="dsErr"></div>`}
+    <button type="button" class="helplink" data-help="${key ? 'connect' : 'dropbox'}"><span style="font-size:1.2rem">📖</span><span><b>${key ? 'Instrukcja łączenia z Dropbox' : 'Nie masz klucza? Instrukcja krok po kroku'}</b><br><span class="small">${key ? 'otwiera się tutaj, bez szukania' : 'jak utworzyć aplikację w Dropbox i skopiować klucz'}</span></span></button>`);
+  $$('[data-help]', b).forEach(x => x.onclick = () => showHelp(x.dataset.help));
   const errEl = $('#dsErr', b);
   if (!key){
     $('#dsKey', b).onsubmit = e => { e.preventDefault(); const k = e.target.elements.k.value.trim(); if (!/^[a-z0-9]{8,32}$/i.test(k)){ errEl.textContent = 'To nie wygląda na klucz aplikacji – skopiuj pole „App key” z Dropbox.'; return; } localStorage.setItem(DK.key, k); dbxSetup(); };
@@ -716,6 +735,92 @@ function dbxSetup(err){
   };
   $('#dsReset', b).onclick = () => { if (!confirm('Usunąć zapisany klucz aplikacji z tego urządzenia?')) return; localStorage.removeItem(DK.key); localStorage.removeItem(DK.auth); dbxSetup(); };
 }
+/* ---- pomoc: README.md w okienku ---- */
+function mdToHtml(src){
+  const inline = s => esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,;:])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  const lines = src.replace(/\r/g, '').split('\n'), out = []; let i = 0, para = [];
+  const flush = () => { if (para.length){ out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
+  const slug = t => t.toLowerCase().replace(/[^a-z0-9ąćęłńóśźż]+/g, '-').replace(/^-|-$/g, '');
+  while (i < lines.length){
+    const l = lines[i];
+    if (!l.trim()){ flush(); i++; continue; }
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)$/))){ flush(); const n = m[1].length; out.push(`<h${n} id="h-${slug(m[2])}">${inline(m[2])}</h${n}>`); i++; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)){ flush(); out.push('<hr>'); i++; continue; }
+    if (/^\s*\|/.test(l)){
+      flush(); const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])){ rows.push(lines[i].trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())); i++; }
+      const body = rows.filter(r => !r.every(c => /^:?-{2,}:?$/.test(c)));
+      out.push('<table>' + body.map((r, k) => '<tr>' + r.map(c => (k ? '<td>' : '<th>') + inline(c) + (k ? '</td>' : '</th>')).join('') + '</tr>').join('') + '</table>');
+      continue;
+    }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)){
+      flush();
+      // lista (także zagnieżdżona przez wcięcie)
+      const stack = [], isItem = s => /^\s*([-*]|\d+\.)\s+/.test(s), isInd = s => /^\s{2,}\S/.test(s);
+      while (i < lines.length){
+        const t = lines[i];
+        if (!t.trim()){ // pusta linia: lista trwa dalej, jeśli dalej jest wcięta treść albo kolejny punkt
+          let j = i + 1; while (j < lines.length && !lines[j].trim()) j++;
+          if (j < lines.length && (isInd(lines[j]) || isItem(lines[j]))){ i = j; continue; }
+          break;
+        }
+        const ind = t.match(/^\s*/)[0].length, lm = t.match(/^\s*([-*]|\d+\.)\s+(.*)$/);
+        if (!lm){
+          if (!isInd(t)) break;
+          if (/^\s*\|/.test(t)){ // tabela wewnątrz punktu
+            const rows = [];
+            while (i < lines.length && /^\s*\|/.test(lines[i])){ rows.push(lines[i].trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())); i++; }
+            const body = rows.filter(r => !r.every(c => /^:?-{2,}:?$/.test(c)));
+            out.push('<table>' + body.map((r, k) => '<tr>' + r.map(c => (k ? '<td>' : '<th>') + inline(c) + (k ? '</td>' : '</th>')).join('') + '</tr>').join('') + '</table>');
+            continue;
+          }
+          out.push('<div style="margin-top:.35rem">' + inline(t.trim()) + '</div>'); i++; continue; // ciąg dalszy punktu
+        }
+        const tag = /\d/.test(lm[1]) ? 'ol' : 'ul';
+        while (stack.length && ind < stack[stack.length - 1].ind){ out.push('</li></' + stack.pop().tag + '>'); }
+        if (!stack.length || ind > stack[stack.length - 1].ind){ out.push('<' + tag + (tag === 'ol' && parseInt(lm[1]) > 1 ? ' start="' + parseInt(lm[1]) + '"' : '') + '>'); stack.push({ind, tag}); }
+        else out.push('</li>');
+        out.push('<li>' + inline(lm[2])); i++;
+      }
+      while (stack.length) out.push('</li></' + stack.pop().tag + '>');
+      continue;
+    }
+    para.push(l.trim()); i++;
+  }
+  flush(); return out.join('');
+}
+async function loadReadme(){
+  const urls = ['README.md'];
+  const gh = location.hostname.match(/^([^.]+)\.github\.io$/i), repo = location.pathname.split('/').filter(Boolean)[0];
+  if (gh && repo && !/\./.test(repo)) urls.push(`https://raw.githubusercontent.com/${gh[1]}/${repo}/main/README.md`);
+  for (const u of urls){
+    try { const r = await fetch(u, {cache: 'no-cache'}); if (r.ok){ const t = await r.text(); if (/^#\s/m.test(t) && !/^\s*</.test(t)) return t; } } catch {}
+  }
+  return null;
+}
+async function showHelp(section){
+  const old = $('#helpBg'); if (old) old.remove();
+  const bg = document.createElement('div'); bg.className = 'helpbg'; bg.id = 'helpBg';
+  bg.innerHTML = `<div class="helpbox" role="dialog" aria-modal="true" aria-label="Instrukcja"><div class="helphead"><h2>📖 Instrukcja</h2><button class="btn sm" type="button" id="helpClose">✕ Zamknij</button></div><div class="helpbody" id="helpBody"><p class="muted">Wczytuję instrukcję…</p></div></div>`;
+  document.body.appendChild(bg);
+  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  bg.addEventListener('click', e => { if (e.target === bg) close(); });
+  $('#helpClose', bg).onclick = close;
+  const body = $('#helpBody', bg), md = await loadReadme();
+  if (!md){ body.innerHTML = '<p>Nie udało się wczytać instrukcji (brak internetu albo brak pliku README.md na stronie).</p><p><b>W skrócie – skąd wziąć klucz:</b></p><ol><li>Wejdź na <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a> → „Utwórz aplikację”: „Scoped access”, „App folder”, nazwa np. Korepetycje-XY-2027.</li><li>Zakładka „Uprawnienia”: zaznacz files.metadata.read, files.content.write, files.content.read → na dole „Prześlij”.</li><li>W menu po lewej „Poświadczenia” → skopiuj wartość z kolumny „Klucz”.</li></ol>'; return; }
+  body.innerHTML = mdToHtml(md);
+  const want = section === 'connect' ? /pierwsze uruchomienie/i : /utwórz własną/i;
+  const h = $$('h2,h3', body).find(x => want.test(x.textContent));
+  if (h){ h.classList.add('focus'); body.scrollTop = h.offsetTop - body.offsetTop - 8; }
+}
+
 async function dbxUnlock(text, after){
   const obj = JSON.parse(text);
   const done = (txt, key, salt) => { cryptoKey = key; cryptoSalt = salt; db = migrate(JSON.parse(txt)); startApp(); if (after) after(); };
@@ -1145,8 +1250,8 @@ VIEWS.ustawienia = () => {
       </form></div>
     <div class="card sec"><h2>Hasło i ochrona danych (RODO)</h2>
       ${cryptoOK() ? (cryptoKey ? `<p>🔒 <b>Hasło jest włączone.</b> Dane w przeglądarce są zaszyfrowane (AES-256).</p>
-        <form class="form" id="lockSet"><label>Blokuj automatycznie po (minutach bezczynności, 0 = nigdy)<input type="number" name="m" min="0" max="240" value="${S.autoLockMin}"></label></form>
-        <div class="btns" style="margin-top:.6rem"><button class="btn" data-act="lockNow">Zablokuj teraz</button><button class="btn" data-act="changePassword">Zmień hasło</button>${DBX ? (keyRemembered ? `<button class="btn" data-act="dbxForgetPw">Zapomnij hasło na tym urządzeniu</button>` : "") : `<button class="btn danger" data-act="removePassword">Wyłącz hasło</button>`}</div>${DBX ? `<p class="hint">W wersji z Dropbox hasło jest obowiązkowe. ${keyRemembered ? "Hasło jest zapamiętane na tym urządzeniu – aplikacja otwiera się bez pytania o nie." : "Hasło nie jest zapamiętane na tym urządzeniu."}</p>` : ""}`
+        <form class="form" id="lockSet"><label>Blokuj automatycznie po (minutach bezczynności, 0 = nigdy)<input type="number" name="m" min="0" max="240" value="${S.autoLockMin}" ${keyRemembered ? 'disabled' : ''}></label></form>${keyRemembered ? `<div class="banner warnb" style="margin:.4rem 0"><span>⚠ <b>Automatyczna blokada jest wyłączona na tym urządzeniu</b>, bo hasło jest tu zapamiętane – aplikacja i tak otwierałaby się bez hasła. Jeśli chcesz, żeby po ${S.autoLockMin || 15} min bezczynności aplikacja pytała o hasło, kliknij niżej <b>„Zapomnij hasło na tym urządzeniu”</b>.</span></div>` : (S.autoLockMin > 0 ? `<p class="hint">Po ${S.autoLockMin} min bez dotykania aplikacji zablokuje się i zapyta o hasło.</p>` : '')}
+        <div class="btns" style="margin-top:.6rem"><button class="btn" data-act="lockNow">Zablokuj teraz</button><button class="btn" data-act="changePassword">Zmień hasło</button>${DBX ? (keyRemembered ? `<button class="btn" data-act="dbxForgetPw">Zapomnij hasło na tym urządzeniu</button>` : "") : `<button class="btn danger" data-act="removePassword">Wyłącz hasło</button>`}</div>${DBX ? `<p class="hint">W wersji z Dropbox hasło jest obowiązkowe. ${keyRemembered ? "Hasło jest zapamiętane na tym urządzeniu – aplikacja otwiera się bez pytania o nie (dlatego automatyczna blokada tu nie działa)." : "Hasło nie jest zapamiętane na tym urządzeniu."}</p>` : ""}`
         : `<p>🔓 Hasło jest wyłączone. Włącz je, jeśli z komputera korzysta ktoś jeszcze – dane uczniów zostaną zaszyfrowane.</p><button class="btn primary" data-act="setPassword">Ustaw hasło</button>`)
         : '<p class="warn">Ta przeglądarka nie obsługuje szyfrowania. Użyj Chrome lub Edge.</p>'}
       <details style="margin-top:.8rem"><summary><b>Jak aplikacja dba o dane uczniów</b></summary>
