@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Korepetycje</title>
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Korepetycje">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikona.png">
+<link rel="icon" type="image/png" href="ikona.png">
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+  --brand:#4f46e5; --brand2:#eef2ff; --danger:#b91c1c; --ok:#15803d;
+  --radius:12px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+a{color:var(--brand)}
+h1{font-size:1.5rem;margin:0 0 .25rem}
+h2{font-size:1.15rem;margin:0 0 .6rem}
+h3{font-size:1rem;margin:1rem 0 .5rem}
+button,input,select,textarea{font:inherit;color:inherit}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.hint{font-size:.85rem;color:var(--muted);margin:.3rem 0}
+.warn{color:#b45309}
+/* layout */
+.top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:1rem;padding:.6rem 1rem}
+.logo{font-weight:700;font-size:1.15rem;color:var(--brand);text-decoration:none;white-space:nowrap}
+.search{flex:1;max-width:420px}
+.search input{width:100%;padding:.5rem .8rem;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+nav.main{display:flex;gap:.25rem}
+nav.main a{padding:.45rem .8rem;border-radius:8px;text-decoration:none;color:var(--ink);white-space:nowrap}
+nav.main a.on{background:var(--brand2);color:var(--brand);font-weight:600}
+nav.main a .ic{margin-right:.3rem}
+main{max-width:1200px;margin:0 auto;padding:1rem}
+.page-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1rem}
+.card > h2{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin-bottom:1rem}
+.tile{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:.8rem 1rem}
+.tile b{display:block;font-size:1.35rem}
+.tile span{color:var(--muted);font-size:.85rem}
+.banner{border-radius:var(--radius);padding:.8rem 1rem;margin-bottom:1rem;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between}
+#srvbar:empty{display:none}
+#srvbar .banner{margin-bottom:0;margin-top:0}
+#srvbar .banner + .banner{margin-top:.6rem}
+.banner.info{background:#eef2ff;border:1px solid #c7d2fe}
+.banner.warnb{background:#fffbeb;border:1px solid #fde68a}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:.3rem;padding:.5rem .9rem;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{background:#f9fafb}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:#4338ca}
+.btn.danger{color:var(--danger);border-color:#fecaca}
+.btn.danger.solid{background:var(--danger);color:#fff}
+.btn.sm{padding:.3rem .6rem;font-size:.85rem}
+.btns{display:flex;flex-wrap:wrap;gap:.5rem}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:.45rem .8rem;cursor:pointer}
+.seg button.on{background:var(--brand);color:#fff}
+/* pills */
+.pill{display:inline-block;padding:.1rem .55rem;border-radius:999px;font-size:.78rem;font-weight:600;background:var(--bg2,#f3f4f6);color:var(--c,#374151);white-space:nowrap;border:1px solid transparent}
+.st-zaplanowana{--c:#1d4ed8;--bg2:#dbeafe}
+.st-trwa{--c:#b45309;--bg2:#fef3c7}
+.st-odbyla{--c:#15803d;--bg2:#dcfce7}
+.st-odwolana{--c:#4b5563;--bg2:#e5e7eb}
+.st-nieobecnosc{--c:#b91c1c;--bg2:#fee2e2}
+.pay-paid{--c:#15803d;--bg2:#fff;border-color:#86efac}
+.pay-unpaid{--c:#b91c1c;--bg2:#fff;border-color:#fca5a5}
+.pay-soon{--c:#6b7280;--bg2:#fff;border-color:#d1d5db}
+.pay-pakiet{--c:#7c3aed;--bg2:#f5f3ff;border-color:#ddd6fe}
+.pay-free{--c:#6b7280;--bg2:#f9fafb;border-color:#e5e7eb}
+.pill.ov{--c:#b45309;--bg2:#fffbeb;border-color:#fcd34d}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0 1rem}
+/* lesson rows */
+.lesson{display:flex;gap:.8rem;padding:.6rem .7rem;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;background:#fff;margin-bottom:.5rem;cursor:pointer}
+.lesson:hover{background:#fafafa}
+.lesson .lt{min-width:92px;font-weight:700}
+.lesson .lt small{display:block;font-weight:400;color:var(--muted)}
+.lesson .lm{flex:1;min-width:0}
+.lesson .pills{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.25rem}
+.lesson.st-odwolana .lt,.lesson.st-odwolana .who{text-decoration:line-through;color:var(--muted)}
+.prev{margin-top:.4rem;background:#f9fafb;border-radius:8px;padding:.4rem .6rem;font-size:.85rem}
+.prev b{font-weight:600}
+.empty{color:var(--muted);font-style:italic;padding:.5rem 0}
+.list-row{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.55rem 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.list-row:last-child{border-bottom:0}
+/* calendar */
+.caltool{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;margin-bottom:.6rem}
+.caltool .nav{display:flex;gap:.4rem;align-items:center}
+.caltool .label{font-weight:700;font-size:1.15rem;margin:0 .4rem}
+.totals{background:#fff;border:1px solid var(--line);border-radius:10px;padding:.5rem .8rem;margin-bottom:.6rem}
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.mdn{font-size:.8rem;color:var(--muted);text-align:center;padding:.2rem 0;font-weight:600}
+.mcell{background:#fff;border:1px solid var(--line);border-radius:8px;min-height:104px;padding:4px;cursor:pointer;overflow:hidden}
+.mcell.other{opacity:.45}
+.mcell.today{border:2px solid var(--brand)}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;font-size:.8rem;margin-bottom:2px}
+.mhead .dnum{font-weight:700;font-size:.9rem}
+.mhead .dsum{color:var(--muted);font-size:.72rem}
+.chip{font-size:.75rem;padding:1px 4px;border-radius:4px;margin-bottom:2px;background:var(--bg2);color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--c)}
+.chip.st-odwolana{text-decoration:line-through}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wcol{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;min-height:220px;display:flex;flex-direction:column}
+.wcol.today{border:2px solid var(--brand)}
+.whead{cursor:pointer;padding:2px 2px 6px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.whead b{display:block}
+.whead small{color:var(--muted)}
+.wl{border-left:4px solid var(--c);background:var(--bg2);border-radius:6px;padding:4px 6px;margin-bottom:5px;cursor:pointer;font-size:.82rem}
+.wl b{display:block}
+.wl .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wl.st-odwolana .nm,.wl.st-odwolana b{text-decoration:line-through}
+.addmini{margin-top:auto;border:1px dashed var(--line);background:none;border-radius:6px;padding:4px;color:var(--muted);cursor:pointer;font-size:.8rem}
+.addmini:hover{color:var(--brand);border-color:var(--brand)}
+/* students */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.75rem}
+.scard{display:flex;gap:.8rem;align-items:flex-start;text-decoration:none;color:var(--ink)}
+.scard:hover{border-color:#c7d2fe}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--brand2);color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.toolbar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:1rem}
+.toolbar input[type=search]{padding:.5rem .8rem;border:1px solid var(--line);border-radius:8px;min-width:240px;flex:1;max-width:400px}
+.prof-head{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:flex-start}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:.5rem 0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+.notes-full{white-space:pre-wrap}
+.nblock{font-size:.88rem;margin-top:.3rem}
+.nblock div{margin-top:.15rem}
+.nblock b{color:var(--muted);font-weight:600}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:.45rem .5rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.82rem;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tscroll{overflow-x:auto}
+.progress{height:8px;background:#ede9fe;border-radius:99px;overflow:hidden;margin:.3rem 0}
+.progress i{display:block;height:100%;background:#7c3aed}
+/* forms */
+.form label{display:flex;flex-direction:column;gap:.2rem;font-size:.85rem;color:var(--muted);font-weight:600}
+.form input,.form select,.form textarea{padding:.5rem .6rem;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:var(--ink);font-weight:400;font-size:.95rem;width:100%}
+.form textarea{min-height:64px;resize:vertical}
+.form label.chk{flex-direction:row;align-items:center;gap:.5rem;color:var(--ink);font-weight:400;font-size:.95rem}
+.form label.chk input{width:auto}
+.row,.row2,.row3,.row4{display:grid;gap:.6rem;margin-bottom:.7rem}
+.row2{grid-template-columns:1fr 1fr}
+.row3{grid-template-columns:1fr 1fr 1fr}
+.row4{grid-template-columns:1.3fr 1fr 1fr 1fr}
+.box{background:#f9fafb;border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;margin-bottom:.7rem}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;margin:0 0 .7rem}
+legend{font-weight:700;padding:0 .3rem}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;margin-top:.8rem;border-top:1px solid var(--line);padding-top:.8rem}
+.actions .btns{gap:.4rem}
+.flash{animation:flash 1.2s}
+@keyframes flash{0%,60%{box-shadow:0 0 0 3px #fbbf24}100%{box-shadow:none}}
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(17,24,39,.45);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:4vh 1rem;overflow-y:auto}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:520px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.modal.wide{max-width:760px}
+.mhd{display:flex;justify-content:space-between;align-items:center;padding:.9rem 1rem;border-bottom:1px solid var(--line)}
+.mhd h2{margin:0}
+.mbd{padding:1rem}
+.x{border:0;background:none;font-size:1.6rem;line-height:1;cursor:pointer;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:.6rem 1rem;border-radius:10px;z-index:200;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1}
+/* lock */
+.lock{position:fixed;inset:0;background:var(--bg);z-index:300;display:flex;align-items:center;justify-content:center;padding:1rem}
+.lock form,.lock .lockbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:1.5rem;max-width:380px;width:100%}
+.lock input{width:100%;padding:.6rem;border:1px solid #d1d5db;border-radius:8px;margin:.5rem 0}
+.err{color:var(--danger);font-size:.9rem;min-height:1.2em}
+.sec{margin-bottom:1rem}
+.sec p{margin:.3rem 0 .6rem}
+/* mobile */
+@media (max-width:860px){
+  .grid2{grid-template-columns:1fr}
+  .week{grid-template-columns:1fr}
+  .wcol{min-height:0}
+  .wcol .addmini{margin-top:4px}
+}
+@media (max-width:900px){
+  body{padding-bottom:64px}
+  .top{gap:.5rem;padding:.5rem .7rem}
+  .logo{font-size:1rem}
+  .search{max-width:none}
+  nav.main{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:.3rem .2rem;z-index:30}
+  nav.main a{display:flex;flex-direction:column;align-items:center;font-size:.7rem;padding:.25rem .3rem}
+  nav.main a .ic{margin:0;font-size:1.2rem}
+}
+@media (max-width:760px){
+  main{padding:.7rem}
+  .row2,.row3,.row4{grid-template-columns:1fr 1fr}
+  .mcell{min-height:64px;padding:2px}
+  .chip{font-size:.68rem;padding:0 2px}
+  .chip .n{display:none}
+  .mhead .dsum{display:none}
+  .lesson .lt{min-width:74px}
+  .modal-bg{padding:0}
+  .modal{border-radius:0;min-height:100vh}
+  .toolbar input[type=search]{min-width:0}
+}
+@media (max-width:420px){ .row4,.row3{grid-template-columns:1fr 1fr} .mdn{font-size:.7rem} }
+@media print{ .top,nav.main,.btn,.btns{display:none!important} }
+</style>
+</head>
+<body>
+
+<div id="lock" class="lock" hidden>
+  <form id="lockForm" autocomplete="off">
+    <h1>🔒 Korepetycje</h1>
+    <p class="muted">Dane są chronione hasłem. Wpisz hasło, aby je odblokować.</p>
+    <input type="password" id="lockPw" placeholder="Hasło" autocomplete="current-password">
+    <label class="small" id="lockRememberRow" hidden style="display:flex;gap:.4rem;align-items:center;margin:.2rem 0 .4rem"><input type="checkbox" id="lockRemember" style="width:auto;margin:0"> Zapamiętaj hasło na tym urządzeniu (tylko na własnym telefonie lub komputerze)</label>
+    <div class="err" id="lockErr"></div>
+    <button class="btn primary" type="submit" style="width:100%;justify-content:center">Odblokuj</button>
+    <details style="margin-top:1rem">
+      <summary class="small">Nie pamiętam hasła</summary>
+      <p class="small" id="lockWipeTxt">Hasła nie da się odzyskać, bo dane są zaszyfrowane. Możesz usunąć zaszyfrowane dane i wczytać kopię zapasową zrobioną bez hasła (albo zacząć od nowa).</p>
+      <button class="btn danger sm" type="button" id="lockWipe">Usuń zaszyfrowane dane</button>
+    </details>
+  </form>
+</div>
+
+<div id="dbxSetup" class="lock" hidden><div class="lockbox" id="dbxSetupBody" style="max-width:460px"></div></div>
+
+<div id="connect" class="lock" hidden>
+  <form onsubmit="return false">
+    <h1>📚 Korepetycje</h1>
+    <p>Twoje dane są w pliku <b id="cName"></b>. Kliknij przycisk poniżej, a gdy przeglądarka zapyta o dostęp do pliku, wybierz <b>„Zezwól”</b> (lub „Edytuj plik”).</p>
+    <div class="err" id="cErr"></div>
+    <button class="btn primary" type="button" id="cOpen" style="width:100%;justify-content:center">Otwórz moje dane</button>
+    <details style="margin-top:1rem">
+      <summary class="small">Inne możliwości</summary>
+      <div class="btns" style="flex-direction:column;margin-top:.5rem">
+        <button class="btn sm" type="button" id="cPick">Wskaż plik danych ponownie</button>
+        <button class="btn sm" type="button" id="cLocal">Odłącz plik i użyj danych z tej przeglądarki</button>
+      </div>
+    </details>
+  </form>
+</div>
+
+<header class="top">
+  <a class="logo" href="#start">📚 Korepetycje</a>
+  <div class="search"><input id="q" type="search" placeholder="Szukaj uczniów i notatek…" autocomplete="off"></div>
+  <nav class="main" id="nav">
+    <a href="#start" data-v="start"><span class="ic">🏠</span>Start</a>
+    <a href="#kalendarz" data-v="kalendarz"><span class="ic">📅</span>Kalendarz</a>
+    <a href="#uczniowie" data-v="uczniowie"><span class="ic">👩‍🎓</span>Uczniowie</a>
+    <a href="#podsumowanie" data-v="podsumowanie"><span class="ic">📊</span>Podsumowanie</a>
+    <a href="#ustawienia" data-v="ustawienia"><span class="ic">⚙️</span>Ustawienia</a>
+  </nav>
+</header>
+<div id="srvbar" style="max-width:1200px;margin:0 auto;padding:1rem 1rem 0"></div>
+<main id="view"></main>
+<div id="modals"></div>
+<div id="toast"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+/* ================= STAŁE I NARZĘDZIA ================= */
+const KEY = 'korepetycje.dane.v1';
+const HORIZON = 182; // dni do przodu dla lekcji cyklicznych bez daty końca
+const STATUS = {zaplanowana:'Zaplanowana', trwa:'Trwa', odbyla:'Odbyła się', odwolana:'Odwołana', nieobecnosc:'Nieobecność'};
+const ACTIVE = new Set(['zaplanowana','trwa','odbyla']);
+const DAY_NAMES = ['poniedziałek','wtorek','środa','czwartek','piątek','sobota','niedziela'];
+const DAY_SHORT = ['pon','wt','śr','czw','pt','sob','niedz'];
+
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const pad = n => String(n).padStart(2, '0');
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const dkey = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+const lstr = d => dkey(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+function parseL(s){ const [a, b='00:00'] = s.split('T'); const [y,m,d] = a.split('-').map(Number); const [h,mi] = b.split(':').map(Number); return new Date(y, m-1, d, h, mi); }
+const parseD = s => parseL(s + 'T00:00');
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const addMin = (d, n) => new Date(d.getTime() + n*60000);
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const wdIndex = d => (d.getDay() + 6) % 7; // 0 = poniedziałek
+const weekStart = d => addDays(startOfDay(d), -wdIndex(d));
+const fmtDate = d => d.toLocaleDateString('pl-PL', {day:'2-digit', month:'2-digit', year:'numeric'});
+const fmtDateLong = d => d.toLocaleDateString('pl-PL', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+const fmtShort = d => d.toLocaleDateString('pl-PL', {day:'numeric', month:'short'});
+const fmtTime = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const fmtDT = d => DAY_SHORT[wdIndex(d)] + ' ' + fmtDate(d) + ', ' + fmtTime(d);
+const MONEY = new Intl.NumberFormat('pl-PL', {style:'currency', currency:'PLN'});
+const fmtMoney = v => MONEY.format(v || 0);
+const fmtNum = v => (v == null ? '' : (Math.round(v*100)/100).toLocaleString('pl-PL', {maximumFractionDigits:2, useGrouping:false}));
+const fmtHours = min => (Math.round(min/60*100)/100).toLocaleString('pl-PL', {maximumFractionDigits:2}) + ' h';
+function parseNum(s){ const v = parseFloat(String(s ?? '').replace(/\s/g,'').replace(/zł/i,'').replace(',', '.')); return isNaN(v) ? null : v; }
+function plural(n, one, few, many){ if (n === 1) return one; const a = n % 10, b = n % 100; return (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? few : many; }
+const lekcji = n => n + ' ' + plural(n, 'lekcja', 'lekcje', 'lekcji');
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+const firstName = n => String(n || '').trim().split(/\s+/)[0];
+function shortName(n){ const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length-1][0] + '.' : p[0]; }
+const initials = n => String(n || '').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+const todayKey = () => dkey(new Date());
+
+/* ================= DANE ================= */
+let db = null, cryptoKey = null, cryptoSalt = null;
+const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), showArchived: false, q: '' };
+
+function emptyDb(){
+  return { version: 1,
+    settings: { teacherName: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15 },
+    students: [], lessons: [], series: [], packages: [] };
+}
+function migrate(o){
+  const e = emptyDb();
+  o = Object.assign(e, o || {});
+  o.settings = Object.assign(emptyDb().settings, o.settings || {});
+  for (const k of ['students','lessons','series','packages']) if (!Array.isArray(o[k])) o[k] = [];
+  for (const l of o.lessons){ if (!l.notes) l.notes = {topic:'', homework:'', plan:''}; if (!l.history) l.history = []; }
+  return o;
+}
+function newStudent(o){ return Object.assign({ id: uid(), name: '', email: '', phone: '', subject: '', level: '', duration: 60, price: 0, notes: '', archived: false, createdAt: todayKey(), sample: false }, o); }
+function newLesson(o){ return Object.assign({ id: uid(), studentId: null, start: null, duration: 60, price: 0, statusManual: null, cancel: null, absencePaid: true, paid: false, paidDate: null, payMethod: null, packageId: null, pkgManual: false, notes: {topic:'', homework:'', plan:''}, seriesId: null, history: [], sample: false }, o); }
+
+const stu = id => db.students.find(s => s.id === id);
+const getLesson = id => db.lessons.find(l => l.id === id);
+const getPkg = id => db.packages.find(p => p.id === id);
+const byStart = (a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0;
+const byStartDesc = (a, b) => -byStart(a, b);
+const byName = (a, b) => a.name.localeCompare(b.name, 'pl');
+const lStart = l => parseL(l.start);
+const lEnd = l => addMin(lStart(l), l.duration);
+
+function statusAuto(l, now = new Date()){ const s = lStart(l); if (now < s) return 'zaplanowana'; if (now < lEnd(l)) return 'trwa'; return 'odbyla'; }
+const status = l => l.statusManual || statusAuto(l);
+function payState(l){
+  const s = status(l);
+  if (s === 'odwolana' && !(l.cancel && l.cancel.paid)) return 'free';
+  if (s === 'nieobecnosc' && l.absencePaid === false) return 'free';
+  if (l.packageId && ACTIVE.has(s) && getPkg(l.packageId)) return 'pakiet';
+  return l.paid ? 'paid' : 'unpaid';
+}
+const isDue = l => !['zaplanowana','trwa'].includes(status(l));
+const isOverdue = l => payState(l) === 'unpaid' && isDue(l);
+const hasNotes = l => !!(l.notes && ((l.notes.topic||'').trim() || (l.notes.homework||'').trim() || (l.notes.plan||'').trim()));
+function lessonsBetween(a, b){ const as = lstr(a), bs = lstr(b); return db.lessons.filter(l => l.start >= as && l.start < bs).sort(byStart); }
+function totals(list){ let count = 0, min = 0, cancelled = 0; for (const l of list){ if (status(l) === 'odwolana'){ cancelled++; continue; } count++; min += l.duration; } return {count, min, cancelled}; }
+function overlapSet(list){
+  const act = list.filter(l => status(l) !== 'odwolana').sort(byStart); const set = new Set();
+  for (let i = 0; i < act.length; i++){ const ei = lEnd(act[i]); for (let j = i+1; j < act.length && lStart(act[j]) < ei; j++){ set.add(act[i].id); set.add(act[j].id); } }
+  return set;
+}
+function overlapping(startStr, dur, excludeId){
+  const s = parseL(startStr), e = addMin(s, dur);
+  return db.lessons.filter(o => o.id !== excludeId && status(o) !== 'odwolana' && lStart(o) < e && lEnd(o) > s);
+}
+function prevLesson(studentId, beforeStr, excludeId){
+  return db.lessons.filter(l => l.studentId === studentId && l.id !== excludeId && l.start < beforeStr && status(l) !== 'odwolana').sort(byStartDesc)[0] || null;
+}
+function overdueGroups(){
+  const map = new Map();
+  for (const l of db.lessons){ if (!isOverdue(l)) continue; const s = stu(l.studentId); if (!s) continue;
+    let g = map.get(s.id); if (!g){ g = {student: s, lessons: [], sum: 0}; map.set(s.id, g); } g.lessons.push(l); g.sum += l.price; }
+  for (const g of map.values()) g.lessons.sort(byStart);
+  return [...map.values()].sort((a, b) => b.sum - a.sum);
+}
+function pkgStats(p){
+  const ls = db.lessons.filter(l => l.packageId === p.id);
+  const used = ls.filter(l => status(l) === 'odbyla').length;
+  const reserved = ls.filter(l => ['zaplanowana','trwa'].includes(status(l))).length;
+  return { used, reserved, left: p.count - used };
+}
+/* Przypisywanie lekcji do pakietów (licznik zmniejszają tylko lekcje, które się odbyły) */
+function autoAssign(studentId){
+  const ls = db.lessons.filter(l => l.studentId === studentId).sort(byStart);
+  for (const l of ls){
+    if (l.packageId && !getPkg(l.packageId)) { l.packageId = null; l.pkgManual = false; }
+    if (l.packageId && !l.pkgManual && !ACTIVE.has(status(l))) l.packageId = null;
+  }
+  const pk = db.packages.filter(p => p.studentId === studentId).sort((a, b) => (a.fromDate || '').localeCompare(b.fromDate || ''));
+  for (const p of pk){
+    let n = ls.filter(l => l.packageId === p.id && ACTIVE.has(status(l))).length;
+    for (const l of ls){
+      if (n >= p.count) break;
+      if (l.packageId || l.pkgManual || l.paid || !ACTIVE.has(status(l))) continue;
+      if (l.start.slice(0, 10) < (p.fromDate || '')) continue;
+      l.packageId = p.id; n++;
+    }
+  }
+}
+const autoAssignAll = () => db.students.forEach(s => autoAssign(s.id));
+
+/* Lekcje cykliczne */
+function seriesLabel(se){ const d = parseD(se.startDate); return (se.interval === 2 ? 'co 2 tygodnie' : 'co tydzień') + ', ' + DAY_NAMES[wdIndex(d)] + ' ' + se.time + ', ' + se.duration + ' min, ' + fmtMoney(se.price) + (se.endDate ? ', do ' + fmtDate(parseD(se.endDate)) : ''); }
+function seriesDates(se, until){
+  const out = []; let d = se.lastDate ? addDays(parseD(se.lastDate), 7*se.interval) : parseD(se.startDate);
+  const end = se.endDate ? parseD(se.endDate) : null;
+  while (d <= until && (!end || d <= end)){ out.push(dkey(d)); d = addDays(d, 7*se.interval); }
+  return out;
+}
+function generateSeries(se, until){
+  if (se.stopped) return [];
+  const created = [];
+  for (const k of seriesDates(se, until)){
+    const l = newLesson({ studentId: se.studentId, start: k + 'T' + se.time, duration: se.duration, price: se.price, seriesId: se.id, sample: !!se.sample });
+    db.lessons.push(l); created.push(l); se.lastDate = k;
+  }
+  return created;
+}
+function extendAllSeries(){ const until = addDays(new Date(), HORIZON); for (const se of db.series){ const s = stu(se.studentId); if (s && !s.archived) generateSeries(se, until); } }
+
+/* ================= ZAPIS / SZYFROWANIE ================= */
+function b64(buf){ const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(s){ const bin = atob(s); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; }
+async function deriveKey(pw, salt){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations: 250000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function encryptStr(str, key, salt){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(str));
+  return { enc: 1, salt: b64(salt), iv: b64(iv), data: b64(ct) };
+}
+async function decryptObj(obj, key){
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv: unb64(obj.iv)}, key, unb64(obj.data));
+  return new TextDecoder().decode(pt);
+}
+const cryptoOK = () => !!(window.crypto && crypto.subtle);
+let saveChain = Promise.resolve();
+function save(){
+  const snap = JSON.stringify(db), key = cryptoKey, salt = cryptoSalt;
+  saveChain = saveChain.then(async () => {
+    const encObj = key ? await encryptStr(snap, key, salt) : null;
+    if (DBX){
+      if (!encObj) return; // w wersji z Dropbox do chmury trafiają wyłącznie dane zaszyfrowane
+      const text = '{"app":"Korepetycje","version":1,"savedAt":"' + lstr(new Date()) + '",' + JSON.stringify(encObj).slice(1);
+      try { localStorage.setItem(DK.pending, JSON.stringify({base: dbxRev, text})); } catch {}
+      return dbxWrite();
+    }
+    if (SERVER){
+      const head = '{"app":"Korepetycje","version":1,"savedAt":"' + lstr(new Date()) + '",';
+      return srvWrite(encObj ? head + JSON.stringify(encObj).slice(1) : head + '"data":' + snap + '}');
+    }
+    try { localStorage.setItem(KEY, encObj ? JSON.stringify(encObj) : snap); }
+    catch (e) { alert('Nie udało się zapisać danych (brak miejsca w pamięci przeglądarki). Zrób kopię zapasową i usuń stare dane.'); }
+    if (fileHandle && fileReady){
+      const head = '{"app":"Korepetycje","version":1,"savedAt":"' + lstr(new Date()) + '",';
+      await writeDataFile(encObj ? head + JSON.stringify(encObj).slice(1) : head + '"data":' + snap + '}');
+    }
+  }).catch(e => console.error(e));
+  return saveChain;
+}
+
+/* ================= TRYB Z PROGRAMEM serwer.py (dowolna przeglądarka, Windows i macOS) ================= */
+const SERVER = /^https?:$/.test(location.protocol) && ['127.0.0.1', 'localhost'].includes(location.hostname) && location.port === '8765';
+let srvRev = null, srvInfo = {}, srvDirty = false, srvError = null, srvPolling = false;
+const SRV_HEADERS = {'Content-Type': 'application/json', 'X-Korepetycje': '1'};
+function setSrvError(msg){ if (srvError !== msg){ srvError = msg; srvBar(); } }
+async function srvWrite(text){
+  try {
+    const r = await fetch('/api/data', {method: 'POST', cache: 'no-store', headers: SRV_HEADERS, body: JSON.stringify({base: srvRev, text})});
+    const j = await r.json().catch(() => ({}));
+    if (r.ok){ srvRev = j.rev; srvDirty = false; setSrvError(null); return; }
+    if (r.status === 409){ srvDirty = false; await applyServerData(j, true); return; }
+    throw new Error(j.error || ('kod ' + r.status));
+  } catch (e) {
+    console.error(e); srvDirty = true;
+    setSrvError('Ostatnie zmiany NIE zostały jeszcze zapisane (' + (e.message || e) + '). Aplikacja ponawia zapis co kilka sekund – nie zamykaj tej karty. Jeśli komunikat nie znika, otwórz aplikację ponownie ikoną „Korepetycje”.');
+  }
+}
+async function applyServerData(j, conflict){
+  Object.assign(srvInfo, j);
+  if (!j.text) return;
+  const obj = JSON.parse(j.text); let data;
+  if (obj.enc){
+    if (cryptoKey && obj.salt === b64(cryptoSalt)) data = JSON.parse(await decryptObj(obj, cryptoKey));
+    else { location.reload(); return; } // hasło zmieniono gdzie indziej – trzeba odblokować ponownie
+  } else { data = obj.data || obj; cryptoKey = null; cryptoSalt = null; }
+  db = migrate(data); srvRev = j.rev; closeAllModals(); render();
+  if (conflict) alert('W międzyczasie dane zostały zmienione na innym komputerze lub w innej przeglądarce. Wczytano najnowszą wersję – powtórz, proszę, swoją ostatnią zmianę.');
+  else toast('Wczytano zmiany z innego komputera lub przeglądarki');
+}
+async function pollServer(){
+  if (!SERVER || !db || srvPolling || document.hidden) return;
+  srvPolling = true;
+  try {
+    await saveChain;
+    if (srvDirty){ save(); await saveChain; }
+    const j = await (await fetch('/api/rev', {cache: 'no-store'})).json();
+    srvInfo.others = j.others || []; srvInfo.conflicts = j.conflicts || [];
+    if (!srvDirty) setSrvError(null);
+    if (j.rev && j.rev !== srvRev && !modalOpen() && !srvDirty){
+      const d = await (await fetch('/api/data', {cache: 'no-store'})).json();
+      await saveChain;
+      if (d.rev !== srvRev) await applyServerData(d, false);
+    }
+    srvBar();
+  } catch (e) {
+    console.error(e);
+    setSrvError('Brak połączenia z programem Korepetycje – zmiany nie są teraz zapisywane. Zamknij tę kartę i otwórz aplikację ponownie ikoną „Korepetycje”.');
+  } finally { srvPolling = false; }
+}
+function srvBar(){
+  const el = $('#srvbar'); if (!el) return;
+  let h = '';
+  if (SERVER || DBX){
+    if (srvError) h += `<div class="banner warnb"><span>⚠ ${esc(srvError)}</span></div>`;
+    const o = srvInfo.others || [];
+    if (o.length) h += `<div class="banner warnb"><span>👥 Aplikacja jest teraz otwarta także na urządzeniu: <b>${o.map(esc).join(', ')}</b>. Nie wprowadzaj zmian na dwóch urządzeniach jednocześnie – zmiany mogłyby się zderzyć.</span></div>`;
+    const c = srvInfo.conflicts || [];
+    if (c.length) h += `<div class="banner warnb"><span>⚠ W folderze „dane” jest plik <b>${c.map(esc).join(', ')}</b>. Taki plik tworzy usługa chmury (OneDrive, Dropbox…), gdy zmiany z dwóch komputerów się zderzą. Jeśli brakuje Ci jakichś zmian, wczytaj go przez Ustawienia → „Wczytaj kopię…”. Potem usuń ten plik z folderu „dane”, a komunikat zniknie.</span></div>`;
+  }
+  el.innerHTML = h;
+}
+async function serverBoot(){
+  let j;
+  try { j = await (await fetch('/api/data', {cache: 'no-store'})).json(); }
+  catch { document.body.innerHTML = '<div style="padding:2rem;font-family:sans-serif"><h1>Brak połączenia z programem Korepetycje</h1><p>Zamknij tę kartę i otwórz aplikację ikoną „Korepetycje” na pulpicie.</p></div>'; return; }
+  srvInfo = j;
+  if (!j.text){ db = emptyDb(); loadSample(); srvRev = null; startApp(); return; }
+  srvRev = j.rev;
+  let obj; try { obj = JSON.parse(j.text); }
+  catch { document.body.innerHTML = `<div style="padding:2rem;font-family:sans-serif"><h1>Plik danych jest uszkodzony</h1><p>Plik: ${esc(j.path)}</p><p>Automatyczne kopie z poprzednich dni są w folderze:<br>${esc(j.backupDir)}<br>Skopiuj najnowszą z nich w miejsce pliku dane.json i odśwież stronę.</p></div>`; return; }
+  if (obj.enc) return showLock(obj, (txt, key, salt) => { cryptoKey = key; cryptoSalt = salt; db = migrate(JSON.parse(txt)); startApp(); });
+  db = migrate(obj.data || obj); startApp();
+}
+
+/* ================= TRYB DROPBOX (strona https, np. GitHub Pages; iPhone, Windows, Mac) ================= */
+const DBX = location.protocol === 'https:' || (['localhost', '127.0.0.1'].includes(location.hostname) && location.port !== '8765');
+const DK = { key: 'kor.dbx.key', auth: 'kor.dbx.auth', pkce: 'kor.dbx.pkce', cache: 'kor.dbx.cache', pending: 'kor.dbx.pending', device: 'kor.dbx.device', backupDay: 'kor.dbx.backupDay' };
+const DEV_LABEL = { iphone: 'iPhone', ipad: 'iPad', android: 'telefon z Androidem', mac: 'Mac', windows: 'komputer z Windows', inne: 'inne urządzenie' };
+let dbxRev = null, dbxPolling = false, dbxLastBeat = 0, dbxLastStatus = 0, dbxConfigKey = '', keyRemembered = false, lastPwRemember = false;
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const dbxKey = () => dbxConfigKey || localStorage.getItem(DK.key) || '';
+function device(){
+  let d = lsGet(DK.device);
+  if (!d){
+    const ua = navigator.userAgent;
+    const slug = /iPhone/.test(ua) ? 'iphone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ipad' : /Android/.test(ua) ? 'android' : /Mac/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : 'inne';
+    d = { id: Math.random().toString(36).slice(2, 10), slug };
+    localStorage.setItem(DK.device, JSON.stringify(d));
+  }
+  return d;
+}
+const b64url = bytes => b64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const apiArg = o => JSON.stringify(o).replace(/[\u007f-\uffff]/g, c => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4));
+const authErr = msg => Object.assign(new Error(msg), {auth: true});
+function saveAuth(j){ const a = lsGet(DK.auth) || {}; if (j.refresh_token) a.refresh = j.refresh_token; a.access = j.access_token; a.exp = Date.now() + (j.expires_in || 14400)*1000 - 60000; localStorage.setItem(DK.auth, JSON.stringify(a)); }
+async function dbxAuthUrl(){
+  const verifier = localStorage.getItem(DK.pkce) || b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  localStorage.setItem(DK.pkce, verifier);
+  return 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({ client_id: dbxKey(), response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', token_access_type: 'offline' });
+}
+async function dbxExchange(code){
+  const verifier = localStorage.getItem(DK.pkce);
+  if (!verifier) throw new Error('Najpierw kliknij „Otwórz Dropbox”.');
+  const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams({ code: code.trim(), grant_type: 'authorization_code', code_verifier: verifier, client_id: dbxKey() }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error === 'invalid_grant' ? 'Kod jest nieprawidłowy albo wygasł. Kliknij „Otwórz Dropbox” jeszcze raz i skopiuj nowy kod.' : (j.error_description || j.error || 'błąd ' + r.status));
+  localStorage.removeItem(DK.pkce); saveAuth(j);
+}
+async function dbxToken(force){
+  const a = lsGet(DK.auth);
+  if (!a || !a.refresh) throw authErr('To urządzenie nie jest połączone z Dropbox.');
+  if (!force && a.access && Date.now() < a.exp) return a.access;
+  const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: a.refresh, client_id: dbxKey() }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 400 || r.status === 401) throw authErr('Połączenie z Dropbox wygasło lub zostało cofnięte.');
+  if (!r.ok) throw new Error('Dropbox: ' + (j.error_description || r.status));
+  saveAuth(j); return j.access_token;
+}
+async function dbxCall(url, opts, retry = true){
+  const t = await dbxToken();
+  const r = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + t }, opts.headers || {}) }));
+  if (r.status === 401 && retry){ await dbxToken(true); return dbxCall(url, opts, false); }
+  if (r.status === 401) throw authErr('Połączenie z Dropbox wygasło lub zostało cofnięte.');
+  return r;
+}
+const dbxRpc = (ep, body) => dbxCall('https://api.dropboxapi.com/2/' + ep, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+async function dbxMeta(path){ const r = await dbxRpc('files/get_metadata', {path}); if (r.status === 409) return null; if (!r.ok) throw new Error('Dropbox (' + r.status + ')'); return r.json(); }
+async function dbxDownload(path){
+  const r = await dbxCall('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { 'Dropbox-API-Arg': apiArg({path}) } });
+  if (r.status === 409) return null;
+  if (!r.ok) throw new Error('Dropbox: błąd pobierania (' + r.status + ')');
+  const text = await r.text(); let rev = null;
+  try { rev = JSON.parse(r.headers.get('Dropbox-API-Result')).rev; } catch {}
+  if (!rev){ const m = await dbxMeta(path); rev = m && m.rev; }
+  return { text, rev };
+}
+async function dbxUpload(path, text, rev, overwrite){
+  const mode = overwrite ? 'overwrite' : rev ? { '.tag': 'update', update: rev } : 'add';
+  const r = await dbxCall('https://content.dropboxapi.com/2/files/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': apiArg({ path, mode, autorename: false, mute: true }) }, body: new TextEncoder().encode(text) });
+  if (r.status === 409){ const j = await r.json().catch(() => ({})); if (/conflict/.test(JSON.stringify(j))) return { conflict: true }; throw new Error('Dropbox: ' + (j.error_summary || 'błąd 409')); }
+  if (r.status === 429) throw new Error('Dropbox chwilowo ogranicza liczbę zapisów');
+  if (!r.ok) throw new Error('Dropbox: błąd zapisu (' + r.status + ')');
+  return { ok: true, rev: (await r.json()).rev };
+}
+async function dbxDailyBackup(){
+  const day = todayKey(); if (localStorage.getItem(DK.backupDay) === day) return;
+  const r = await dbxRpc('files/copy_v2', { from_path: '/dane.json', to_path: '/kopie/dane-' + day + '.json', autorename: false });
+  if (!r.ok && r.status !== 409) return;
+  localStorage.setItem(DK.backupDay, day);
+  const l = await dbxRpc('files/list_folder', { path: '/kopie' });
+  if (!l.ok) return;
+  const names = (await l.json()).entries.filter(e => e['.tag'] === 'file' && /^dane-\d{4}-\d{2}-\d{2}\.json$/.test(e.name)).map(e => e.name).sort();
+  for (const n of names.slice(0, Math.max(0, names.length - 60))) await dbxRpc('files/delete_v2', { path: '/kopie/' + n });
+}
+async function dbxOthers(){
+  const r = await dbxRpc('files/list_folder', { path: '/status' });
+  if (!r.ok) return [];
+  const me = device().id;
+  return (await r.json()).entries.filter(e => e['.tag'] === 'file' && !e.name.includes(me) && Date.now() - Date.parse(e.server_modified) < 4*60000)
+    .map(e => DEV_LABEL[e.name.split('_')[0]] || 'inne urządzenie');
+}
+function dbxOffline(e){ console.error(e); srvDirty = true; setSrvError('Brak połączenia z Dropbox – zmiany są bezpieczne na tym urządzeniu i zostaną wysłane automatycznie, gdy wróci internet.'); }
+async function dbxWrite(){
+  const p = lsGet(DK.pending); if (!p) return;
+  try {
+    if (dbxRev) await dbxDailyBackup().catch(() => {});
+    const res = await dbxUpload('/dane.json', p.text, dbxRev);
+    if (res.conflict) return dbxResolveConflict(p);
+    dbxRev = res.rev; localStorage.setItem(DK.cache, JSON.stringify({ rev: res.rev, text: p.text }));
+    const cur = lsGet(DK.pending); if (cur && cur.text === p.text) localStorage.removeItem(DK.pending);
+    srvDirty = false; setSrvError(null);
+  } catch (e) {
+    if (e.auth){ srvDirty = true; setSrvError(e.message + ' Zmiany są zapisane na tym urządzeniu. Wejdź w Ustawienia → „Połącz ponownie z Dropbox”.'); return; }
+    dbxOffline(e);
+  }
+}
+async function dbxApply(d, conflict){
+  const obj = JSON.parse(d.text);
+  if (!obj.enc || !cryptoKey || obj.salt !== b64(cryptoSalt)){ location.reload(); return; } // inne hasło – trzeba odblokować ponownie
+  db = migrate(JSON.parse(await decryptObj(obj, cryptoKey))); dbxRev = d.rev;
+  localStorage.setItem(DK.cache, JSON.stringify(d));
+  closeAllModals(); render();
+  if (!conflict) toast('Wczytano zmiany z innego urządzenia');
+}
+async function dbxResolveConflict(p){
+  const remote = await dbxDownload('/dane.json');
+  if (!remote){ dbxRev = null; const res = await dbxUpload('/dane.json', p.text, null); if (res.ok){ dbxRev = res.rev; localStorage.removeItem(DK.pending); } return; }
+  const stamp = lstr(new Date()).replace(/[:T]/g, '-'), dev = device();
+  const choice = await choiceDialog(`<p>Dane zmieniono na <b>innym urządzeniu</b>, a na tym urządzeniu są zmiany, które nie zostały jeszcze wysłane (np. bo nie było internetu).</p><p>Którą wersję zachować jako główną? Druga <b>nie przepadnie</b> – zostanie zapisana w Dropbox, w folderze aplikacji, w podfolderze <b>konflikty</b>. Można ją potem wczytać przez Ustawienia → „Wczytaj kopię…”.</p>`,
+    [{ v: 'remote', label: 'Wersję z innego urządzenia (z Dropbox)', cls: 'primary' }, { v: 'local', label: 'Wersję z tego urządzenia' }], 'Zmiany na dwóch urządzeniach');
+  if (choice === 'local'){
+    await dbxUpload('/konflikty/dane-z-dropbox-' + stamp + '.json', remote.text, null).catch(() => {});
+    const res = await dbxUpload('/dane.json', p.text, remote.rev);
+    if (res.conflict) return dbxResolveConflict(p);
+    localStorage.removeItem(DK.pending); srvDirty = false; setSrvError(null);
+    await dbxApply({ text: p.text, rev: res.rev }, true); toast('Zachowano wersję z tego urządzenia');
+  } else {
+    await dbxUpload('/konflikty/dane-z-' + dev.slug + '-' + stamp + '.json', p.text, null).catch(() => {});
+    localStorage.removeItem(DK.pending); srvDirty = false; setSrvError(null);
+    await dbxApply(remote, true); toast('Wczytano wersję z innego urządzenia');
+  }
+}
+async function pollDbx(){
+  if (!DBX || !db || !cryptoKey || dbxPolling || document.hidden) return;
+  dbxPolling = true;
+  try {
+    await saveChain;
+    if (lsGet(DK.pending)){ saveChain = saveChain.then(dbxWrite); await saveChain; }
+    if (!srvDirty && !modalOpen()){
+      const m = await dbxMeta('/dane.json');
+      if (m && m.rev !== dbxRev){ const d = await dbxDownload('/dane.json'); await saveChain; if (d && d.rev !== dbxRev && !lsGet(DK.pending)) await dbxApply(d, false); }
+    }
+    if (Date.now() - dbxLastBeat > 120000){ dbxLastBeat = Date.now(); const dv = device(); dbxUpload('/status/' + dv.slug + '_' + dv.id + '.json', '{"t":' + Date.now() + '}', null, true).catch(() => {}); }
+    if (Date.now() - dbxLastStatus > 60000){ dbxLastStatus = Date.now(); srvInfo.others = await dbxOthers(); }
+    if (!srvDirty) setSrvError(null);
+    srvBar();
+  } catch (e) {
+    if (e.auth) setSrvError(e.message + ' Wejdź w Ustawienia → „Połącz ponownie z Dropbox”.'); else dbxOffline(e);
+  } finally { dbxPolling = false; }
+}
+
+/* ---- ekrany konfiguracji i start ---- */
+function dbxScreen(html){
+  $('#dbxSetup').hidden = false; $('#dbxSetupBody').innerHTML = html;
+  return $('#dbxSetupBody');
+}
+function dbxSetup(err){
+  const key = dbxKey();
+  const b = dbxScreen(`
+    <h1>📚 Korepetycje</h1>
+    ${err ? `<div class="banner warnb"><span>⚠ ${esc(err)}</span></div>` : ''}
+    ${key ? `
+      <p><b>Połącz to urządzenie ze swoim kontem Dropbox</b> (robisz to raz na każdym urządzeniu):</p>
+      <ol class="small">
+        <li>Kliknij <b>„Otwórz Dropbox”</b>, zaloguj się i kliknij <b>„Zezwól”</b> (Allow).</li>
+        <li>Dropbox pokaże <b>kod</b>. Skopiuj go (przytrzymaj palcem → Kopiuj).</li>
+        <li>Wróć tutaj, wklej kod poniżej i kliknij <b>„Połącz”</b>.</li>
+      </ol>
+      <button class="btn primary" type="button" id="dsOpen" style="width:100%;justify-content:center">1. Otwórz Dropbox</button>
+      <form class="form" id="dsCode" style="margin-top:.8rem"><label>2. Kod z Dropbox<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="wklej tutaj kod"></label><button class="btn primary" style="width:100%;justify-content:center;margin-top:.5rem">3. Połącz</button></form>
+      <div class="err" id="dsErr"></div>
+      <details style="margin-top:1rem"><summary class="small">Zmień klucz aplikacji Dropbox</summary><button class="btn sm" type="button" id="dsReset" style="margin-top:.5rem">Wpisz inny klucz</button></details>`
+    : `
+      <p><b>Pierwsza konfiguracja.</b> Wklej <b>klucz aplikacji</b> (App key) z ustawień aplikacji w Dropbox – instrukcja jest w pliku INSTRUKCJA-DROPBOX.txt, krok 2.</p>
+      <form class="form" id="dsKey"><label>Klucz aplikacji Dropbox (App key)<input name="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="np. a1b2c3d4e5f6g7h"></label><button class="btn primary" style="width:100%;justify-content:center;margin-top:.5rem">Zapisz klucz</button></form>
+      <div class="err" id="dsErr"></div>`}`);
+  const errEl = $('#dsErr', b);
+  if (!key){
+    $('#dsKey', b).onsubmit = e => { e.preventDefault(); const k = e.target.elements.k.value.trim(); if (!/^[a-z0-9]{8,32}$/i.test(k)){ errEl.textContent = 'To nie wygląda na klucz aplikacji – skopiuj pole „App key” z Dropbox.'; return; } localStorage.setItem(DK.key, k); dbxSetup(); };
+    return;
+  }
+  let authUrl = null; dbxAuthUrl().then(u => authUrl = u);
+  $('#dsOpen', b).onclick = () => { if (!authUrl) return; if (!window.open(authUrl, '_blank')) location.href = authUrl; };
+  $('#dsCode', b).onsubmit = async e => {
+    e.preventDefault(); errEl.textContent = 'Łączę…';
+    try { await dbxExchange(e.target.elements.code.value); location.reload(); }
+    catch (x) { errEl.textContent = x.message; }
+  };
+  $('#dsReset', b).onclick = () => { if (!confirm('Usunąć zapisany klucz aplikacji z tego urządzenia?')) return; localStorage.removeItem(DK.key); localStorage.removeItem(DK.auth); dbxSetup(); };
+}
+async function dbxUnlock(text, after){
+  const obj = JSON.parse(text);
+  const done = (txt, key, salt) => { cryptoKey = key; cryptoSalt = salt; db = migrate(JSON.parse(txt)); startApp(); if (after) after(); };
+  let rk = null; try { rk = await idbGet('rememberedKey'); } catch {}
+  if (rk && rk.salt === obj.salt){
+    try { const txt = await decryptObj(obj, rk.key); keyRemembered = true; return done(txt, rk.key, unb64(obj.salt)); } catch {}
+  }
+  showLock(obj, async (txt, key, salt) => {
+    if ($('#lockRemember').checked){ try { await idbSet('rememberedKey', { key, salt: obj.salt }); keyRemembered = true; } catch {} }
+    done(txt, key, salt);
+  });
+}
+async function dbxFirstRun(){
+  const b = dbxScreen(`<h1>📚 Korepetycje</h1><p>✅ Połączono z Dropbox. W Dropbox nie ma jeszcze danych aplikacji.</p><p><b>Jak chcesz zacząć?</b></p>
+    <div class="btns" style="flex-direction:column">
+      <button class="btn primary" type="button" data-c="sample" style="justify-content:center;white-space:normal;text-align:center">Z przykładowymi danymi (do wypróbowania)</button>
+      <button class="btn" type="button" data-c="empty" style="justify-content:center;white-space:normal;text-align:center">Od pustej aplikacji</button>
+      <button class="btn" type="button" data-c="import" style="justify-content:center;white-space:normal;text-align:center">Wczytam kopię zapasową z poprzedniej wersji</button>
+    </div><p class="hint">Za chwilę ustawisz hasło. Dane są nim szyfrowane, zanim trafią do Dropbox – ani Dropbox, ani nikt inny nie odczyta ich bez hasła.</p>`);
+  const c = await new Promise(res => $$('[data-c]', b).forEach(x => x.onclick = () => res(x.dataset.c)));
+  $('#dbxSetup').hidden = true;
+  let pw = null; while (!pw) pw = await newPwDialog('Ustaw hasło do danych');
+  db = emptyDb(); if (c === 'sample') loadSample();
+  await applyPassword(pw);
+  startApp();
+  if (c === 'import'){ location.hash = '#ustawienia'; setTimeout(() => alert('Teraz kliknij „Wczytaj kopię…” w sekcji „Kopia zapasowa” i wskaż plik kopii z poprzedniej wersji aplikacji.'), 300); }
+}
+async function dbxBoot(){
+  if (!cryptoOK()){ document.body.innerHTML = '<div style="padding:2rem;font-family:sans-serif"><h1>Przeglądarka nie obsługuje szyfrowania</h1><p>Otwórz aplikację w aktualnej przeglądarce (Safari, Chrome, Edge, Firefox).</p></div>'; return; }
+  if (location.hash.startsWith('#klucz=')){ localStorage.setItem(DK.key, decodeURIComponent(location.hash.slice(7))); history.replaceState(null, '', location.pathname); }
+  try { const c = await (await fetch('konfiguracja.json', { cache: 'no-store' })).json(); dbxConfigKey = String(c.dropboxAppKey || '').trim(); } catch {}
+  if (!dbxKey() || !lsGet(DK.auth)) return dbxSetup();
+  const cache = lsGet(DK.cache), pending = lsGet(DK.pending);
+  let remote = null;
+  try { remote = await dbxDownload('/dane.json'); }
+  catch (e) {
+    if (e.auth) return dbxSetup(e.message + ' Połącz ponownie.');
+    const src = pending || cache;
+    if (!src){ document.body.innerHTML = '<div style="padding:2rem;font-family:sans-serif"><h1>Brak internetu</h1><p>Na tym urządzeniu nie ma jeszcze zapisanych danych. Połącz się z internetem i odśwież stronę.</p></div>'; return; }
+    dbxRev = cache ? cache.rev : null;
+    return dbxUnlock(src.text, () => { if (pending) srvDirty = true; dbxOffline(e); });
+  }
+  if (!remote){ if (pending || cache) { dbxRev = null; return dbxUnlock((pending || cache).text, () => { saveChain = saveChain.then(dbxWrite); }); } return dbxFirstRun(); }
+  dbxRev = remote.rev; localStorage.setItem(DK.cache, JSON.stringify(remote));
+  if (pending && pending.base === remote.rev) return dbxUnlock(pending.text, () => { saveChain = saveChain.then(dbxWrite); });
+  if (pending) return dbxUnlock(remote.text, () => { saveChain = saveChain.then(() => dbxResolveConflict(pending)); });
+  return dbxUnlock(remote.text);
+}
+const FILE_ACTS_DBX = {
+  dbxReconnect: () => { localStorage.removeItem(DK.auth); dbxSetup(); },
+  dbxDisconnect: async () => {
+    const p = lsGet(DK.pending);
+    if (!await confirmDialog(`<p>Odłączyć to urządzenie od Dropbox? Dane w Dropbox zostaną nietknięte, a z tego urządzenia zostanie usunięta lokalna kopia i zapamiętane hasło.</p>${p ? '<p class="warn">⚠ Na tym urządzeniu są zmiany, których jeszcze nie wysłano – zostaną utracone.</p>' : ''}`, { ok: 'Odłącz', danger: true })) return;
+    for (const k of [DK.auth, DK.cache, DK.pending, DK.pkce]) localStorage.removeItem(k);
+    try { await idbDel('rememberedKey'); } catch {}
+    location.reload();
+  },
+  dbxForgetPw: async () => { try { await idbDel('rememberedKey'); } catch {} keyRemembered = false; toast('Hasło zapomniane na tym urządzeniu'); render(); },
+  dbxCopyLink: async () => { const ok = await copyText(location.origin + location.pathname + '#klucz=' + encodeURIComponent(dbxKey())); toast(ok ? 'Skopiowano link – otwórz go na nowym urządzeniu' : 'Nie udało się skopiować'); },
+};
+
+/* ================= WSPÓLNY PLIK DANYCH (Chrome / Edge) ================= */
+const FS_OK = 'showSaveFilePicker' in window && 'showOpenFilePicker' in window && 'indexedDB' in window;
+const FILE_TYPES = [{description: 'Dane aplikacji Korepetycje', accept: {'application/json': ['.json']}}];
+let fileHandle = null, fileReady = false, fileLastMod = 0, fileError = null;
+function idbOpen(){ return new Promise((res, rej) => { const r = indexedDB.open('korepetycje', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbDo(mode, fn){ const d = await idbOpen(); return new Promise((res, rej) => { const t = d.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); }
+const idbGet = k => idbDo('readonly', s => s.get(k));
+const idbSet = (k, v) => idbDo('readwrite', s => s.put(v, k));
+const idbDel = k => idbDo('readwrite', s => s.delete(k));
+async function writeDataFile(text){
+  try {
+    const cur = await fileHandle.getFile();
+    if (fileLastMod && cur.lastModified !== fileLastMod){ await reloadFromFile(cur, true); return; }
+    const w = await fileHandle.createWritable(); await w.write(text); await w.close();
+    fileLastMod = (await fileHandle.getFile()).lastModified;
+    if (fileError){ fileError = null; if (!modalOpen()) render(); }
+  } catch (e) {
+    console.error(e);
+    if (!fileError){ fileError = 'Nie udało się zapisać do pliku danych (' + (e.message || e) + '). Zmiany są na razie tylko w tej przeglądarce.'; if (!modalOpen()) render(); toast('⚠ Błąd zapisu do pliku danych'); }
+  }
+}
+async function reloadFromFile(f, conflict){
+  const obj = JSON.parse(await f.text());
+  let data;
+  if (obj.enc){
+    if (cryptoKey && obj.salt === b64(cryptoSalt)) data = JSON.parse(await decryptObj(obj, cryptoKey));
+    else { location.reload(); return; } // hasło zmieniono w innej przeglądarce – trzeba odblokować ponownie
+  } else { data = obj.data || obj; cryptoKey = null; cryptoSalt = null; }
+  db = migrate(data); fileLastMod = f.lastModified;
+  try { localStorage.setItem(KEY, obj.enc ? JSON.stringify({enc: 1, salt: obj.salt, iv: obj.iv, data: obj.data}) : JSON.stringify(db)); } catch {}
+  closeAllModals(); render();
+  if (conflict) alert('Dane zostały w międzyczasie zmienione w innej przeglądarce. Wczytano najnowszą wersję z pliku – powtórz, proszę, swoją ostatnią zmianę.');
+  else toast('Wczytano zmiany zapisane w innej przeglądarce');
+}
+async function checkFile(){
+  if (!fileHandle || !fileReady || !db) return;
+  await saveChain;
+  try { const f = await fileHandle.getFile(); if (f.lastModified !== fileLastMod) await reloadFromFile(f, false); }
+  catch (e) { console.error(e); }
+}
+addEventListener('focus', checkFile);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFile(); });
+
+async function openFromHandle(h){
+  let f, obj;
+  try { f = await h.getFile(); } catch (e) { return showConnect(h, 'Nie można otworzyć pliku danych – może został przeniesiony, zmieniono jego nazwę albo go usunięto. Wskaż go ponownie.'); }
+  const text = await f.text();
+  if (!text.trim()){ // nowy, pusty plik – zapisz do niego dane z tej przeglądarki
+    fileReady = true; fileLastMod = 0; return localBoot();
+  }
+  try { obj = JSON.parse(text); } catch { return showConnect(h, 'Plik „' + h.name + '” nie zawiera danych aplikacji Korepetycje. Wskaż właściwy plik.'); }
+  const done = (data, key, salt) => { cryptoKey = key; cryptoSalt = salt; db = migrate(data); fileLastMod = f.lastModified; fileReady = true; startApp(); };
+  if (obj.enc) showLock(obj, (txt, key, salt) => done(JSON.parse(txt), key, salt));
+  else done(obj.data || obj, null, null);
+}
+function showConnect(h, err){
+  $('#connect').hidden = false; $('#cName').textContent = h.name; $('#cErr').textContent = err || '';
+  $('#cOpen').onclick = async () => {
+    try { if ((await h.requestPermission({mode: 'readwrite'})) !== 'granted'){ $('#cErr').textContent = 'Bez zgody przeglądarki nie da się otworzyć danych. Kliknij ponownie i wybierz „Zezwól”.'; return; } }
+    catch (e) { $('#cErr').textContent = 'Nie udało się uzyskać dostępu do pliku: ' + (e.message || e); return; }
+    $('#connect').hidden = true; openFromHandle(h);
+  };
+  $('#cPick').onclick = async () => {
+    try { const [nh] = await showOpenFilePicker({types: FILE_TYPES}); if ((await nh.requestPermission({mode: 'readwrite'})) !== 'granted') return;
+      await idbSet('fileHandle', nh); fileHandle = nh; $('#connect').hidden = true; openFromHandle(nh); }
+    catch (e) { if (e.name !== 'AbortError') $('#cErr').textContent = 'Błąd: ' + (e.message || e); }
+  };
+  $('#cLocal').onclick = async () => {
+    if (!confirm('Odłączyć plik danych? Aplikacja użyje kopii danych zapisanej w tej przeglądarce (może być starsza niż plik). Sam plik zostanie na dysku.')) return;
+    await idbDel('fileHandle'); fileHandle = null; fileReady = false; $('#connect').hidden = true; localBoot();
+  };
+}
+const FILE_ACTS = {};
+FILE_ACTS.fileCreate = async () => {
+  let h; try { h = await showSaveFilePicker({suggestedName: 'korepetycje-dane.json', types: FILE_TYPES}); } catch (e) { if (e.name !== 'AbortError') alert('Nie udało się utworzyć pliku: ' + (e.message || e)); return; }
+  fileHandle = h; fileReady = true; fileLastMod = 0; fileError = null;
+  await idbSet('fileHandle', h); await save(); toast('Dane zapisane w pliku ' + h.name); render();
+};
+FILE_ACTS.fileOpen = async () => {
+  let h; try { [h] = await showOpenFilePicker({types: FILE_TYPES}); if ((await h.requestPermission({mode: 'readwrite'})) !== 'granted') return; }
+  catch (e) { if (e.name !== 'AbortError') alert('Nie udało się otworzyć pliku: ' + (e.message || e)); return; }
+  let obj; try { const t = await (await h.getFile()).text(); obj = t.trim() ? JSON.parse(t) : null; } catch { alert('Ten plik nie zawiera danych aplikacji Korepetycje.'); return; }
+  if (obj && !obj.enc && !(obj.data || obj).students){ alert('Ten plik nie zawiera danych aplikacji Korepetycje.'); return; }
+  if (!await confirmDialog(obj ? `<p>Połączyć z plikiem <b>${esc(h.name)}</b>?</p><p class="warn">Dane obecnie widoczne w tej przeglądarce zostaną zastąpione danymi z pliku.</p>` : `<p>Plik <b>${esc(h.name)}</b> jest pusty – zapiszę w nim dane z tej przeglądarki.</p>`, {ok: 'Połącz z plikiem'})) return;
+  await idbSet('fileHandle', h); await saveChain; location.reload();
+};
+FILE_ACTS.fileDisconnect = async () => {
+  if (!await confirmDialog('<p>Odłączyć plik danych? Dane zostaną w tej przeglądarce, ale zmiany przestaną trafiać do pliku i inne przeglądarki ich nie zobaczą.</p>', {ok: 'Odłącz'})) return;
+  await idbDel('fileHandle'); fileHandle = null; fileReady = false; fileError = null; toast('Plik odłączony'); render();
+};
+FILE_ACTS.fileRetry = async () => { await saveChain; location.reload(); };
+
+/* ================= OKIENKA ================= */
+function openModal(title, body, opts = {}){
+  const w = document.createElement('div'); w.className = 'modal-bg';
+  w.innerHTML = `<div class="modal ${opts.wide ? 'wide' : ''}" role="dialog" aria-modal="true"><div class="mhd"><h2>${esc(title)}</h2><button class="x" type="button" data-act="closeModal" aria-label="Zamknij">×</button></div><div class="mbd">${body}</div></div>`;
+  $('#modals').appendChild(w);
+  const first = w.querySelector('input:not([type=hidden]):not([type=checkbox]),select,textarea');
+  if (first && !opts.noFocus && window.innerWidth > 760) setTimeout(() => first.focus(), 30);
+  return w;
+}
+function closeModal(){ const m = $('#modals').lastElementChild; if (m) m.remove(); }
+const modalOpen = () => !!$('#modals').children.length;
+function confirmDialog(html, o = {}){
+  return new Promise(res => {
+    const m = openModal(o.title || 'Potwierdź', `<div>${html}</div><div class="actions"><span></span><div class="btns"><button class="btn" type="button" id="cNo">${esc(o.cancel || 'Anuluj')}</button><button class="btn ${o.danger ? 'danger solid' : 'primary'}" type="button" id="cYes">${esc(o.ok || 'Tak')}</button></div></div>`, {noFocus: true});
+    $('#cNo', m).onclick = () => { m.remove(); res(false); };
+    $('#cYes', m).onclick = () => { m.remove(); res(true); };
+    m.querySelector('.x').onclick = e => { e.stopPropagation(); m.remove(); res(false); };
+  });
+}
+function choiceDialog(html, choices, title){
+  return new Promise(res => {
+    const m = openModal(title || 'Wybierz', `<div>${html}</div><div class="btns" style="margin-top:1rem;flex-direction:column">${choices.map((c, i) => `<button class="btn ${c.cls || ''}" type="button" data-i="${i}" style="justify-content:center">${esc(c.label)}</button>`).join('')}</div>`, {noFocus: true});
+    $$('[data-i]', m).forEach(b => b.onclick = () => { m.remove(); res(choices[+b.dataset.i].v); });
+    m.querySelector('.x').onclick = e => { e.stopPropagation(); m.remove(); res(null); };
+  });
+}
+function promptDialog(title, label, type = 'text'){
+  return new Promise(res => {
+    const m = openModal(title, `<form class="form" id="pf"><label>${esc(label)}<input type="${type}" name="v" required></label><div class="actions"><span></span><div class="btns"><button class="btn" type="button" id="pNo">Anuluj</button><button class="btn primary">OK</button></div></div></form>`);
+    const f = $('#pf', m);
+    f.onsubmit = e => { e.preventDefault(); const v = f.elements.v.value; m.remove(); res(v); };
+    $('#pNo', m).onclick = () => { m.remove(); res(null); };
+    m.querySelector('.x').onclick = e => { e.stopPropagation(); m.remove(); res(null); };
+  });
+}
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+function download(name, text, type){
+  const blob = new Blob([text], {type: type || 'text/plain;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }
+}
+
+/* ================= ELEMENTY WSPÓLNE ================= */
+function stPill(l){ const s = status(l); let extra = ''; if (s === 'odwolana' && l.cancel) extra = l.cancel.by === 'ja' ? ' (przeze mnie)' : ' (przez ucznia)'; return `<span class="pill st-${s}">${STATUS[s]}${extra}</span>`; }
+function payPill(l){
+  const p = payState(l);
+  if (p === 'paid') return `<span class="pill pay-paid" title="${l.paidDate ? 'Zapłacono ' + fmtDate(parseD(l.paidDate)) : ''}">✓ Opłacona</span>`;
+  if (p === 'pakiet') return `<span class="pill pay-pakiet">Pakiet</span>`;
+  if (p === 'free') return `<span class="pill pay-free">Bezpłatna</span>`;
+  return isDue(l) ? `<span class="pill pay-unpaid">Nieopłacona</span>` : `<span class="pill pay-soon">Nieopłacona</span>`;
+}
+function notesBlock(n){
+  if (!n) return '';
+  const p = [];
+  if ((n.topic||'').trim()) p.push(`<div><b>Co robiliśmy:</b> ${esc(n.topic)}</div>`);
+  if ((n.homework||'').trim()) p.push(`<div><b>Praca domowa:</b> ${esc(n.homework)}</div>`);
+  if ((n.plan||'').trim()) p.push(`<div><b>Plan na następne:</b> ${esc(n.plan)}</div>`);
+  return p.length ? `<div class="nblock notes-full">${p.join('')}</div>` : '';
+}
+function prevBlock(l){
+  const p = prevLesson(l.studentId, l.start, l.id);
+  if (!p) return `<div class="prev muted">To pierwsza lekcja z tym uczniem.</div>`;
+  return `<div class="prev"><b>Poprzednia lekcja (${fmtDate(lStart(p))}):</b>${hasNotes(p) ? notesBlock(p.notes) : ' <span class="muted">brak notatek</span>'}</div>`;
+}
+function lessonRow(l, o = {}){
+  const s = stu(l.studentId), st = status(l), a = lStart(l), e = lEnd(l);
+  return `<div class="lesson st-${st}" data-act="openLesson" data-id="${l.id}">
+    <div class="lt">${o.date ? `<small>${DAY_SHORT[wdIndex(a)]} ${fmtDate(a)}</small>` : ''}${fmtTime(a)}–${fmtTime(e)}<small>${l.duration} min</small></div>
+    <div class="lm"><b class="who">${esc(s ? s.name : '(usunięty uczeń)')}</b> <span class="muted small">${esc(s ? [s.subject, s.level].filter(Boolean).join(' · ') : '')}</span>
+      <div class="pills">${stPill(l)} ${payPill(l)} <span class="pill">${fmtMoney(l.price)}</span>${o.ov && o.ov.has(l.id) ? ' <span class="pill ov">⚠ nakłada się</span>' : ''}${l.seriesId ? ' <span class="pill" title="Lekcja cykliczna">↻</span>' : ''}</div>
+      ${o.notes ? notesBlock(l.notes) : ''}
+      ${o.prev ? prevBlock(l) : ''}
+    </div></div>`;
+}
+const legend = () => `<div class="legend">${Object.keys(STATUS).map(k => `<span class="pill st-${k}">${STATUS[k]}</span>`).join('')} <span class="pill pay-paid">✓ Opłacona</span><span class="pill pay-unpaid">Nieopłacona</span><span class="pill pay-pakiet">Pakiet</span><span class="pill pay-free">Bezpłatna</span></div>`;
+
+function banners(){
+  let h = '';
+  if (SERVER){ if (srvInfo.cloud === false) h += `<div class="banner warnb"><span>⚠ Folder aplikacji nie jest w chmurze (OneDrive, Dropbox, Dysk Google, iCloud), więc dane są tylko na tym komputerze.</span><a class="btn sm" href="#ustawienia">Więcej</a></div>`; }
+  else if (DBX){}
+  else if (fileError) h += `<div class="banner warnb"><span>⚠ ${esc(fileError)}</span><button class="btn sm primary" data-act="fileRetry">Połącz ponownie</button></div>`;
+  else if (FS_OK && !fileHandle) h += `<div class="banner info"><span>🗂 Dane są teraz zapisane tylko w tej przeglądarce. Jeśli chcesz mieć <b>te same dane w Chrome i w Edge</b>, zapisz je we wspólnym pliku.</span><a class="btn sm" href="#ustawienia">Ustaw wspólny plik</a></div>`;
+  else if (!FS_OK) h += `<div class="banner warnb"><span>Ta przeglądarka nie obsługuje wspólnego pliku danych, więc dane są tu osobne. Do pracy na wspólnych danych używaj <b>Google Chrome</b> lub <b>Microsoft Edge</b>.</span><a class="btn sm" href="#ustawienia">Więcej</a></div>`;
+  const nSample = db.students.filter(s => s.sample).length;
+  if (nSample) h += `<div class="banner info"><span>👋 Widzisz <b>przykładowe dane</b> (${nSample} uczniów), żeby łatwiej było poznać aplikację. Gdy zechcesz zacząć naprawdę, usuń je jednym kliknięciem.</span><button class="btn sm" data-act="removeSample">Usuń przykładowe dane</button></div>`;
+  const real = db.students.some(s => !s.sample);
+  const lb = db.settings.lastBackup;
+  if (!SERVER && !DBX && real && (!lb || (Date.now() - parseD(lb).getTime()) > 7*864e5)) h += `<div class="banner warnb"><span>💾 ${lb ? 'Ostatnia kopia zapasowa: ' + fmtDate(parseD(lb)) + '.' : 'Nie masz jeszcze kopii zapasowej.'} Zrób kopię, aby nie stracić danych.</span><button class="btn sm primary" data-act="exportBackup">Zrób kopię teraz</button></div>`;
+  return h;
+}
+
+/* ================= WIDOKI ================= */
+const VIEWS = {};
+
+VIEWS.start = () => {
+  const now = new Date(), t0 = startOfDay(now);
+  const today = lessonsBetween(t0, addDays(t0, 1)), tom = lessonsBetween(addDays(t0, 1), addDays(t0, 2));
+  const tot = totals(today), ov = overlapSet(today);
+  const od = overdueGroups(), odSum = od.reduce((a, g) => a + g.sum, 0);
+  const noNotes = db.lessons.filter(l => status(l) === 'odbyla' && !hasNotes(l) && stu(l.studentId)).sort(byStartDesc);
+  const name = db.settings.teacherName ? ', ' + esc(firstName(db.settings.teacherName)) : '';
+  return `<div class="page-head"><div><h1>Dzień dobry${name}!</h1><div class="muted">${cap(fmtDateLong(now))}</div></div><button class="btn primary" data-act="newLesson">+ Dodaj lekcję</button></div>
+  ${banners()}
+  <div class="grid2">
+    <div class="card"><h2>Dzisiejsze lekcje <span class="muted small">${lekcji(tot.count)} · ${fmtHours(tot.min)}</span></h2>
+      ${today.length ? today.map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Dziś nie masz lekcji.</div>'}
+      ${tom.length ? `<h3>Jutro</h3>${tom.map(l => lessonRow(l)).join('')}` : ''}
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:1rem"><h2>Zaległe płatności <span class="small ${odSum ? 'warn' : 'muted'}">${fmtMoney(odSum)}</span></h2>
+        ${od.length ? od.map(g => `<div class="list-row"><div><a href="#uczen/${g.student.id}"><b>${esc(g.student.name)}</b></a><div class="small muted">${lekcji(g.lessons.length)}: ${g.lessons.slice(0, 4).map(l => fmtShort(lStart(l))).join(', ')}${g.lessons.length > 4 ? '…' : ''}</div></div><div class="btns"><b>${fmtMoney(g.sum)}</b><button class="btn sm" data-act="payLessons" data-ids="${g.lessons.map(l => l.id).join(',')}">✓ Opłacone</button><button class="btn sm" data-act="email" data-kind="platnosc" data-id="${g.student.id}">✉ Przypomnij</button></div></div>`).join('') : '<div class="empty">Brak zaległości. 🎉</div>'}
+      </div>
+      <div class="card"><h2>Lekcje bez notatek <span class="muted small">${noNotes.length}</span></h2>
+        ${noNotes.length ? noNotes.slice(0, 8).map(l => `<div class="list-row" data-act="openLesson" data-id="${l.id}" style="cursor:pointer"><div><b>${esc(stu(l.studentId).name)}</b><div class="small muted">${fmtDT(lStart(l))}</div></div><button class="btn sm">✎ Dopisz notatki</button></div>`).join('') + (noNotes.length > 8 ? `<p class="hint">…i ${noNotes.length - 8} wcześniejszych.</p>` : '') : '<div class="empty">Wszystkie lekcje mają notatki.</div>'}
+      </div>
+    </div>
+  </div>`;
+};
+
+VIEWS.kalendarz = () => {
+  const mode = ui.calMode, d = ui.calDate;
+  let a, b, label, body = '';
+  if (mode === 'miesiac'){ a = new Date(d.getFullYear(), d.getMonth(), 1); b = new Date(d.getFullYear(), d.getMonth()+1, 1); label = cap(a.toLocaleDateString('pl-PL', {month:'long', year:'numeric'})); }
+  else if (mode === 'tydzien'){ a = weekStart(d); b = addDays(a, 7); const z = addDays(b, -1); label = fmtShort(a) + ' – ' + fmtShort(z) + ' ' + z.getFullYear(); }
+  else { a = startOfDay(d); b = addDays(a, 1); label = cap(fmtDateLong(a)); }
+  const tk = todayKey();
+  const tot = totals(lessonsBetween(a, b));
+  if (mode === 'miesiac'){
+    const g0 = weekStart(a); const weeks = Math.ceil((wdIndex(a) + Math.round((b - a) / 864e5)) / 7); const g1 = addDays(g0, weeks*7);
+    const all = lessonsBetween(g0, g1), ov = overlapSet(all), map = {};
+    for (const l of all) (map[l.start.slice(0, 10)] ||= []).push(l);
+    body = `<div class="month">${DAY_SHORT.map(x => `<div class="mdn">${x}</div>`).join('')}`;
+    for (let i = 0; i < weeks*7; i++){
+      const day = addDays(g0, i), k = dkey(day), ls = map[k] || [], t = totals(ls);
+      body += `<div class="mcell ${day.getMonth() !== a.getMonth() ? 'other' : ''} ${k === tk ? 'today' : ''}" data-act="calDay" data-date="${k}">
+        <div class="mhead"><span class="dnum">${day.getDate()}</span>${t.count ? `<span class="dsum">${t.count} · ${fmtHours(t.min)}</span>` : ''}</div>
+        ${ls.slice(0, 5).map(l => `<div class="chip st-${status(l)}" data-act="openLesson" data-id="${l.id}" title="${esc(fmtTime(lStart(l)) + '–' + fmtTime(lEnd(l)) + ' ' + (stu(l.studentId) || {}).name + ' (' + l.duration + ' min)')}">${ov.has(l.id) ? '⚠' : ''}${fmtTime(lStart(l))}<span class="n">–${fmtTime(lEnd(l))} ${esc(shortName((stu(l.studentId) || {}).name))}</span></div>`).join('')}
+        ${ls.length > 5 ? `<div class="small muted">+${ls.length - 5} więcej</div>` : ''}</div>`;
+    }
+    body += '</div>';
+  } else if (mode === 'tydzien'){
+    const all = lessonsBetween(a, b), ov = overlapSet(all);
+    body = '<div class="week">';
+    for (let i = 0; i < 7; i++){
+      const day = addDays(a, i), k = dkey(day), ls = all.filter(l => l.start.startsWith(k)), t = totals(ls);
+      body += `<div class="wcol ${k === tk ? 'today' : ''}"><div class="whead" data-act="calDay" data-date="${k}"><b>${DAY_SHORT[i]} ${fmtShort(day)}</b><small>${t.count ? lekcji(t.count) + ' · ' + fmtHours(t.min) : 'wolne'}</small></div>
+        ${ls.map(l => { const s = stu(l.studentId) || {}; return `<div class="wl st-${status(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(s.name)}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${payPill(l)}</div></div>`; }).join('')}
+        <button class="addmini" data-act="newLesson" data-date="${k}">+ Dodaj</button></div>`;
+    }
+    body += '</div>';
+  } else {
+    const ls = lessonsBetween(a, b), ov = overlapSet(ls);
+    body = `<div class="card">${ls.length ? ls.map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Brak lekcji tego dnia.</div>'}<button class="btn" data-act="newLesson" data-date="${dkey(a)}">+ Dodaj lekcję tego dnia</button></div>`;
+  }
+  const per = mode === 'miesiac' ? 'W tym miesiącu' : mode === 'tydzien' ? 'W tym tygodniu' : 'Tego dnia';
+  return `<div class="caltool">
+    <div class="nav"><button class="btn" data-act="calNav" data-dir="-1" aria-label="Wstecz">‹</button><button class="btn" data-act="calToday">Dziś</button><button class="btn" data-act="calNav" data-dir="1" aria-label="Dalej">›</button><span class="label">${esc(label)}</span></div>
+    <div class="btns"><div class="seg">${[['miesiac','Miesiąc'],['tydzien','Tydzień'],['dzien','Dzień']].map(([k, v]) => `<button class="${mode === k ? 'on' : ''}" data-act="calMode" data-mode="${k}">${v}</button>`).join('')}</div><button class="btn primary" data-act="newLesson" data-date="${mode === 'dzien' ? dkey(a) : ''}">+ Dodaj lekcję</button></div>
+  </div>
+  <div class="totals">${per}: <b>${lekcji(tot.count)}</b> · <b>${fmtHours(tot.min)}</b>${tot.cancelled ? ` <span class="muted">(+ odwołane: ${tot.cancelled}, nieliczone)</span>` : ''}</div>
+  ${body}${legend()}`;
+};
+
+VIEWS.uczniowie = () => {
+  const list = db.students.filter(s => ui.showArchived ? s.archived : !s.archived).sort(byName);
+  const od = new Map(overdueGroups().map(g => [g.student.id, g.sum]));
+  const now = lstr(new Date());
+  return `<div class="page-head"><h1>Uczniowie</h1><button class="btn primary" data-act="newStudent">+ Dodaj ucznia</button></div>
+  <div class="toolbar"><input type="search" id="sfilter" placeholder="Filtruj po imieniu, przedmiocie, poziomie…"><label class="small"><input type="checkbox" data-act="toggleArchived" ${ui.showArchived ? 'checked' : ''}> pokaż zarchiwizowanych (${db.students.filter(s => s.archived).length})</label></div>
+  <div class="sgrid" id="sgrid">${list.length ? list.map(s => {
+    const next = db.lessons.filter(l => l.studentId === s.id && l.start >= now && status(l) === 'zaplanowana').sort(byStart)[0];
+    return `<a class="card scard" href="#uczen/${s.id}" data-search="${esc(norm([s.name, s.subject, s.level, s.email, s.phone].join(' ')))}"><div class="avatar">${esc(initials(s.name))}</div><div style="flex:1;min-width:0"><b>${esc(s.name)}</b>${s.sample ? ' <span class="pill">przykład</span>' : ''}<div class="small muted">${esc([s.subject, s.level].filter(Boolean).join(' · ') || '—')}</div><div class="small">${s.duration} min · ${fmtMoney(s.price)}</div><div class="small muted">${next ? 'Następna: ' + fmtDT(lStart(next)) : 'Brak zaplanowanych lekcji'}</div>${od.get(s.id) ? `<span class="pill pay-unpaid">Zaległość: ${fmtMoney(od.get(s.id))}</span>` : ''}</div></a>`;
+  }).join('') : `<div class="empty">${ui.showArchived ? 'Brak zarchiwizowanych uczniów.' : 'Nie masz jeszcze uczniów. Kliknij „+ Dodaj ucznia”.'}</div>`}</div>`;
+};
+
+VIEWS.uczen = id => {
+  const s = stu(id);
+  if (!s) return `<div class="card">Nie znaleziono ucznia. <a href="#uczniowie">Wróć do listy</a></div>`;
+  const ls = db.lessons.filter(l => l.studentId === id).sort(byStart);
+  const now = lstr(new Date());
+  const upcoming = ls.filter(l => l.start >= now && status(l) !== 'odwolana').slice(0, 6);
+  const past = ls.filter(l => l.start < now || isDue(l)).filter(l => !upcoming.includes(l)).sort(byStartDesc);
+  const held = ls.filter(l => status(l) === 'odbyla');
+  const od = ls.filter(isOverdue), odSum = od.reduce((a, l) => a + l.price, 0);
+  const paidL = ls.filter(l => l.paid && payState(l) !== 'pakiet');
+  const pk = db.packages.filter(p => p.studentId === id).sort((a, b) => (b.fromDate || '').localeCompare(a.fromDate || ''));
+  const paidSum = paidL.reduce((a, l) => a + l.price, 0) + pk.reduce((a, p) => a + p.price, 0);
+  const se = db.series.filter(x => x.studentId === id && !x.stopped);
+  const payments = [...paidL.map(l => ({date: l.paidDate || l.start.slice(0, 10), what: 'Lekcja ' + fmtDate(lStart(l)), method: l.payMethod, amount: l.price, id: l.id})), ...pk.map(p => ({date: p.paidDate || p.fromDate, what: p.name + ' (pakiet ' + p.count + ' lekcji)', method: p.payMethod, amount: p.price}))].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  return `<div class="card" style="margin-bottom:1rem">
+    <div class="prof-head"><div style="display:flex;gap:1rem;align-items:center"><div class="avatar" style="width:56px;height:56px;font-size:1.2rem">${esc(initials(s.name))}</div><div><h1>${esc(s.name)} ${s.archived ? '<span class="pill">zarchiwizowany</span>' : ''}${s.sample ? ' <span class="pill">przykład</span>' : ''}</h1><div class="muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}</div></div></div>
+    <div class="btns">${s.archived ? '' : `<button class="btn primary" data-act="newLesson" data-student="${s.id}">+ Lekcja</button><button class="btn" data-act="newPackage" data-id="${s.id}">+ Pakiet</button>`}${odSum ? `<button class="btn" data-act="email" data-kind="platnosc" data-id="${s.id}">✉ Przypomnij o płatności</button>` : ''}<button class="btn" data-act="editStudent" data-id="${s.id}">✎ Edytuj</button>${s.archived ? `<button class="btn" data-act="restoreStudent" data-id="${s.id}">Przywróć</button><button class="btn danger" data-act="deleteStudent" data-id="${s.id}">Usuń trwale</button>` : `<button class="btn" data-act="archiveStudent" data-id="${s.id}">Archiwizuj</button>`}</div></div>
+    <dl class="kv"><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd><dt>Telefon</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>` : '—'}</dd><dt>Domyślnie</dt><dd>${s.duration} min · ${fmtMoney(s.price)} za lekcję</dd></dl>
+    ${s.notes ? `<div class="box notes-full"><b>Notatki:</b> ${esc(s.notes)}</div>` : ''}
+  </div>
+  <div class="tiles"><div class="tile"><b>${held.length}</b><span>lekcji odbytych</span></div><div class="tile"><b>${fmtHours(held.reduce((a, l) => a + l.duration, 0))}</b><span>przepracowanych godzin</span></div><div class="tile"><b class="${odSum ? 'warn' : ''}">${fmtMoney(odSum)}</b><span>zaległości (${od.length})</span></div><div class="tile"><b>${fmtMoney(paidSum)}</b><span>wpłacono łącznie</span></div></div>
+  <div class="grid2">
+    <div>
+      <div class="card" style="margin-bottom:1rem"><h2>Najbliższe lekcje</h2>${upcoming.length ? upcoming.map(l => lessonRow(l, {date: true})).join('') : '<div class="empty">Brak zaplanowanych lekcji.</div>'}</div>
+      <div class="card" style="margin-bottom:1rem"><h2>Lekcje cykliczne</h2>${se.length ? se.map(x => `<div class="list-row"><span>↻ ${esc(seriesLabel(x))}</span><button class="btn sm danger" data-act="stopSeries" data-id="${x.id}">Zakończ cykl</button></div>`).join('') : '<div class="empty">Brak stałych terminów. Lekcję cykliczną dodasz przyciskiem „+ Lekcja”.</div>'}</div>
+      <div class="card" style="margin-bottom:1rem"><h2>Pakiety</h2>${pk.length ? pk.map(p => { const st = pkgStats(p); return `<div class="list-row"><div style="flex:1"><b>${esc(p.name)}</b> <span class="small muted">od ${fmtDate(parseD(p.fromDate))}, ${fmtMoney(p.price)}</span><div class="progress"><i style="width:${Math.min(100, st.used / p.count * 100)}%"></i></div><div class="small">Pozostało <b>${st.left}</b> z ${p.count} (odbyte: ${st.used}${st.reserved ? ', zaplanowane w pakiecie: ' + st.reserved : ''})${st.left <= 0 ? ' — <span class="warn">pakiet wykorzystany</span>' : ''}</div></div><button class="btn sm" data-act="editPackage" data-id="${p.id}">✎</button></div>`; }).join('') : '<div class="empty">Brak pakietów.</div>'}</div>
+      <div class="card"><h2>Płatności</h2>${payments.length ? `<div class="tscroll"><table><tr><th>Data</th><th>Za co</th><th>Sposób</th><th class="num">Kwota</th></tr>${payments.map(p => `<tr><td>${p.date ? fmtDate(parseD(p.date)) : '—'}</td><td>${esc(p.what)}</td><td>${esc(p.method || '—')}</td><td class="num">${fmtMoney(p.amount)}</td></tr>`).join('')}</table></div>` : '<div class="empty">Brak płatności.</div>'}
+        ${od.length ? `<h3>Do zapłaty</h3>${od.map(l => lessonRow(l, {date: true})).join('')}<button class="btn" data-act="payLessons" data-ids="${od.map(l => l.id).join(',')}">✓ Oznacz wszystkie jako opłacone (${fmtMoney(odSum)})</button>` : ''}</div>
+    </div>
+    <div class="card"><h2>Historia lekcji i notatki <span class="muted small">${past.length}</span></h2>${past.length ? past.map(l => lessonRow(l, {date: true, notes: true})).join('') : '<div class="empty">Brak odbytych lekcji.</div>'}</div>
+  </div>`;
+};
+
+VIEWS.podsumowanie = () => {
+  const m = ui.sumMonth, a = new Date(m.getFullYear(), m.getMonth(), 1), b = new Date(m.getFullYear(), m.getMonth()+1, 1);
+  const mk = dkey(a).slice(0, 7);
+  const ls = lessonsBetween(a, b);
+  const held = ls.filter(l => ['odbyla','trwa'].includes(status(l)));
+  const minutes = held.reduce((x, l) => x + l.duration, 0);
+  const inMonth = d => d && d.slice(0, 7) === mk;
+  const recL = db.lessons.filter(l => l.paid && inMonth(l.paidDate) && payState(l) !== 'pakiet');
+  const recP = db.packages.filter(p => inMonth(p.paidDate));
+  const received = recL.reduce((x, l) => x + l.price, 0) + recP.reduce((x, p) => x + p.price, 0);
+  const unpaid = ls.filter(l => payState(l) === 'unpaid');
+  const overdueM = unpaid.filter(isDue).reduce((x, l) => x + l.price, 0);
+  const futureM = unpaid.filter(l => !isDue(l)).reduce((x, l) => x + l.price, 0);
+  const cnt = k => ls.filter(l => status(l) === k).length;
+  const rows = new Map();
+  for (const l of ls){ const s = stu(l.studentId); if (!s) continue; let r = rows.get(s.id); if (!r){ r = {s, held: 0, min: 0, paid: 0, pkg: 0, due: 0, future: 0, canc: 0}; rows.set(s.id, r); }
+    const st = status(l), p = payState(l);
+    if (st === 'odbyla' || st === 'trwa'){ r.held++; r.min += l.duration; }
+    if (st === 'odwolana' || st === 'nieobecnosc') r.canc++;
+    if (p === 'paid') r.paid += l.price; if (p === 'pakiet') r.pkg++;
+    if (p === 'unpaid') { if (isDue(l)) r.due += l.price; else r.future += l.price; } }
+  const od = overdueGroups();
+  return `<div class="page-head"><h1>Podsumowanie miesiąca</h1><div class="nav btns"><button class="btn" data-act="sumNav" data-dir="-1">‹</button><b style="align-self:center;min-width:150px;text-align:center">${cap(a.toLocaleDateString('pl-PL', {month:'long', year:'numeric'}))}</b><button class="btn" data-act="sumNav" data-dir="1">›</button><button class="btn" data-act="exportCSV" data-kind="miesiac">⤓ CSV miesiąca</button></div></div>
+  <div class="tiles">
+    <div class="tile"><b>${fmtHours(minutes)}</b><span>przepracowane godziny (${lekcji(held.length)})</span></div>
+    <div class="tile"><b style="color:var(--ok)">${fmtMoney(received)}</b><span>otrzymane w tym miesiącu (wg daty wpłaty${recP.length ? ', w tym pakiety' : ''})</span></div>
+    <div class="tile"><b class="warn">${fmtMoney(overdueM)}</b><span>oczekiwane – zaległe za odbyte lekcje</span></div>
+    <div class="tile"><b>${fmtMoney(futureM)}</b><span>oczekiwane – za zaplanowane lekcje</span></div>
+    <div class="tile"><b>${cnt('zaplanowana')}</b><span>zaplanowanych do końca miesiąca</span></div>
+    <div class="tile"><b>${cnt('odwolana')} / ${cnt('nieobecnosc')}</b><span>odwołane / nieobecności</span></div>
+  </div>
+  <div class="card" style="margin-bottom:1rem"><h2>Według ucznia (ten miesiąc)</h2>${rows.size ? `<div class="tscroll"><table><tr><th>Uczeń</th><th class="num">Odbyte</th><th class="num">Godziny</th><th class="num">Opłacone</th><th class="num">Z pakietu</th><th class="num">Zaległe</th><th class="num">Zaplanowane</th><th class="num">Odwoł./nieob.</th></tr>${[...rows.values()].sort((x, y) => byName(x.s, y.s)).map(r => `<tr><td><a href="#uczen/${r.s.id}">${esc(r.s.name)}</a></td><td class="num">${r.held}</td><td class="num">${fmtHours(r.min)}</td><td class="num">${fmtMoney(r.paid)}</td><td class="num">${r.pkg}</td><td class="num ${r.due ? 'warn' : ''}">${fmtMoney(r.due)}</td><td class="num">${fmtMoney(r.future)}</td><td class="num">${r.canc}</td></tr>`).join('')}</table></div>` : '<div class="empty">Brak lekcji w tym miesiącu.</div>'}</div>
+  <div class="card"><h2>Wszystkie zaległości według ucznia</h2>${od.length ? `<div class="tscroll"><table><tr><th>Uczeń</th><th>Lekcje</th><th class="num">Kwota</th><th></th></tr>${od.map(g => `<tr><td><a href="#uczen/${g.student.id}">${esc(g.student.name)}</a></td><td class="small">${g.lessons.map(l => fmtDate(lStart(l))).join(', ')}</td><td class="num warn"><b>${fmtMoney(g.sum)}</b></td><td><div class="btns"><button class="btn sm" data-act="payLessons" data-ids="${g.lessons.map(l => l.id).join(',')}">✓ Opłacone</button><button class="btn sm" data-act="email" data-kind="platnosc" data-id="${g.student.id}">✉</button></div></td></tr>`).join('')}<tr><td><b>Razem</b></td><td></td><td class="num"><b>${fmtMoney(od.reduce((x, g) => x + g.sum, 0))}</b></td><td></td></tr></table></div>` : '<div class="empty">Brak zaległości. 🎉</div>'}</div>`;
+};
+
+VIEWS.szukaj = () => {
+  const q = norm(ui.q.trim());
+  if (q.length < 2) return `<h1>Wyszukiwarka</h1><p class="muted">Wpisz co najmniej 2 litery w polu wyszukiwania na górze.</p>`;
+  const st = db.students.filter(s => norm([s.name, s.email, s.phone, s.subject, s.level, s.notes].join(' ')).includes(q)).sort(byName);
+  const ls = db.lessons.filter(l => hasNotes(l) && norm([l.notes.topic, l.notes.homework, l.notes.plan, l.cancel && l.cancel.reason].join(' ')).includes(q)).sort(byStartDesc).slice(0, 100);
+  return `<h1>Wyniki dla „${esc(ui.q)}”</h1>
+  <div class="card" style="margin-bottom:1rem"><h2>Uczniowie (${st.length})</h2>${st.length ? st.map(s => `<div class="list-row"><a href="#uczen/${s.id}"><b>${esc(s.name)}</b></a><span class="small muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}${s.archived ? ' · zarchiwizowany' : ''}</span></div>`).join('') : '<div class="empty">Brak.</div>'}</div>
+  <div class="card"><h2>Notatki z lekcji (${ls.length})</h2>${ls.length ? ls.map(l => lessonRow(l, {date: true, notes: true})).join('') : '<div class="empty">Brak.</div>'}</div>`;
+};
+
+VIEWS.ustawienia = () => {
+  const S = db.settings;
+  const used = ((localStorage.getItem(KEY) || '').length / 1024).toFixed(0);
+  const nSample = db.students.filter(s => s.sample).length;
+  return `<h1>Ustawienia</h1>
+  <div class="grid2" style="margin-top:1rem">
+  <div>
+    <div class="card sec"><h2>Twoje dane i lekcje</h2>
+      <form class="form" id="setForm">
+        <div class="row"><label>Imię i nazwisko (podpis w e-mailach)<input name="teacherName" value="${esc(S.teacherName)}"></label></div>
+        <div class="row"><label>Dane do przelewu (dopisywane do przypomnień o płatności)<textarea name="bankInfo" placeholder="np. Anna Nowak, nr konta …, tytuł: imię ucznia + miesiąc">${esc(S.bankInfo)}</textarea></label></div>
+        <div class="row"><label>Sposoby płatności (oddziel przecinkami)<input name="payMethods" value="${esc(S.payMethods.join(', '))}"></label></div>
+        <div class="box"><label class="chk"><input type="checkbox" name="lateCancel" ${S.lateCancel ? 'checked' : ''}> Gdy uczeń odwołuje lekcję późno, proponuj oznaczenie jej jako płatnej</label>
+          <label style="margin-top:.4rem">Za „późno” uznaję odwołanie na mniej niż (godzin) przed lekcją<input type="number" name="lateCancelHours" min="1" max="168" value="${S.lateCancelHours}"></label></div>
+        <button class="btn primary">Zapisz ustawienia</button>
+      </form></div>
+    <div class="card sec"><h2>Hasło i ochrona danych (RODO)</h2>
+      ${cryptoOK() ? (cryptoKey ? `<p>🔒 <b>Hasło jest włączone.</b> Dane w przeglądarce są zaszyfrowane (AES-256).</p>
+        <form class="form" id="lockSet"><label>Blokuj automatycznie po (minutach bezczynności, 0 = nigdy)<input type="number" name="m" min="0" max="240" value="${S.autoLockMin}"></label></form>
+        <div class="btns" style="margin-top:.6rem"><button class="btn" data-act="lockNow">Zablokuj teraz</button><button class="btn" data-act="changePassword">Zmień hasło</button>${DBX ? (keyRemembered ? `<button class="btn" data-act="dbxForgetPw">Zapomnij hasło na tym urządzeniu</button>` : "") : `<button class="btn danger" data-act="removePassword">Wyłącz hasło</button>`}</div>${DBX ? `<p class="hint">W wersji z Dropbox hasło jest obowiązkowe. ${keyRemembered ? "Hasło jest zapamiętane na tym urządzeniu – aplikacja otwiera się bez pytania o nie." : "Hasło nie jest zapamiętane na tym urządzeniu."}</p>` : ""}`
+        : `<p>🔓 Hasło jest wyłączone. Włącz je, jeśli z komputera korzysta ktoś jeszcze – dane uczniów zostaną zaszyfrowane.</p><button class="btn primary" data-act="setPassword">Ustaw hasło</button>`)
+        : '<p class="warn">Ta przeglądarka nie obsługuje szyfrowania. Użyj Chrome lub Edge.</p>'}
+      <details style="margin-top:.8rem"><summary><b>Jak aplikacja dba o dane uczniów</b></summary>
+        <ul class="small">
+          ${DBX ? `<li>Dane są w Twoim Dropbox, w osobnym folderze aplikacji. <b>Przed wysłaniem są szyfrowane Twoim hasłem</b> (AES-256) – Dropbox ani nikt inny nie odczyta ich bez hasła. Strona aplikacji (GitHub) zawiera tylko kod, żadnych danych uczniów.</li><li>Aplikacja ma dostęp wyłącznie do swojego folderu w Dropbox, a nie do Twoich pozostałych plików.</li><li>Zaznaczaj „Zapamiętaj hasło” tylko na własnych urządzeniach zabezpieczonych kodem lub hasłem do systemu.</li>`
+          : SERVER ? `<li>Dane są zapisane w pliku w folderze aplikacji${srvInfo.cloud ? ', a ten folder jest w chmurze. Dlatego <b>włącz hasło</b> – wtedy w chmurze jest tylko zaszyfrowany plik, którego nikt bez hasła nie odczyta' : ' na tym komputerze'}. Program serwer.py działa tylko na tym komputerze i nie jest dostępny z sieci.</li>`
+            : `<li>Wszystko jest zapisane <b>wyłącznie na tym komputerze</b>, w pamięci przeglądarki. Nic nie jest wysyłane do internetu, a aplikacja nie łączy się z żadnym serwerem.</li>`}
+          <li>Zbierane są tylko dane potrzebne do zajęć: imię i nazwisko, kontakt (e-mail, telefon ucznia lub rodzica), przedmiot, poziom, stawka i notatki z lekcji. <b>Nie wpisuj</b> PESEL-u, adresu, informacji o zdrowiu ani ocen z innych przedmiotów – nie są potrzebne.</li>
+          <li>U uczniów niepełnoletnich jako kontakt podawaj dane rodzica lub opiekuna i korespondencję kieruj do niego.</li>
+          <li>Gdy przestajesz uczyć danej osoby, możesz ją zarchiwizować, a gdy dane nie są już potrzebne (np. po okresie rozliczeń), <b>usunąć trwale</b> (profil ucznia → Archiwizuj → Usuń trwale).</li>
+          <li>Kopie zapasowe przechowuj w bezpiecznym miejscu. Jeśli hasło jest włączone, kopia też jest zaszyfrowana.</li>
+          <li>Blokuj komputer, gdy od niego odchodzisz, i nie zostawiaj aplikacji otwartej na wspólnym komputerze.</li>
+        </ul></details>
+    </div>
+  </div>
+  <div>
+    ${DBX ? `<div class="card sec"><h2>Dane i synchronizacja (Dropbox)</h2>
+      <p class="small">✅ Każda zmiana zapisuje się od razu w Twoim Dropbox, w folderze <b>Aplikacje → (nazwa Twojej aplikacji)</b>, plik <code>dane.json</code> – zaszyfrowany.</p>
+      <p class="small">📱 Te same dane widzisz na każdym połączonym urządzeniu – iPhone, Windows, Mac. Zmiany z innych urządzeń pojawiają się same w ciągu kilkunastu sekund.</p>
+      <p class="small">📶 Bez internetu aplikacja działa dalej, a zmiany wysyła sama, gdy wróci połączenie. Jeśli w tym czasie zmieniono dane na innym urządzeniu, zapyta, którą wersję zachować – druga trafi do podfolderu <b>konflikty</b>.</p>
+      <p class="small">🗄 Kopie automatyczne: jedna dziennie, ostatnie 60, w podfolderze <b>kopie</b>. Dodatkowo Dropbox sam przechowuje poprzednie wersje pliku.</p>
+      <p class="small">To urządzenie: <b>${esc(DEV_LABEL[device().slug])}</b></p>
+      <div class="btns"><button class="btn" data-act="dbxCopyLink">🔗 Kopiuj link dla nowego urządzenia</button><button class="btn" data-act="dbxReconnect">Połącz ponownie z Dropbox</button><button class="btn danger" data-act="dbxDisconnect">Odłącz to urządzenie</button></div>
+      <p class="hint">Link dla nowego urządzenia zawiera klucz aplikacji Dropbox (nie daje dostępu do danych – do tego potrzebne jest logowanie do Dropbox i hasło).</p></div>`
+    : SERVER ? `<div class="card sec"><h2>Dane i synchronizacja</h2>
+      <p class="small">✅ Każda zmiana zapisuje się od razu w pliku:<br><code>${esc(srvInfo.path || '')}</code></p>
+      ${srvInfo.cloud ? `<p class="small">☁ Folder jest w chmurze – drugi komputer, na którym zainstalujesz aplikację z tego samego folderu, widzi te same dane. Zmiany z innego komputera pojawiają się tu same po kilku sekundach (gdy chmura je prześle).</p>`
+        : `<p class="small warn">⚠ Ten folder nie wygląda na folder chmury (OneDrive, Dropbox, Dysk Google, iCloud), więc dane są tylko na tym komputerze. Aby mieć je także na drugim komputerze, zamknij przeglądarkę, przenieś cały folder „Korepetycje” do folderu chmury i uruchom instalator jeszcze raz.</p>`}
+      <p class="small">🗄 Kopie automatyczne: program zapisuje jedną kopię dziennie i trzyma ostatnie ${srvInfo.keep || 60}. Teraz jest ich ${srvInfo.backups || 0}${srvInfo.lastBackup ? ', ostatnia z ' + fmtDate(parseD(srvInfo.lastBackup)) : ''}. Folder:<br><code>${esc(srvInfo.backupDir || '')}</code></p>
+      ${srvInfo.cloud && !cryptoKey ? `<p class="small warn">🔒 Dane uczniów trafiają do chmury – zalecam włączyć hasło (sekcja „Hasło i ochrona danych”). Wtedy w chmurze będzie tylko zaszyfrowany plik.</p>` : ''}
+      <p class="small">Możesz używać dowolnej przeglądarki – Chrome, Edge, Firefox, Safari, Brave – wszystkie widzą te same dane.</p></div>` : `<div class="card sec"><h2>Wspólny plik danych (różne przeglądarki)</h2>
+      ${!FS_OK ? `<p class="small">Ta przeglądarka <b>nie potrafi zapisywać do pliku na dysku</b>, dlatego ma swoje osobne dane. Wspólny plik działa w <b>Google Chrome</b> i <b>Microsoft Edge</b> – do codziennej pracy otwieraj aplikację w jednej z nich.</p><p class="small">Jeśli mimo to chcesz przenieść tu dane: w Chrome/Edge kliknij „Pobierz kopię zapasową”, a tutaj „Wczytaj kopię…”.</p>`
+      : fileHandle ? `<p>✅ Dane zapisują się w pliku <b>${esc(fileHandle.name)}</b>.</p><p class="small">Każda przeglądarka (Chrome, Edge), którą połączysz z tym samym plikiem, widzi te same dane. Po przejściu do innej przeglądarki zmiany wczytują się same.</p>${fileError ? `<p class="warn small">⚠ ${esc(fileError)}</p><button class="btn primary" data-act="fileRetry">Połącz ponownie</button> ` : ''}<button class="btn" data-act="fileDisconnect">Odłącz plik</button>`
+      : `<p class="small">Teraz dane są <b>tylko w tej przeglądarce</b>. Aby Chrome i Edge korzystały z tych samych danych, zapisz je we wspólnym pliku na dysku:</p>
+        <ol class="small"><li>W przeglądarce, w której masz już dane, kliknij <b>„Utwórz plik danych”</b> i zapisz go np. w folderze <b>Dokumenty\\Korepetycje</b>.</li><li>W drugiej przeglądarce otwórz aplikację, wejdź tutaj i kliknij <b>„Połącz z istniejącym plikiem”</b>, wskazując ten sam plik.</li></ol>
+        <div class="btns"><button class="btn primary" data-act="fileCreate">Utwórz plik danych</button><button class="btn" data-act="fileOpen">Połącz z istniejącym plikiem</button></div>`}
+    </div>`}
+    <div class="card sec"><h2>Kopia zapasowa</h2>
+      ${SERVER || DBX ? `<p class="small">Aplikacja sama robi kopię codziennie (patrz wyżej). Dodatkowo możesz pobrać własną kopię, np. na pendrive.</p>` : `<p class="small">Dane zapisują się automatycznie w tej przeglądarce (aktualnie ok. ${used} KB). Znikną, jeśli wyczyścisz dane przeglądania („pliki cookie i dane witryn”) albo zmienisz przeglądarkę lub komputer. Dlatego <b>raz w tygodniu pobierz kopię</b> i trzymaj ją np. na pendrivie lub w chmurze.</p>`}
+      <p class="small">Ostatnia kopia: <b>${S.lastBackup ? fmtDate(parseD(S.lastBackup)) : 'nigdy'}</b>${cryptoKey ? ' · kopie są zaszyfrowane Twoim hasłem' : ''}</p>
+      <div class="btns"><button class="btn primary" data-act="exportBackup">⤓ Pobierz kopię zapasową</button><button class="btn" data-act="importBackup">⤒ Wczytaj kopię…</button></div>
+      <p class="hint">Wczytanie kopii zastępuje wszystkie obecne dane. Tak też przeniesiesz dane na inny komputer lub telefon.</p>
+    </div>
+    <div class="card sec"><h2>Eksport do Excela (CSV)</h2>
+      <p class="small">Pliki CSV otworzysz w Excelu lub Arkuszach Google.</p>
+      <div class="btns"><button class="btn" data-act="exportCSV" data-kind="uczniowie">⤓ Uczniowie</button><button class="btn" data-act="exportCSV" data-kind="lekcje">⤓ Lekcje i płatności</button><button class="btn" data-act="exportCSV" data-kind="pakiety">⤓ Pakiety</button></div></div>
+    <div class="card sec"><h2>Przykładowe dane</h2>
+      ${nSample ? `<p class="small">W aplikacji jest ${nSample} przykładowych uczniów wraz z lekcjami.</p><button class="btn danger" data-act="removeSample">Usuń przykładowe dane</button>` : `<p class="small">Przykładowe dane są usunięte. Możesz je wczytać ponownie, żeby coś przetestować (Twoje dane zostaną nietknięte).</p><button class="btn" data-act="loadSample">Wczytaj przykładowe dane</button>`}</div>
+    <div class="card sec"><h2>Usuwanie wszystkich danych</h2><p class="small">Usuwa wszystkich uczniów, lekcje i ustawienia z tej przeglądarki.</p><button class="btn danger" data-act="wipeAll">Usuń wszystkie dane</button></div>
+  </div></div>`;
+};
+
+/* ================= RENDEROWANIE ================= */
+function route(){
+  const h = decodeURIComponent(location.hash.slice(1)) || 'start';
+  const [v, arg] = h.split('/');
+  ui.view = VIEWS[v] ? v : 'start'; ui.arg = arg;
+  if (ui.view !== 'szukaj' && $('#q').value){ $('#q').value = ''; ui.q = ''; }
+  render(); window.scrollTo(0, 0);
+}
+function render(){
+  if (!db) return;
+  const active = ui.view === 'uczen' ? 'uczniowie' : ui.view;
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === active));
+  $('#view').innerHTML = VIEWS[ui.view](ui.arg);
+  afterRender();
+}
+function afterRender(){
+  const sf = $('#sfilter');
+  if (sf) sf.oninput = () => { const q = norm(sf.value); $$('#sgrid .scard').forEach(c => c.style.display = c.dataset.search.includes(q) ? '' : 'none'); };
+  const f = $('#setForm');
+  if (f) f.onsubmit = e => { e.preventDefault(); const S = db.settings, E = f.elements;
+    S.teacherName = E.teacherName.value.trim(); S.bankInfo = E.bankInfo.value.trim();
+    const pm = E.payMethods.value.split(',').map(x => x.trim()).filter(Boolean); S.payMethods = pm.length ? pm : ['gotówka','przelew'];
+    S.lateCancel = E.lateCancel.checked; S.lateCancelHours = Math.max(1, parseInt(E.lateCancelHours.value) || 24);
+    save(); toast('Zapisano ustawienia'); render(); };
+  const ls = $('#lockSet');
+  if (ls) ls.elements.m.onchange = () => { db.settings.autoLockMin = Math.max(0, parseInt(ls.elements.m.value) || 0); save(); toast('Zapisano'); };
+}
+
+/* ================= AKCJE ================= */
+const A = {};
+Object.assign(A, FILE_ACTS, FILE_ACTS_DBX);
+A.closeModal = () => closeModal();
+A.calMode = d => { ui.calMode = d.mode; render(); };
+A.calNav = d => { const n = +d.dir, x = ui.calDate;
+  ui.calDate = ui.calMode === 'miesiac' ? new Date(x.getFullYear(), x.getMonth() + n, 1) : addDays(x, ui.calMode === 'tydzien' ? 7*n : n); render(); };
+A.calToday = () => { ui.calDate = new Date(); render(); };
+A.calDay = d => { ui.calDate = parseD(d.date); ui.calMode = 'dzien'; if (ui.view !== 'kalendarz') location.hash = '#kalendarz'; else render(); };
+A.sumNav = d => { const x = ui.sumMonth; ui.sumMonth = new Date(x.getFullYear(), x.getMonth() + (+d.dir), 1); render(); };
+A.toggleArchived = () => { ui.showArchived = !ui.showArchived; render(); };
+A.openLesson = d => openLessonDialog(d.id);
+A.newLesson = d => openLessonDialog(null, {date: d.date || null, studentId: d.student || null});
+A.newStudent = () => openStudentDialog(null);
+A.editStudent = d => openStudentDialog(d.id);
+A.newPackage = d => openPackageDialog(null, d.id);
+A.editPackage = d => openPackageDialog(d.id);
+A.payLessons = d => payDialog(d.ids.split(','));
+A.email = d => emailDialog(d.kind, d.id);
+
+A.archiveStudent = async d => {
+  const s = stu(d.id); const now = lstr(new Date());
+  const fut = db.lessons.filter(l => l.studentId === s.id && l.start > now && status(l) === 'zaplanowana' && !l.paid && !hasNotes(l));
+  const r = await choiceDialog(`<p>Zarchiwizować ucznia <b>${esc(s.name)}</b>? Historia lekcji i płatności zostanie zachowana, a uczeń zniknie z listy aktywnych.</p>${fut.length ? `<p>Ma jeszcze <b>${lekcji(fut.length)}</b> zaplanowanych w przyszłości.</p>` : ''}`,
+    fut.length ? [{v: 'del', label: 'Archiwizuj i usuń przyszłe lekcje', cls: 'primary'}, {v: 'keep', label: 'Archiwizuj, zostaw przyszłe lekcje'}, {v: null, label: 'Anuluj'}] : [{v: 'keep', label: 'Archiwizuj', cls: 'primary'}, {v: null, label: 'Anuluj'}], 'Archiwizacja');
+  if (!r) return;
+  s.archived = true;
+  db.series.filter(x => x.studentId === s.id).forEach(x => { x.stopped = true; });
+  if (r === 'del'){ const ids = new Set(fut.map(l => l.id)); db.lessons = db.lessons.filter(l => !ids.has(l.id)); }
+  save(); toast('Uczeń zarchiwizowany'); render();
+};
+A.restoreStudent = d => { const s = stu(d.id); s.archived = false; save(); toast('Przywrócono ucznia'); render(); };
+A.deleteStudent = async d => {
+  const s = stu(d.id);
+  if (!await confirmDialog(`<p>Usunąć <b>trwale</b> ucznia <b>${esc(s.name)}</b> razem z całą historią lekcji, notatkami, płatnościami i pakietami?</p><p class="warn">Tej operacji nie można cofnąć (chyba że masz wcześniejszą kopię zapasową).</p>`, {danger: true, ok: 'Usuń trwale'})) return;
+  db.lessons = db.lessons.filter(l => l.studentId !== s.id); db.series = db.series.filter(x => x.studentId !== s.id);
+  db.packages = db.packages.filter(p => p.studentId !== s.id); db.students = db.students.filter(x => x.id !== s.id);
+  save(); toast('Usunięto dane ucznia'); location.hash = '#uczniowie';
+};
+A.stopSeries = async d => {
+  const se = db.series.find(x => x.id === d.id); const now = lstr(new Date());
+  const fut = db.lessons.filter(l => l.seriesId === se.id && l.start > now && status(l) === 'zaplanowana' && !l.paid && !hasNotes(l));
+  if (!await confirmDialog(`<p>Zakończyć cykl <b>${esc(seriesLabel(se))}</b>?</p><p>Zostanie usuniętych ${lekcji(fut.length)} zaplanowanych w przyszłości. Lekcje, które już się odbyły, zostają.</p>`, {ok: 'Zakończ cykl', danger: true})) return;
+  const ids = new Set(fut.map(l => l.id)); db.lessons = db.lessons.filter(l => !ids.has(l.id));
+  se.stopped = true; se.endDate = todayKey(); autoAssign(se.studentId); save(); toast('Cykl zakończony'); render();
+};
+A.removeSample = async () => {
+  if (!await confirmDialog('<p>Usunąć wszystkich przykładowych uczniów, ich lekcje i pakiety? Twoje własne dane zostaną nietknięte.</p>', {ok: 'Usuń przykładowe dane', danger: true})) return;
+  const ids = new Set(db.students.filter(s => s.sample).map(s => s.id));
+  db.students = db.students.filter(s => !s.sample);
+  db.lessons = db.lessons.filter(l => !l.sample && !ids.has(l.studentId));
+  db.series = db.series.filter(x => !x.sample && !ids.has(x.studentId));
+  db.packages = db.packages.filter(p => !p.sample && !ids.has(p.studentId));
+  save(); toast('Przykładowe dane usunięte'); if (ui.view === 'uczen') location.hash = '#start'; else render();
+};
+A.loadSample = () => { loadSample(); autoAssignAll(); save(); toast('Wczytano przykładowe dane'); render(); };
+A.wipeAll = async () => {
+  if (!await confirmDialog('<p>Usunąć <b>wszystkie</b> dane: uczniów, lekcje, płatności, pakiety i ustawienia?</p><p class="warn">Bez kopii zapasowej nie da się ich odzyskać.</p>', {danger: true, ok: 'Dalej'})) return;
+  if (!await confirmDialog('<p>Na pewno? To ostatnie ostrzeżenie.</p>', {danger: true, ok: 'Tak, usuń wszystko'})) return;
+  db = emptyDb(); if (!DBX){ cryptoKey = null; cryptoSalt = null; } await save(); toast('Wszystkie dane usunięte'); location.hash = '#start'; render();
+};
+
+/* ---- Kopia zapasowa ---- */
+A.exportBackup = async () => {
+  db.settings.lastBackup = todayKey();
+  const meta = {app: 'Korepetycje', version: 1, exportedAt: lstr(new Date())};
+  let out;
+  if (cryptoKey) out = Object.assign(meta, await encryptStr(JSON.stringify(db), cryptoKey, cryptoSalt));
+  else out = Object.assign(meta, {data: db});
+  download('korepetycje-kopia-' + todayKey() + '.json', JSON.stringify(out), 'application/json');
+  await save(); toast('Pobrano kopię zapasową (folder Pobrane)'); render();
+};
+A.importBackup = () => { const i = $('#importFile'); i.value = ''; i.click(); };
+async function handleImport(file){
+  let obj; try { obj = JSON.parse(await file.text()); } catch { alert('To nie jest plik kopii zapasowej aplikacji Korepetycje.'); return; }
+  let data = null;
+  if (obj.enc){
+    if (!cryptoOK()){ alert('Ta przeglądarka nie potrafi odszyfrować kopii.'); return; }
+    const pw = await promptDialog('Kopia zaszyfrowana', 'Hasło, którym zabezpieczono kopię', 'password'); if (pw == null) return;
+    try { data = JSON.parse(await decryptObj(obj, await deriveKey(pw, unb64(obj.salt)))); } catch { alert('Błędne hasło – nie udało się odszyfrować kopii.'); return; }
+  } else data = obj.data || obj;
+  if (!data || !Array.isArray(data.students) || !Array.isArray(data.lessons)){ alert('Plik nie zawiera danych aplikacji Korepetycje.'); return; }
+  if (!await confirmDialog(`<p>Wczytać kopię${obj.exportedAt ? ' z dnia <b>' + fmtDT(parseL(obj.exportedAt)) + '</b>' : ''}?</p><p>Zawiera: ${data.students.length} uczniów, ${lekcji(data.lessons.length)}.</p><p class="warn">Obecne dane w aplikacji zostaną zastąpione.</p>`, {ok: 'Wczytaj kopię'})) return;
+  db = migrate(data); extendAllSeries(); autoAssignAll(); await save(); toast('Wczytano kopię zapasową'); location.hash = '#start'; render();
+}
+
+/* ---- CSV ---- */
+function csv(rows){ return '\ufeff' + rows.map(r => r.map(v => { v = v == null ? '' : String(v); return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';')).join('\r\n'); }
+const cnum = v => (v || 0).toFixed(2).replace('.', ',');
+const PAYLBL = {paid: 'opłacona', unpaid: 'nieopłacona', pakiet: 'z pakietu', free: 'bezpłatna'};
+function lessonsCSV(list){
+  return [['Data','Dzień','Godzina','Czas (min)','Uczeń','Przedmiot','Cena (zł)','Status','Płatność','Data płatności','Sposób płatności','Pakiet','Kto odwołał','Powód odwołania','Co robiliśmy','Praca domowa','Plan na następne']]
+    .concat(list.map(l => { const s = stu(l.studentId) || {}, d = lStart(l), p = getPkg(l.packageId);
+      return [fmtDate(d), DAY_NAMES[wdIndex(d)], fmtTime(d), l.duration, s.name, s.subject, cnum(l.price), STATUS[status(l)], PAYLBL[payState(l)], l.paidDate ? fmtDate(parseD(l.paidDate)) : '', l.payMethod || '', p ? p.name : '', l.cancel ? (l.cancel.by === 'ja' ? 'ja' : 'uczeń') : '', l.cancel ? l.cancel.reason : '', l.notes.topic, l.notes.homework, l.notes.plan]; }));
+}
+A.exportCSV = d => {
+  const k = d.kind; let rows, name;
+  if (k === 'uczniowie'){ rows = [['Imię i nazwisko','E-mail','Telefon','Przedmiot','Poziom','Czas lekcji (min)','Cena (zł)','Zarchiwizowany','Notatki']].concat(db.students.slice().sort(byName).map(s => [s.name, s.email, s.phone, s.subject, s.level, s.duration, cnum(s.price), s.archived ? 'tak' : 'nie', s.notes])); name = 'uczniowie'; }
+  else if (k === 'lekcje'){ rows = lessonsCSV(db.lessons.slice().sort(byStart)); name = 'lekcje'; }
+  else if (k === 'pakiety'){ rows = [['Uczeń','Nazwa','Liczba lekcji','Odbyte','Pozostało','Cena (zł)','Data wpłaty','Sposób','Od dnia']].concat(db.packages.map(p => { const st = pkgStats(p); return [(stu(p.studentId) || {}).name, p.name, p.count, st.used, st.left, cnum(p.price), p.paidDate ? fmtDate(parseD(p.paidDate)) : '', p.payMethod || '', p.fromDate ? fmtDate(parseD(p.fromDate)) : '']; })); name = 'pakiety'; }
+  else { const m = ui.sumMonth, a = new Date(m.getFullYear(), m.getMonth(), 1); rows = lessonsCSV(lessonsBetween(a, new Date(m.getFullYear(), m.getMonth()+1, 1))); name = 'lekcje-miesiac-' + dkey(a).slice(0, 7); }
+  download(name + (k === 'miesiac' ? '' : '-' + todayKey()) + '.csv', csv(rows), 'text/csv;charset=utf-8'); toast('Pobrano plik ' + name + '.csv');
+};
+
+/* ---- Hasło ---- */
+async function verifyPw(pw){ try { const k = await deriveKey(pw, cryptoSalt); await decryptObj(await encryptStr('ok', cryptoKey, cryptoSalt), k); return true; } catch { return false; } }
+function newPwDialog(title){
+  return new Promise(res => {
+    const m = openModal(title, `<form class="form" id="npf"><div class="row"><label>Nowe hasło (min. 6 znaków)<input type="password" name="a" minlength="6" required autocomplete="new-password"></label></div><div class="row"><label>Powtórz hasło<input type="password" name="b" required autocomplete="new-password"></label></div>
+      <div class="box"><label class="chk"><input type="checkbox" name="c" required> Rozumiem, że jeśli zapomnę hasła, danych nie da się odzyskać.</label></div>
+      ${DBX ? `<label class="chk" style="margin-bottom:.6rem"><input type="checkbox" name="r" ${keyRemembered ? 'checked' : ''}> Zapamiętaj hasło na tym urządzeniu (tylko na własnym telefonie lub komputerze)</label>` : ''}<div class="err" id="npe"></div>
+      <div class="actions"><span></span><div class="btns"><button class="btn" type="button" id="npn">Anuluj</button><button class="btn primary">Ustaw hasło</button></div></div></form>`);
+    const f = $('#npf', m);
+    f.onsubmit = e => { e.preventDefault(); if (f.elements.a.value !== f.elements.b.value){ $('#npe', m).textContent = 'Hasła nie są takie same.'; return; } const v = f.elements.a.value; lastPwRemember = !!(f.elements.r && f.elements.r.checked); m.remove(); res(v); };
+    $('#npn', m).onclick = () => { m.remove(); res(null); };
+    m.querySelector('.x').onclick = e => { e.stopPropagation(); m.remove(); res(null); };
+  });
+}
+async function applyPassword(pw){
+  cryptoSalt = crypto.getRandomValues(new Uint8Array(16)); cryptoKey = await deriveKey(pw, cryptoSalt);
+  if (DBX){ try { if (lastPwRemember){ await idbSet('rememberedKey', { key: cryptoKey, salt: b64(cryptoSalt) }); keyRemembered = true; } else { await idbDel('rememberedKey'); keyRemembered = false; } } catch {} }
+  await save();
+}
+A.setPassword = async () => { if (!cryptoOK()){ alert('Ta przeglądarka nie obsługuje szyfrowania. Otwórz aplikację w Chrome lub Edge.'); return; } const pw = await newPwDialog('Ustaw hasło'); if (!pw) return; await applyPassword(pw); toast('Hasło ustawione – dane są zaszyfrowane'); render(); };
+A.changePassword = async () => { const cur = await promptDialog('Zmiana hasła', 'Obecne hasło', 'password'); if (cur == null) return; if (!await verifyPw(cur)){ alert('Błędne hasło.'); return; } const pw = await newPwDialog('Nowe hasło'); if (!pw) return; await applyPassword(pw); toast('Hasło zmienione'); };
+A.removePassword = async () => { if (DBX){ alert('W wersji z Dropbox hasło jest obowiązkowe – chroni dane uczniów w chmurze.'); return; } const cur = await promptDialog('Wyłączenie hasła', 'Obecne hasło', 'password'); if (cur == null) return; if (!await verifyPw(cur)){ alert('Błędne hasło.'); return; } cryptoKey = null; cryptoSalt = null; await save(); toast('Hasło wyłączone'); render(); };
+A.lockNow = async () => { await saveChain; if (DBX){ try { await idbDel('rememberedKey'); } catch {} } location.reload(); };
+
+/* ---- Płatności ---- */
+function methodOptions(sel){ const ms = db.settings.payMethods.slice(); if (sel && !ms.includes(sel)) ms.push(sel); return ms.map(m => `<option ${m === sel ? 'selected' : ''}>${esc(m)}</option>`).join(''); }
+function payDialog(ids){
+  const ls = ids.map(getLesson).filter(Boolean); if (!ls.length) return;
+  const sum = ls.reduce((a, l) => a + l.price, 0);
+  const m = openModal('Oznacz jako opłacone', `<form class="form" id="payf"><p>${lekcji(ls.length)} na łączną kwotę <b>${fmtMoney(sum)}</b>:</p><ul class="small">${ls.map(l => `<li>${esc((stu(l.studentId) || {}).name)} – ${fmtDT(lStart(l))} – ${fmtMoney(l.price)}</li>`).join('')}</ul>
+    <div class="row2"><label>Data płatności<input type="date" name="d" value="${todayKey()}" required></label><label>Sposób płatności<select name="m">${methodOptions(db.settings.lastMethod)}</select></label></div>
+    <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">✓ Zapisz płatność</button></div></div></form>`);
+  const f = $('#payf', m);
+  f.onsubmit = e => { e.preventDefault(); for (const l of ls){ l.paid = true; l.paidDate = f.elements.d.value; l.payMethod = f.elements.m.value; } db.settings.lastMethod = f.elements.m.value; save(); closeModal(); render(); toast('Zapisano płatność'); };
+}
+
+/* ---- E-maile ---- */
+function emailDialog(kind, id, extra = {}){
+  const S = db.settings, sig = '\n\nPozdrawiam serdecznie' + (S.teacherName ? '\n' + S.teacherName : '');
+  let s, subj, body;
+  if (kind === 'przypomnienie' || kind === 'praca'){
+    const l = getLesson(id); if (!l) return; s = stu(l.studentId); const d = lStart(l);
+    if (kind === 'przypomnienie'){
+      subj = `Przypomnienie o lekcji – ${fmtDate(d)}, godz. ${fmtTime(d)}`;
+      body = `Dzień dobry,\n\nprzypominam o lekcji${s.subject ? ' (' + s.subject.toLowerCase() + ')' : ''}, która odbędzie się ${fmtDateLong(d)} o godz. ${fmtTime(d)} i potrwa ${l.duration} minut.\n\nGdyby termin był niedogodny, proszę o wiadomość z wyprzedzeniem.` + sig;
+    } else {
+      const hw = extra.homework != null ? extra.homework : l.notes.homework;
+      subj = `Praca domowa po lekcji z dnia ${fmtDate(d)}`;
+      body = `Dzień dobry,\n\nprzesyłam pracę domową po naszej lekcji z dnia ${fmtDate(d)}:\n\n${(hw || '').trim() || '…'}\n\nW razie pytań proszę śmiało pisać.` + sig;
+    }
+  } else {
+    s = stu(id); if (!s) return;
+    const g = overdueGroups().find(x => x.student.id === id);
+    const ls = g ? g.lessons : [];
+    subj = 'Przypomnienie o płatności za lekcje';
+    body = `Dzień dobry,\n\nuprzejmie przypominam o płatności za zajęcia:\n${ls.map(l => `• ${fmtDate(lStart(l))} (${l.duration} min${status(l) === 'odwolana' ? ', odwołana – płatna' : status(l) === 'nieobecnosc' ? ', nieobecność' : ''}) – ${fmtMoney(l.price)}`).join('\n')}\n\nRazem do zapłaty: ${fmtMoney(g ? g.sum : 0)}.` + (S.bankInfo ? `\n\nDane do przelewu:\n${S.bankInfo}` : '') + `\n\nJeśli płatność została już wysłana, proszę zignorować tę wiadomość.` + sig;
+  }
+  const m = openModal('Gotowy e-mail', `<form class="form" id="emf">
+    ${s.email ? '' : '<p class="warn">⚠ Uczeń nie ma wpisanego adresu e-mail – uzupełnij go w programie pocztowym lub w profilu ucznia.</p>'}
+    <div class="row"><label>Do<input name="to" value="${esc(s.email)}"></label></div>
+    <div class="row"><label>Temat<input name="subj" value="${esc(subj)}"></label></div>
+    <div class="row"><label>Treść (możesz ją zmienić)<textarea name="body" style="min-height:220px">${esc(body)}</textarea></label></div>
+    <p class="hint">„Otwórz w programie pocztowym” otworzy Outlooka, Pocztę Windows lub inny domyślny program z gotową wiadomością – wysyłasz ją sama. Jeśli nic się nie otworzy (np. używasz Gmaila w przeglądarce), kliknij „Kopiuj treść” i wklej ją do nowej wiadomości.</p>
+    <div class="actions"><button class="btn" type="button" id="emCopy">📋 Kopiuj treść</button><div class="btns"><button class="btn" type="button" data-act="closeModal">Zamknij</button><button class="btn primary">✉ Otwórz w programie pocztowym</button></div></div></form>`, {noFocus: true});
+  const f = $('#emf', m);
+  f.onsubmit = e => { e.preventDefault(); const E = f.elements;
+    const href = 'mailto:' + E.to.value.trim().replace(/\s/g, '') + '?subject=' + encodeURIComponent(E.subj.value) + '&body=' + encodeURIComponent(E.body.value.replace(/\r?\n/g, '\r\n'));
+    const a = document.createElement('a'); a.href = href; document.body.appendChild(a); a.click(); a.remove(); };
+  $('#emCopy', m).onclick = async () => { const E = f.elements; const ok = await copyText('Do: ' + E.to.value + '\nTemat: ' + E.subj.value + '\n\n' + E.body.value); toast(ok ? 'Skopiowano do schowka' : 'Nie udało się skopiować – zaznacz tekst ręcznie'); };
+}
+
+/* ---- Uczeń ---- */
+function openStudentDialog(id){
+  const s = id ? stu(id) : newStudent();
+  const m = openModal(id ? 'Edycja ucznia' : 'Nowy uczeń', `<form class="form" id="sf">
+    <div class="row"><label>Imię i nazwisko *<input name="name" value="${esc(s.name)}" required></label></div>
+    <div class="row2"><label>E-mail (ucznia lub rodzica)<input type="email" name="email" value="${esc(s.email)}"></label><label>Telefon ucznia lub rodzica<input type="tel" name="phone" value="${esc(s.phone)}" placeholder="np. 600 100 200 (mama)"></label></div>
+    <div class="row2"><label>Przedmiot<input name="subject" value="${esc(s.subject)}" list="subjects"></label><label>Poziom / klasa<input name="level" value="${esc(s.level)}" placeholder="np. kl. 8, matura rozszerzona"></label></div>
+    <datalist id="subjects">${[...new Set(['Matematyka','Język angielski','Język polski','Fizyka','Chemia','Biologia','Język niemiecki', ...db.students.map(x => x.subject).filter(Boolean)])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <div class="row2"><label>Domyślny czas lekcji (min)<input type="number" name="duration" min="5" step="5" value="${s.duration}" required></label><label>Domyślna cena za lekcję (zł)<input name="price" inputmode="decimal" value="${fmtNum(s.price)}" required></label></div>
+    <div class="row"><label>Notatki<textarea name="notes" placeholder="cele, mocne i słabe strony, ustalenia z rodzicami…">${esc(s.notes)}</textarea></label></div>
+    <p class="hint">🔒 RODO: wpisuj tylko dane potrzebne do zajęć. Nie zapisuj PESEL-u, adresu ani informacji o zdrowiu. U niepełnoletnich podaj kontakt do rodzica.</p>
+    <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div></div></form>`);
+  const f = $('#sf', m);
+  f.onsubmit = async e => {
+    e.preventDefault(); const E = f.elements;
+    const price = parseNum(E.price.value), dur = parseInt(E.duration.value);
+    if (price == null || price < 0){ alert('Podaj prawidłową cenę, np. 100 lub 99,50.'); return; }
+    if (!(dur > 0)){ alert('Podaj czas lekcji w minutach.'); return; }
+    const oldPrice = s.price;
+    Object.assign(s, { name: E.name.value.trim(), email: E.email.value.trim(), phone: E.phone.value.trim(), subject: E.subject.value.trim(), level: E.level.value.trim(), duration: dur, price, notes: E.notes.value.trim() });
+    if (!id) db.students.push(s);
+    closeModal();
+    if (id && oldPrice !== price){
+      const now = lstr(new Date());
+      const fut = db.lessons.filter(l => l.studentId === s.id && l.start > now && status(l) === 'zaplanowana' && !l.paid && l.price === oldPrice);
+      for (const x of db.series) if (x.studentId === s.id && x.price === oldPrice) x.price = price;
+      if (fut.length && await confirmDialog(`<p>Zmieniono stawkę z <b>${fmtMoney(oldPrice)}</b> na <b>${fmtMoney(price)}</b>.</p><p>Lekcje, które już się odbyły, <b>zachowują dotychczasową cenę</b>.</p><p>Czy zmienić cenę także w <b>${lekcji(fut.length)}</b> zaplanowanych w przyszłości?</p>`, {ok: 'Tak, zmień w przyszłych', cancel: 'Nie, tylko nowe lekcje', title: 'Nowa stawka'})) fut.forEach(l => l.price = price);
+    }
+    save(); toast('Zapisano ucznia');
+    if (!id) location.hash = '#uczen/' + s.id; else render();
+  };
+}
+
+/* ---- Pakiet ---- */
+function openPackageDialog(id, studentId){
+  const p = id ? getPkg(id) : null; const sid = p ? p.studentId : studentId; const s = stu(sid);
+  const v = p || { name: 'Pakiet 10 lekcji', count: 10, price: s.price * 10, paidDate: todayKey(), payMethod: db.settings.lastMethod, fromDate: todayKey() };
+  const m = openModal(p ? 'Edycja pakietu' : 'Nowy pakiet – ' + s.name, `<form class="form" id="pkf">
+    <div class="row2"><label>Nazwa<input name="name" value="${esc(v.name)}" required></label><label>Liczba lekcji<input type="number" name="count" min="1" value="${v.count}" required></label></div>
+    <div class="row2"><label>Cena pakietu (zł)<input name="price" inputmode="decimal" value="${fmtNum(v.price)}" required></label><label>Obejmuje lekcje od dnia<input type="date" name="fromDate" value="${v.fromDate}" required></label></div>
+    <div class="row2"><label>Data wpłaty<input type="date" name="paidDate" value="${v.paidDate || ''}" required></label><label>Sposób płatności<select name="payMethod">${methodOptions(v.payMethod)}</select></label></div>
+    <p class="hint">Nieopłacone lekcje tego ucznia od wskazanego dnia zostaną automatycznie rozliczone z pakietu. Licznik zmniejszają tylko lekcje, które się odbyły.</p>
+    <div class="actions">${p ? '<button class="btn danger" type="button" id="pkDel">Usuń pakiet</button>' : '<span></span>'}<div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div></div></form>`);
+  const f = $('#pkf', m);
+  f.onsubmit = e => { e.preventDefault(); const E = f.elements; const price = parseNum(E.price.value), count = parseInt(E.count.value);
+    if (price == null || !(count > 0)){ alert('Sprawdź liczbę lekcji i cenę.'); return; }
+    const o = p || { id: uid(), studentId: sid, sample: false };
+    Object.assign(o, { name: E.name.value.trim(), count, price, fromDate: E.fromDate.value, paidDate: E.paidDate.value, payMethod: E.payMethod.value });
+    if (!p) db.packages.push(o);
+    db.settings.lastMethod = E.payMethod.value;
+    autoAssign(sid); save(); closeModal(); render(); toast('Zapisano pakiet'); };
+  if (p) $('#pkDel', m).onclick = async () => {
+    if (!await confirmDialog('<p>Usunąć pakiet? Lekcje z tego pakietu staną się zwykłymi (nieopłaconymi) lekcjami.</p>', {danger: true, ok: 'Usuń pakiet'})) return;
+    db.packages = db.packages.filter(x => x.id !== p.id); db.lessons.forEach(l => { if (l.packageId === p.id){ l.packageId = null; l.pkgManual = false; } });
+    autoAssign(sid); save(); closeModal(); render(); toast('Usunięto pakiet'); };
+}
+
+/* ---- Lekcja ---- */
+function defaultStart(dateStr){
+  const now = new Date(); const d = dateStr ? parseD(dateStr) : startOfDay(now);
+  let h = 16; if (dkey(d) === dkey(now) && now.getHours() >= 15) h = Math.min(21, now.getHours() + 1);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0);
+}
+function conflictList(list){ return '<ul>' + list.slice(0, 8).map(o => `<li><b>${esc((stu(o.studentId) || {}).name)}</b> – ${fmtDT(lStart(o))}–${fmtTime(lEnd(o))}</li>`).join('') + (list.length > 8 ? `<li>…i ${list.length - 8} innych</li>` : '') + '</ul>'; }
+
+function openLessonDialog(id, preset = {}){
+  const l = id ? getLesson(id) : null; if (id && !l) return;
+  const isNew = !l;
+  const studs = db.students.filter(s => !s.archived || (l && s.id === l.studentId)).sort(byName);
+  if (!studs.length){ toast('Najpierw dodaj ucznia.'); location.hash = '#uczniowie'; return; }
+  const sid = l ? l.studentId : (preset.studentId && studs.some(s => s.id === preset.studentId) ? preset.studentId : studs[0].id);
+  const s0 = stu(sid);
+  const start = l ? lStart(l) : defaultStart(preset.date);
+  const se = l && l.seriesId ? db.series.find(x => x.id === l.seriesId) : null;
+  const sm = l ? (l.statusManual || '') : '';
+  const n = l ? l.notes : {topic: '', homework: '', plan: ''};
+  const c = (l && l.cancel) || {by: 'uczen', reason: '', paid: false};
+  const pkgVal = l ? (l.pkgManual ? (l.packageId || 'none') : 'auto') : 'auto';
+  const hist = l && l.history && l.history.length ? `<p class="hint">Historia: ${l.history.map(h => `przełożono z ${fmtDT(parseL(h.from))} na ${fmtDT(parseL(h.to))} (zmiana ${fmtDate(parseL(h.at))})`).join('; ')}</p>` : '';
+  const body = `<form class="form" id="lf">
+    <div id="prevBox"></div>
+    <div class="row"><label>Uczeń<select name="studentId">${studs.map(x => `<option value="${x.id}" ${x.id === sid ? 'selected' : ''}>${esc(x.name)}${x.subject ? ' – ' + esc(x.subject) : ''}</option>`).join('')}</select></label></div>
+    <div class="row4" id="whenRow">
+      <label>Data<input type="date" name="date" value="${dkey(start)}" required></label>
+      <label>Godzina<input type="time" name="time" value="${fmtTime(start)}" required></label>
+      <label>Czas (min)<input type="number" name="duration" min="5" step="5" value="${l ? l.duration : s0.duration}" required></label>
+      <label>Cena (zł)<input name="price" inputmode="decimal" value="${fmtNum(l ? l.price : s0.price)}" required></label>
+    </div>
+    <p class="hint" id="dayHint"></p>
+    ${isNew ? `<div class="box"><label class="chk"><input type="checkbox" name="recurring"> Lekcja cykliczna (stały termin, np. co wtorek o 17:00)</label>
+      <div class="row2 rec" hidden style="margin-top:.5rem"><label>Powtarzaj<select name="interval"><option value="1">co tydzień</option><option value="2">co 2 tygodnie</option></select></label><label>Do dnia (puste = bez końca)<input type="date" name="until"></label></div>
+      <p class="hint rec" hidden>Bez daty końca lekcje są tworzone pół roku do przodu i dopisywane automatycznie. Cykl zakończysz w profilu ucznia.</p></div>` : ''}
+    ${se ? `<div class="box"><div class="small muted">↻ Lekcja z cyklu: ${esc(seriesLabel(se))}</div><label class="chk"><input type="checkbox" name="applyFollowing"> Zmianę godziny, czasu trwania i ceny zastosuj też do kolejnych zaplanowanych lekcji z tego cyklu</label></div>` : ''}
+    <div class="row"><label>Status<select name="status"><option value="">Automatycznie wg godziny (${l ? STATUS[statusAuto(l)].toLowerCase() : 'zaplanowana'})</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${sm === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    <div class="box cancelBox" hidden>
+      <div class="row2"><label>Kto odwołał<select name="cancelBy"><option value="uczen" ${c.by !== 'ja' ? 'selected' : ''}>Uczeń / rodzic</option><option value="ja" ${c.by === 'ja' ? 'selected' : ''}>Ja</option></select></label><label>Powód (opcjonalnie)<input name="cancelReason" value="${esc(c.reason || '')}"></label></div>
+      <label class="chk"><input type="checkbox" name="cancelPaid" ${c.paid ? 'checked' : ''}> Lekcja płatna mimo odwołania</label><p class="hint" id="lateHint"></p></div>
+    <div class="box absentBox" hidden><label class="chk"><input type="checkbox" name="absencePaid" ${!l || l.absencePaid !== false ? 'checked' : ''}> Nieobecność płatna (uczeń nie przyszedł bez odwołania)</label></div>
+    <fieldset><legend>Płatność</legend>
+      <label class="chk"><input type="checkbox" name="paid" ${l && l.paid ? 'checked' : ''}> Opłacona</label>
+      <div class="row2 payRow" style="margin-top:.5rem"><label>Data płatności<input type="date" name="paidDate" value="${l && l.paidDate ? l.paidDate : ''}"></label><label>Sposób<select name="payMethod">${methodOptions(l && l.payMethod ? l.payMethod : db.settings.lastMethod)}</select></label></div>
+      <div class="row" id="pkgRow"></div>
+    </fieldset>
+    <fieldset><legend>Notatki z lekcji</legend>
+      <div class="row"><label>Co robiliśmy<textarea name="topic">${esc(n.topic)}</textarea></label></div>
+      <div class="row"><label>Praca domowa<textarea name="homework">${esc(n.homework)}</textarea></label></div>
+      <div class="row" style="margin-bottom:0"><label>Plan na następne zajęcia<textarea name="plan">${esc(n.plan)}</textarea></label></div>
+    </fieldset>
+    ${hist}
+    <div class="actions">
+      <div class="btns">${l ? `<button class="btn" type="button" id="bMove">⇄ Przełóż</button><button class="btn" type="button" id="bCancel">✕ Odwołaj</button><button class="btn" type="button" id="bRem">✉ Przypomnienie</button><button class="btn" type="button" id="bHw">✉ Praca domowa</button><button class="btn danger" type="button" id="bDel">Usuń</button>` : ''}</div>
+      <div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div>
+    </div></form>`;
+  const m = openModal(isNew ? 'Nowa lekcja' : 'Lekcja – ' + s0.name, body, {wide: true, noFocus: !isNew});
+  const f = $('#lf', m), E = f.elements;
+  const curStart = () => E.date.value + 'T' + (E.time.value || '00:00');
+  const fillPrev = () => {
+    const p = prevLesson(E.studentId.value, curStart(), l ? l.id : null);
+    $('#prevBox', m).innerHTML = p ? `<div class="prev" style="margin:0 0 .8rem"><b>📝 Poprzednia lekcja (${fmtDT(lStart(p))}):</b>${hasNotes(p) ? notesBlock(p.notes) : ' <span class="muted">brak notatek</span>'}</div>` : '';
+  };
+  const fillPkg = () => {
+    const pk = db.packages.filter(p => p.studentId === E.studentId.value);
+    if (!pk.length){ $('#pkgRow', m).innerHTML = '<input type="hidden" name="pkg" value="auto">'; return; }
+    const cur = l && l.packageId && getPkg(l.packageId);
+    $('#pkgRow', m).innerHTML = `<label>Rozliczenie z pakietu${cur && !l.pkgManual ? ' (teraz: ' + esc(cur.name) + ')' : ''}<select name="pkg"><option value="auto">Automatycznie (jeśli w pakiecie jest miejsce)</option><option value="none">Bez pakietu – płatna osobno</option>${pk.map(p => { const st = pkgStats(p); return `<option value="${p.id}">${esc(p.name)} (pozostało ${st.left} z ${p.count})</option>`; }).join('')}</select></label>`;
+    $('#pkgRow select', m).value = pkgVal;
+  };
+  const dayHint = () => { const v = E.date.value; $('#dayHint', m).textContent = v ? cap(fmtDateLong(parseD(v))) : ''; };
+  const lateCheck = () => {
+    const S = db.settings, h = $('#lateHint', m); h.textContent = '';
+    if (E.status.value !== 'odwolana') return;
+    if (E.cancelBy.value === 'ja'){ E.cancelPaid.checked = false; return; }
+    if (!S.lateCancel){ return; }
+    const hrs = (parseL(curStart()) - new Date()) / 36e5;
+    if (hrs < S.lateCancelHours){ E.cancelPaid.checked = true; h.textContent = `Odwołanie mniej niż ${S.lateCancelHours} h przed lekcją – zgodnie z ustawieniami zaznaczono jako płatną. Możesz to zmienić.`; }
+    else E.cancelPaid.checked = false;
+  };
+  const toggles = () => {
+    $('.cancelBox', m).hidden = E.status.value !== 'odwolana';
+    $('.absentBox', m).hidden = E.status.value !== 'nieobecnosc';
+    $('.payRow', m).hidden = !E.paid.checked;
+    if (isNew) $$('.rec', m).forEach(x => x.hidden = !E.recurring.checked);
+  };
+  fillPrev(); fillPkg(); dayHint(); toggles();
+  E.studentId.onchange = () => { const s = stu(E.studentId.value); if (isNew){ E.duration.value = s.duration; E.price.value = fmtNum(s.price); } fillPrev(); fillPkg(); };
+  E.date.onchange = () => { fillPrev(); dayHint(); };
+  E.status.onchange = () => { toggles(); lateCheck(); };
+  E.cancelBy.onchange = lateCheck;
+  E.paid.onchange = () => { if (E.paid.checked && !E.paidDate.value) E.paidDate.value = todayKey(); toggles(); };
+  if (isNew) E.recurring.onchange = toggles;
+  if (l){
+    $('#bMove', m).onclick = () => { const r = $('#whenRow', m); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); E.date.focus(); toast('Ustaw nową datę i godzinę, potem kliknij Zapisz'); };
+    $('#bCancel', m).onclick = () => { E.status.value = 'odwolana'; toggles(); lateCheck(); $('.cancelBox', m).scrollIntoView({block: 'center', behavior: 'smooth'}); };
+    $('#bRem', m).onclick = () => emailDialog('przypomnienie', l.id);
+    $('#bHw', m).onclick = () => emailDialog('praca', l.id, {homework: E.homework.value});
+    $('#bDel', m).onclick = async () => {
+      let mode = 'one';
+      if (l.seriesId){ mode = await choiceDialog('<p>Ta lekcja należy do cyklu. Co usunąć?</p><p class="hint">Jeśli lekcja się nie odbędzie, lepiej ją „Odwołać” – zostanie ślad w historii.</p>', [{v: 'one', label: 'Tylko tę lekcję'}, {v: 'next', label: 'Tę i wszystkie następne z cyklu (zakończ cykl)', cls: 'danger'}, {v: null, label: 'Anuluj'}], 'Usuwanie lekcji'); if (!mode) return; }
+      else if (!await confirmDialog('<p>Usunąć tę lekcję wraz z notatkami? Jeśli lekcja się nie odbędzie, możesz ją zamiast tego „Odwołać”.</p>', {danger: true, ok: 'Usuń'})) return;
+      if (mode === 'next'){ const se2 = db.series.find(x => x.id === l.seriesId);
+        const ids = new Set(db.lessons.filter(x => x.seriesId === l.seriesId && x.start >= l.start && (x.id === l.id || (status(x) === 'zaplanowana' && !x.paid))).map(x => x.id));
+        db.lessons = db.lessons.filter(x => !ids.has(x.id)); if (se2){ se2.stopped = true; se2.endDate = l.start.slice(0, 10); } }
+      else db.lessons = db.lessons.filter(x => x.id !== l.id);
+      autoAssign(l.studentId); save(); closeModal(); render(); toast('Usunięto');
+    };
+  }
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const price = parseNum(E.price.value), dur = parseInt(E.duration.value);
+    if (price == null || price < 0){ alert('Podaj prawidłową cenę, np. 100 lub 99,50.'); return; }
+    if (!(dur > 0)){ alert('Podaj czas trwania w minutach.'); return; }
+    if (!E.date.value || !E.time.value){ alert('Podaj datę i godzinę.'); return; }
+    const st = E.status.value || null, newStart = curStart(), studentId = E.studentId.value;
+    if (E.paid.checked && !E.paidDate.value) E.paidDate.value = todayKey();
+    // sprawdzenie nakładania się
+    if (st !== 'odwolana'){
+      let conf;
+      if (isNew && E.recurring.checked){
+        const tmp = { startDate: E.date.value, interval: +E.interval.value, endDate: E.until.value || null, lastDate: null };
+        const dates = seriesDates(tmp, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON));
+        conf = []; for (const k of dates) conf.push(...overlapping(k + 'T' + E.time.value, dur, null));
+      } else conf = overlapping(newStart, dur, l ? l.id : null);
+      if (conf.length && !await confirmDialog(`<p>⚠ <b>Uwaga: ta lekcja nakłada się na inne zajęcia:</b></p>${conflictList(conf)}<p>Zapisać mimo to?</p>`, {ok: 'Zapisz mimo to', cancel: 'Wróć i popraw', title: 'Nakładające się lekcje'})) return;
+    }
+    const pkgSel = E.pkg ? E.pkg.value : 'auto';
+    const fill = x => {
+      x.studentId = studentId; x.duration = dur; x.price = price; x.statusManual = st;
+      x.cancel = st === 'odwolana' ? { by: E.cancelBy.value, reason: E.cancelReason.value.trim(), paid: E.cancelPaid.checked, at: (l && l.cancel && l.cancel.at) || lstr(new Date()) } : null;
+      x.absencePaid = E.absencePaid.checked;
+      x.paid = E.paid.checked; x.paidDate = x.paid ? E.paidDate.value : null; x.payMethod = x.paid ? E.payMethod.value : null;
+      if (pkgSel === 'auto'){ if (x.pkgManual){ x.pkgManual = false; x.packageId = null; } }
+      else if (pkgSel === 'none'){ x.pkgManual = true; x.packageId = null; }
+      else { x.pkgManual = true; x.packageId = pkgSel; }
+      x.notes = { topic: E.topic.value.trim(), homework: E.homework.value.trim(), plan: E.plan.value.trim() };
+    };
+    if (E.paid.checked) db.settings.lastMethod = E.payMethod.value;
+    if (isNew && E.recurring.checked){
+      const se2 = { id: uid(), studentId, startDate: E.date.value, time: E.time.value, duration: dur, price, interval: +E.interval.value, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false };
+      db.series.push(se2);
+      const created = generateSeries(se2, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON));
+      if (created[0]) { fill(created[0]); }
+      toast(`Dodano ${lekcji(created.length)} cyklicznych`);
+    } else if (isNew){
+      const x = newLesson({ start: newStart }); fill(x); db.lessons.push(x); toast('Dodano lekcję');
+    } else {
+      const before = l.start, oldStudent = l.studentId;
+      if (before !== newStart) (l.history ||= []).push({ at: lstr(new Date()), from: before, to: newStart });
+      l.start = newStart; fill(l);
+      if (se && E.applyFollowing && E.applyFollowing.checked){
+        db.lessons.filter(x => x.seriesId === se.id && x.id !== l.id && x.start > before && !x.statusManual && statusAuto(x) === 'zaplanowana')
+          .forEach(x => { x.start = x.start.slice(0, 10) + 'T' + E.time.value; x.duration = dur; x.price = price; });
+        se.time = E.time.value; se.duration = dur; se.price = price;
+      }
+      if (oldStudent !== studentId) autoAssign(oldStudent);
+      toast('Zapisano');
+    }
+    autoAssign(studentId); save(); closeModal(); render();
+  };
+}
+
+/* ================= PRZYKŁADOWE DANE ================= */
+function loadSample(){
+  const T = startOfDay(new Date()), ws = weekStart(T), now = new Date();
+  const mk = o => { const s = newStudent(Object.assign(o, {sample: true})); db.students.push(s); return s; };
+  const zu = mk({name: 'Zuzanna Kowalczyk', email: 'rodzic.zuzanny@example.com', phone: '500 100 200 (mama)', subject: 'Matematyka', level: 'Szkoła podstawowa, kl. 8', duration: 60, price: 100, notes: 'Przygotowanie do egzaminu ósmoklasisty. Dobrze radzi sobie z geometrią, słabiej z zadaniami tekstowymi.'});
+  const mi = mk({name: 'Michał Wiśniewski', email: 'michal.w@example.com', phone: '600 200 300', subject: 'Matematyka', level: 'Matura rozszerzona', duration: 90, price: 150, notes: 'Cel: min. 80% na maturze rozszerzonej. Pracujemy na arkuszach CKE.'});
+  const ju = mk({name: 'Julia Zielińska', email: 'julia.z@example.com', phone: '700 300 400', subject: 'Język angielski', level: 'Liceum, kl. 2', duration: 60, price: 110, notes: 'Ćwiczyć mówienie. Do powtórki czasy przeszłe.'});
+  const ka = mk({name: 'Kacper Lewandowski', email: 'rodzic.kacpra@example.com', phone: '800 400 500 (tata)', subject: 'Fizyka', level: 'Liceum, kl. 1', duration: 45, price: 80, notes: 'Rodzice opłacają z góry pakietami po 5 lekcji.'});
+  const mkSeries = (s, wd, time, weeksBack) => { const se = { id: uid(), studentId: s.id, startDate: dkey(addDays(ws, wd - 7*weeksBack)), time, duration: s.duration, price: s.price, interval: 1, endDate: null, lastDate: null, stopped: false, sample: true }; db.series.push(se); generateSeries(se, addDays(now, HORIZON)); };
+  mkSeries(zu, 1, '17:00', 6); mkSeries(mi, 3, '18:00', 6); mkSeries(ju, 0, '16:00', 6);
+  for (const wb of [3, 2, 1, 0, -1]) db.lessons.push(newLesson({ studentId: ka.id, start: dkey(addDays(ws, 4 - 7*wb)) + 'T15:00', duration: 45, price: 80, sample: true }));
+  db.packages.push({ id: uid(), studentId: ka.id, name: 'Pakiet 5 lekcji', count: 5, price: 375, fromDate: dkey(addDays(ws, -21)), paidDate: dkey(addDays(ws, -22)), payMethod: 'przelew', sample: true });
+  if (!db.lessons.some(l => l.sample && l.start.startsWith(dkey(T)))) db.lessons.push(newLesson({ studentId: ju.id, start: dkey(T) + 'T14:00', duration: 60, price: 110, sample: true }));
+  const pool = {
+    'Matematyka': [['Równania liniowe – zadania tekstowe','Zad. 3–7, str. 112','Sprawdzić pracę domową, przejść do układów równań'],['Układy równań – metoda podstawiania','Karta pracy: 8 układów','Metoda przeciwnych współczynników'],['Funkcja liniowa – wykres i własności','Zad. 1–5 z arkusza','Funkcja kwadratowa – wstęp'],['Twierdzenie Pitagorasa w zadaniach','Zad. 10–14, str. 140','Pola i obwody figur'],['Ciągi arytmetyczne i geometryczne','Arkusz CKE 2024, zad. 4–9','Ciągi – zadania maturalne z dowodem'],['Procenty i lokaty','Karta pracy: procenty','Statystyka – średnia i mediana']],
+    'Język angielski': [['Present Perfect vs Past Simple','Ćw. 2–4 str. 37 (workbook)','Past Perfect'],['Słownictwo: podróże i transport','Nauczyć się 20 słówek z listy','Mówienie – opis zdjęcia'],['Conditionals 1–3','Napisać 6 zdań z każdym typem','Mixed conditionals'],['Reading – matura rozszerzona','Arkusz – zadanie 5','Rozprawka – struktura']],
+    'Fizyka': [['Ruch jednostajny prostoliniowy','Zad. 1–6, str. 45','Ruch jednostajnie przyspieszony'],['Zasady dynamiki Newtona','Zad. 2, 4, 7 ze zbioru','Siła tarcia'],['Praca, moc i energia','Karta pracy: energia','Zasada zachowania energii']]
+  };
+  const methods = ['przelew', 'gotówka', 'BLIK'];
+  for (const s of [zu, mi, ju, ka]){
+    const past = db.lessons.filter(l => l.studentId === s.id && lEnd(l) < now).sort(byStart);
+    past.forEach((l, i) => {
+      const p = pool[s.subject][i % pool[s.subject].length];
+      l.notes = { topic: p[0], homework: p[1], plan: p[2] };
+      if (s !== ka){ l.paid = true; l.paidDate = l.start.slice(0, 10); l.payMethod = methods[i % 3]; }
+    });
+    const last = past[past.length - 1], last2 = past[past.length - 2];
+    if (s === mi && last){ last.paid = false; last.paidDate = null; last.payMethod = null; last.notes = {topic: '', homework: '', plan: ''}; }
+    if (s === ju && last){ last.paid = false; last.paidDate = null; last.payMethod = null; }
+    if (s === ju && last2){ last2.statusManual = 'odwolana'; last2.cancel = { by: 'uczen', reason: 'choroba', paid: false, at: last2.start }; last2.paid = false; last2.paidDate = null; last2.notes = {topic: '', homework: '', plan: ''}; }
+    if (s === zu && past.length > 3){ const x = past[past.length - 3]; x.statusManual = 'nieobecnosc'; x.absencePaid = true; x.paid = false; x.paidDate = null; x.payMethod = null; x.notes = {topic: '', homework: '', plan: ''}; }
+  }
+}
+
+/* ================= START APLIKACJI ================= */
+function startApp(){
+  extendAllSeries(); autoAssignAll(); save();
+  route();
+  setInterval(() => { if (!modalOpen() && ['start','kalendarz','uczen','podsumowanie'].includes(ui.view)) render(); }, 60000);
+  let last = Date.now();
+  ['mousemove','keydown','click','touchstart','scroll'].forEach(ev => addEventListener(ev, () => last = Date.now(), {passive: true}));
+  setInterval(async () => { const mn = db.settings.autoLockMin; if (cryptoKey && !keyRemembered && mn > 0 && Date.now() - last > mn*60000){ await saveChain; location.reload(); } }, 30000);
+  if (SERVER || DBX){
+    const poll = DBX ? pollDbx : pollServer;
+    srvBar(); setInterval(poll, DBX ? 15000 : 5000);
+    addEventListener('focus', poll); addEventListener('online', poll);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+    addEventListener('beforeunload', e => { if (srvDirty && !DBX){ e.preventDefault(); e.returnValue = ''; } });
+    if (DBX) setTimeout(pollDbx, 3000);
+  }
+}
+async function boot(){
+  if (SERVER) return serverBoot();
+  if (DBX){
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch {}
+    return dbxBoot();
+  }
+  if (location.protocol === 'file:'){ // jeśli program serwer.py działa, przejdź do wspólnych danych
+    try { await Promise.race([fetch('http://127.0.0.1:8765/api/ping', {mode: 'no-cors', cache: 'no-store'}), new Promise((_, rej) => setTimeout(rej, 700))]); location.replace('http://127.0.0.1:8765/'); return; } catch {}
+  }
+  try { localStorage.setItem('korepetycje.test', '1'); localStorage.removeItem('korepetycje.test'); }
+  catch { document.body.innerHTML = '<div style="padding:2rem;font-family:sans-serif"><h1>Brak dostępu do pamięci przeglądarki</h1><p>Ta przeglądarka nie pozwala zapisywać danych. Otwórz plik w Google Chrome lub Microsoft Edge (nie w trybie incognito).</p></div>'; return; }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch {}
+  if (FS_OK){
+    let h = null; try { h = await idbGet('fileHandle'); } catch (e) { console.error(e); }
+    if (h){
+      fileHandle = h;
+      let p = 'prompt'; try { p = await h.queryPermission({mode: 'readwrite'}); } catch {}
+      if (p === 'granted') return openFromHandle(h);
+      return showConnect(h);
+    }
+  }
+  localBoot();
+}
+function localBoot(){
+  const raw = localStorage.getItem(KEY);
+  if (!raw){ db = emptyDb(); loadSample(); startApp(); return; }
+  let obj; try { obj = JSON.parse(raw); } catch { alert('Dane w przeglądarce są uszkodzone. Wczytaj kopię zapasową w Ustawieniach.'); db = emptyDb(); startApp(); return; }
+  if (obj.enc) return showLock(obj, (txt, key, salt) => { cryptoKey = key; cryptoSalt = salt; db = migrate(JSON.parse(txt)); startApp(); });
+  db = migrate(obj); startApp();
+}
+function showLock(obj, onOk){
+  $('#lock').hidden = false; $('#lockRememberRow').hidden = !DBX;
+  if (DBX){ $('#lockWipeTxt').textContent = 'Hasła nie da się odzyskać ani zresetować – dane są zaszyfrowane, a hasło znasz tylko Ty. Spróbuj najpierw haseł, których używasz. Jeśli to nie pomoże, możesz zacząć od nowa: obecny plik zostanie odłożony w Dropbox (folder „konflikty”), na wypadek gdyby hasło się przypomniało.'; $('#lockWipe').textContent = 'Zacznij od nowa z nowym hasłem'; } setTimeout(() => $('#lockPw').focus(), 50);
+  $('#lockForm').onsubmit = async e => {
+    e.preventDefault(); $('#lockErr').textContent = 'Sprawdzam…';
+    let txt, key, salt;
+    try { salt = unb64(obj.salt); key = await deriveKey($('#lockPw').value, salt); txt = await decryptObj(obj, key); }
+    catch { $('#lockErr').textContent = 'Błędne hasło.'; return; }
+    $('#lock').hidden = true; $('#lockPw').value = ''; $('#lockErr').textContent = ''; onOk(txt, key, salt);
+  };
+  $('#lockWipe').onclick = async () => {
+    if (DBX){
+      if (!(confirm('Zacząć od nowa z nowym hasłem? Obecny zaszyfrowany plik danych zostanie przeniesiony w Dropbox do folderu „konflikty” (nie zostanie usunięty), a aplikacja wystartuje pusta.') && confirm('Na pewno?'))) return;
+      try { const r = await dbxRpc('files/move_v2', { from_path: '/dane.json', to_path: '/konflikty/dane-zapomniane-haslo-' + lstr(new Date()).replace(/[:T]/g, '-') + '.json', autorename: true }); if (!r.ok && r.status !== 409) throw new Error('Dropbox (' + r.status + ')'); }
+      catch (e) { alert('Nie udało się: ' + e.message + '. Sprawdź internet i spróbuj ponownie.'); return; }
+      for (const k of [DK.cache, DK.pending]) localStorage.removeItem(k);
+      try { await idbDel('rememberedKey'); } catch {}
+      location.reload(); return;
+    }
+    if (!(confirm('Usunąć zaszyfrowane dane z tej przeglądarki' + (fileHandle ? ' i odłączyć plik danych (sam plik zostanie na dysku)' : '') + '? Potem możesz wczytać kopię zapasową w Ustawieniach.') && confirm('Na pewno? Tego nie da się cofnąć.'))) return;
+    if (SERVER){ await srvWrite(JSON.stringify({app: 'Korepetycje', version: 1, data: emptyDb()})); location.reload(); return; }
+    try { await idbDel('fileHandle'); } catch {}
+    localStorage.setItem(KEY, JSON.stringify(emptyDb())); location.reload();
+  };
+}
+
+/* ================= ZDARZENIA ================= */
+document.addEventListener('click', e => {
+  const el = e.target.closest('a[href],[data-act]');
+  if (!el || !el.dataset.act) return;
+  const fn = A[el.dataset.act]; if (!fn) return;
+  if (el.tagName === 'INPUT') { fn(el.dataset, el); return; }
+  e.preventDefault(); e.stopPropagation(); fn(el.dataset, el);
+});
+addEventListener('hashchange', () => { closeAllModals(); route(); });
+function closeAllModals(){ $('#modals').innerHTML = ''; }
+$('#q').addEventListener('input', e => { ui.q = e.target.value; if (ui.q.trim().length === 0){ if (ui.view === 'szukaj') history.back(); return; } if (ui.view !== 'szukaj'){ ui.view = 'szukaj'; history.pushState(null, '', '#szukaj'); } render(); });
+$('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) handleImport(f); });
+addEventListener('storage', async e => {
+  if (e.key !== KEY || !db || !e.newValue) return;
+  try { const o = JSON.parse(e.newValue); if (o.enc){ if (!cryptoKey) return location.reload(); db = migrate(JSON.parse(await decryptObj(o, cryptoKey))); } else db = migrate(o);
+    closeAllModals(); render(); toast('Dane zaktualizowano z innej karty'); } catch { location.reload(); }
+});
+boot();
+</script>
+</body>
+</html>
