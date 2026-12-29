@@ -1397,7 +1397,7 @@ function emailDialog(kind, id, extra = {}){
     <div class="actions"><button class="btn" type="button" id="emCopy">📋 Kopiuj treść</button><div class="btns"><button class="btn" type="button" data-act="closeModal">Zamknij</button><button class="btn primary">✉ Otwórz w programie pocztowym</button></div></div></form>`, {noFocus: true});
   const f = $('#emf', m);
   f.onsubmit = e => { e.preventDefault(); const E = f.elements;
-    const href = 'mailto:' + E.to.value.trim().replace(/\s/g, '') + '?subject=' + encodeURIComponent(E.subj.value) + '&body=' + encodeURIComponent(E.body.value.replace(/\r?\n/g, '\r\n'));
+    const href = 'mailto:' + E.to.value.trim().replace(/\s/g, '') + '?subject=' + encodeURIComponent(E.subj.value) + '&body=' + encodeURIComponent(E.body.value.replace(/\r\n?/g, '\n'));
     const a = document.createElement('a'); a.href = href; document.body.appendChild(a); a.click(); a.remove(); };
   $('#emCopy', m).onclick = async () => { const E = f.elements; const ok = await copyText('Do: ' + E.to.value + '\nTemat: ' + E.subj.value + '\n\n' + E.body.value); toast(ok ? 'Skopiowano do schowka' : 'Nie udało się skopiować – zaznacz tekst ręcznie'); };
 }
