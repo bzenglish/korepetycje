@@ -534,7 +534,7 @@ const DK = { key: 'kor.dbx.key', auth: 'kor.dbx.auth', pkce: 'kor.dbx.pkce', cac
 const DEV_LABEL = { iphone: 'iPhone', ipad: 'iPad', android: 'telefon z Androidem', mac: 'Mac', windows: 'komputer z Windows', inne: 'inne urządzenie' };
 let dbxRev = null, dbxPolling = false, dbxLastBeat = 0, dbxLastStatus = 0, dbxConfigKey = '', keyRemembered = false, lastPwRemember = false;
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const dbxKey = () => dbxConfigKey || localStorage.getItem(DK.key) || '';
+const dbxKey = () => localStorage.getItem(DK.key) || dbxConfigKey || ''; // klucz wpisany na urządzeniu ma pierwszeństwo (kilku administratorów, każdy z własną aplikacją Dropbox)
 function device(){
   let d = lsGet(DK.device);
   if (!d){
@@ -696,7 +696,8 @@ function dbxSetup(err){
       <button class="btn primary" type="button" id="dsOpen" style="width:100%;justify-content:center">1. Otwórz Dropbox</button>
       <form class="form" id="dsCode" style="margin-top:.8rem"><label>2. Kod z Dropbox<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="wklej tutaj kod"></label><button class="btn primary" style="width:100%;justify-content:center;margin-top:.5rem">3. Połącz</button></form>
       <div class="err" id="dsErr"></div>
-      <details style="margin-top:1rem"><summary class="small">Zmień klucz aplikacji Dropbox</summary><button class="btn sm" type="button" id="dsReset" style="margin-top:.5rem">Wpisz inny klucz</button></details>`
+      <p class="hint" style="margin-top:.8rem">Klucz aplikacji Dropbox na tym urządzeniu: <code>${esc(key)}</code> – musi być taki sam jak w Twoim panelu Dropbox (Poświadczenia → Klucz).</p>
+      <details style="margin-top:.4rem"><summary class="small">Zmień klucz aplikacji Dropbox</summary><button class="btn sm" type="button" id="dsReset" style="margin-top:.5rem">Wpisz inny klucz</button></details>`
     : `
       <p><b>Pierwsza konfiguracja.</b> Wklej <b>klucz aplikacji</b> (App key) z ustawień aplikacji w Dropbox – instrukcja jest w pliku INSTRUKCJA-DROPBOX.txt, krok 2.</p>
       <form class="form" id="dsKey"><label>Klucz aplikacji Dropbox (App key)<input name="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="np. a1b2c3d4e5f6g7h"></label><button class="btn primary" style="width:100%;justify-content:center;margin-top:.5rem">Zapisz klucz</button></form>
@@ -1167,7 +1168,7 @@ VIEWS.ustawienia = () => {
       <p class="small">📱 Te same dane widzisz na każdym połączonym urządzeniu – iPhone, Windows, Mac. Zmiany z innych urządzeń pojawiają się same w ciągu kilkunastu sekund.</p>
       <p class="small">📶 Bez internetu aplikacja działa dalej, a zmiany wysyła sama, gdy wróci połączenie. Jeśli w tym czasie zmieniono dane na innym urządzeniu, zapyta, którą wersję zachować – druga trafi do podfolderu <b>konflikty</b>.</p>
       <p class="small">🗄 Kopie automatyczne: jedna dziennie, ostatnie 60, w podfolderze <b>kopie</b>. Dodatkowo Dropbox sam przechowuje poprzednie wersje pliku.</p>
-      <p class="small">To urządzenie: <b>${esc(DEV_LABEL[device().slug])}</b></p>
+      <p class="small">To urządzenie: <b>${esc(DEV_LABEL[device().slug])}</b> · klucz aplikacji Dropbox: <code>${esc(dbxKey())}</code></p>
       <div class="btns"><button class="btn" data-act="dbxCopyLink">🔗 Kopiuj link dla nowego urządzenia</button><button class="btn" data-act="dbxReconnect">Połącz ponownie z Dropbox</button><button class="btn danger" data-act="dbxDisconnect">Odłącz to urządzenie</button></div>
       <p class="hint">Link dla nowego urządzenia zawiera klucz aplikacji Dropbox (nie daje dostępu do danych – do tego potrzebne jest logowanie do Dropbox i hasło).</p></div>`
     : SERVER ? `<div class="card sec"><h2>Dane i synchronizacja</h2>
