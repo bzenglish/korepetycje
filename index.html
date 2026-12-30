@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Korepetycje">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>try{ var t = localStorage.getItem('kor.theme'); if (t) document.documentElement.dataset.theme = t; }catch(e){}</script>
+<script>try{ var t = localStorage.getItem('kor.theme'); if (t) document.documentElement.dataset.theme = t; var y = localStorage.getItem('kor.style'); if (y) document.documentElement.dataset.style = y; }catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="ikona.png">
 <link rel="icon" type="image/png" href="ikona.png">
@@ -38,6 +38,104 @@ html[data-theme=grafitowy]{--bg:#f1f3f5;--brand:#334155;--brand2:#f1f5f9;--brand
   html[data-theme=ciemny] .progress{background:#2e2a4a}
   html[data-theme=ciemny] .modal-bg{background:rgba(0,0,0,.6)}
 }
+/* ===== STYLE (Ustawienia → Wygląd → Styl): kształty, czcionki, cienie, odstępy; niezależne od kolorów ===== */
+/* Przyjazny – duże zaokrąglenia, miękkie cienie, okrągła czcionka */
+html[data-style=przyjazny]{--radius:20px}
+html[data-style=przyjazny] body{font-family:ui-rounded,"Nunito","Arial Rounded MT Bold","Trebuchet MS","Segoe UI",sans-serif}
+html[data-style=przyjazny] :is(h1,h2,.logo){font-weight:800}
+html[data-style=przyjazny] :is(.card,.tile,.totals,.wcol,.mcell,.banner){border-color:transparent;box-shadow:0 3px 14px rgba(15,23,42,.08)}
+html[data-style=przyjazny] .lesson{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;box-shadow:0 3px 14px rgba(15,23,42,.08)}
+html[data-style=przyjazny] :is(.wcol,.lesson,.box,.prev,.gres,.scur){border-radius:16px}
+html[data-style=przyjazny] .mcell{border-radius:14px}
+html[data-style=przyjazny] :is(.wl,.chip){border-radius:10px}
+html[data-style=przyjazny] :is(.btn,.seg,nav.main a,.form input,.form select,.toolbar input[type=search],.addmini){border-radius:999px}
+html[data-style=przyjazny] .form textarea{border-radius:16px}
+html[data-style=przyjazny] .btn{padding:.55rem 1.1rem}
+html[data-style=przyjazny] .modal{border-radius:26px}
+html[data-style=przyjazny] :is(.wcol.today,.mcell.today){border-color:var(--brand)}
+/* Elegancki – czcionka szeryfowa, ostre rogi, cienkie linie */
+html[data-style=elegancki]{--radius:3px}
+html[data-style=elegancki] body{font-family:Cambria,Georgia,"Times New Roman",serif;font-size:16px}
+html[data-style=elegancki] :is(h1,h2,h3,.logo,.caltool .label,.tile b){font-family:Georgia,Cambria,serif;font-weight:600;letter-spacing:.01em}
+html[data-style=elegancki] .tile b{font-weight:400;font-size:1.6rem}
+html[data-style=elegancki] .card > h2{border-bottom:1px solid var(--line);padding-bottom:.5rem}
+html[data-style=elegancki] .top{border-bottom:3px double var(--brand)}
+html[data-style=elegancki] :is(.btn,.seg,nav.main a,.form input,.form select,.form textarea,.search input,.toolbar input[type=search],.wcol,.mcell,.lesson,.box,.prev,.wl,.chip,.gres,.scur,.pill,.addmini,.banner){border-radius:2px}
+html[data-style=elegancki] .modal{border-radius:3px}
+html[data-style=elegancki] .lesson{border-left-width:3px}
+html[data-style=elegancki] .btn{letter-spacing:.02em}
+@media (min-width:901px){
+  html[data-style=elegancki] nav.main a{text-transform:uppercase;font-size:.78rem;letter-spacing:.09em}
+  html[data-style=elegancki] nav.main a.on{background:none;box-shadow:inset 0 -2px 0 var(--brand)}
+}
+/* Minimalistyczny – bez ramek i tła kart, dużo powietrza, cienkie nagłówki */
+html[data-style=minimal]{--radius:0;--bg:var(--card)}
+html[data-style=minimal] body{font-family:"Segoe UI Variable Text","Segoe UI",Helvetica,Arial,sans-serif}
+html[data-style=minimal] h1{font-weight:300;font-size:2rem}
+html[data-style=minimal] :is(.card > h2,.sec > h2){font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:700}
+html[data-style=minimal] :is(.card,.totals){border:0;border-top:1px solid var(--line);border-radius:0;padding:1.2rem 0}
+html[data-style=minimal] .tile{border:0;padding:.3rem 0}
+html[data-style=minimal] .tile b{font-size:1.9rem;font-weight:300}
+html[data-style=minimal] :is(.btn,.seg,nav.main a,.wcol,.mcell,.box,.prev,.wl,.chip,.gres,.scur,.addmini,.banner,.modal){border-radius:0}
+html[data-style=minimal] .btn{border-color:var(--ink)}
+html[data-style=minimal] nav.main a.on{background:none;color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
+html[data-style=minimal] .lesson{border:0;border-bottom:1px solid var(--line);border-left:3px solid var(--sc,var(--c));border-radius:0;margin:0}
+html[data-style=minimal] .box{background:none}
+html[data-style=minimal] :is(.form input:not([type=checkbox]):not([type=radio]):not([type=color]),.form select,.form textarea){border:0;border-bottom:1px solid var(--line2);border-radius:0;background:transparent;padding-left:.1rem}
+html[data-style=minimal] .banner{border-width:0 0 0 3px}
+html[data-style=minimal] .wcol{border-width:0 0 0 1px}
+html[data-style=minimal] .wcol.today{border-width:0 0 0 3px}
+/* Zeszyt – papier w kratkę, „odręczne” nagłówki, przyciski jak naklejki */
+html[data-style=zeszyt]{--radius:4px;--grid:color-mix(in srgb,var(--brand) 11%,transparent)}
+html[data-style=zeszyt] body{background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
+html[data-style=zeszyt] :is(h1,h2,.logo,.caltool .label,.tile b){font-family:"Segoe Print","Bradley Hand","Chalkboard SE","Comic Sans MS",cursive;font-weight:700}
+html[data-style=zeszyt] :is(.card,.tile,.totals,.modal){border-color:var(--line2);box-shadow:3px 4px 0 rgba(0,0,0,.09)}
+html[data-style=zeszyt] .card{border-left:3px double #f87171}
+html[data-style=zeszyt] .card > h2{border-bottom:2px solid var(--brand3);padding-bottom:.3rem}
+html[data-style=zeszyt] .btn{border:1.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink);border-radius:6px}
+html[data-style=zeszyt] .btn:active{transform:translate(2px,2px);box-shadow:none}
+html[data-style=zeszyt] .btn.primary{border-color:var(--ink)}
+html[data-style=zeszyt] .seg{border:1.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
+html[data-style=zeszyt] .lesson{border-top-color:var(--line2);border-right-color:var(--line2);border-bottom-color:var(--line2);box-shadow:2px 2px 0 rgba(0,0,0,.06)}
+/* Wyrazisty – pasek w kolorze motywu, karty z cieniem, mocne nagłówki */
+html[data-style=wyrazisty] .top{background:var(--brand);border-bottom:0;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+html[data-style=wyrazisty] .top .logo{color:#fff}
+html[data-style=wyrazisty] .top .search input{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
+html[data-style=wyrazisty] .top .search input::placeholder{color:rgba(255,255,255,.8)}
+@media (min-width:901px){
+  html[data-style=wyrazisty] .top nav.main a{color:#fff}
+  html[data-style=wyrazisty] .top nav.main a.on{background:rgba(255,255,255,.22);color:#fff}
+}
+html[data-style=wyrazisty] :is(h1,h2){font-weight:800}
+html[data-style=wyrazisty] h1{font-size:1.75rem}
+html[data-style=wyrazisty] :is(.card,.tile,.totals,.wcol,.mcell){border-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 16px rgba(0,0,0,.06)}
+html[data-style=wyrazisty] .lesson{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 16px rgba(0,0,0,.06)}
+html[data-style=wyrazisty] .tile{border-top:4px solid var(--brand)}
+html[data-style=wyrazisty] :is(.wcol.today,.mcell.today){border-color:var(--brand)}
+html[data-style=wyrazisty] .btn{font-weight:600;border-radius:10px}
+html[data-style=wyrazisty] .btn.primary{box-shadow:0 4px 12px color-mix(in srgb,var(--brand) 40%,transparent)}
+/* Kompaktowy – mniejsze odstępy i czcionka, więcej lekcji na ekranie */
+html[data-style=kompakt]{--radius:8px}
+html[data-style=kompakt] body{font-size:13.5px;line-height:1.35}
+html[data-style=kompakt] main{padding:.6rem}
+html[data-style=kompakt] h1{font-size:1.25rem}
+html[data-style=kompakt] h2{font-size:1rem;margin-bottom:.4rem}
+html[data-style=kompakt] .card{padding:.65rem .8rem}
+html[data-style=kompakt] .tile{padding:.45rem .7rem}
+html[data-style=kompakt] .tile b{font-size:1.1rem}
+html[data-style=kompakt] .tiles,html[data-style=kompakt] .page-head{margin-bottom:.6rem}
+html[data-style=kompakt] .btn{padding:.3rem .65rem}
+html[data-style=kompakt] .btn.sm{padding:.18rem .45rem}
+html[data-style=kompakt] .lesson{padding:.35rem .55rem;margin-bottom:.3rem;gap:.5rem}
+html[data-style=kompakt] .lesson .lt{min-width:78px}
+html[data-style=kompakt] :is(.form input,.form select,.form textarea){padding:.32rem .5rem;font-size:.9rem}
+html[data-style=kompakt] .mcell{min-height:80px}
+html[data-style=kompakt] .wcol{min-height:150px}
+html[data-style=kompakt] .top{padding:.35rem .8rem}
+/* podglądy w Ustawieniach */
+.spv{display:block;width:96px;height:58px;border-radius:8px;background:#f5f6f8;padding:7px;border:1px solid rgba(0,0,0,.08);overflow:hidden;text-align:left}
+.spv .c{display:block;background:#fff;height:100%;padding:4px 6px;color:#1f2937;font-size:15px;line-height:1.1}
+.spv .b{display:block;width:36px;height:11px;margin-top:6px;background:var(--brand)}
 .themes{display:flex;flex-wrap:wrap;gap:.6rem}
 .thm{display:flex;flex-direction:column;align-items:center;gap:.3rem;border:2px solid var(--line);border-radius:12px;padding:.5rem .6rem;background:var(--card);cursor:pointer;font:inherit;color:var(--ink);min-width:92px}
 .thm.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand3)}
@@ -92,7 +190,7 @@ main{max-width:1200px;margin:0 auto;padding:1rem}
 .btn{display:inline-flex;align-items:center;gap:.3rem;padding:.5rem .9rem;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;text-decoration:none;color:var(--ink);white-space:nowrap}
 .btn:hover{background:var(--soft)}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
-.btn.primary:hover{background:#4338ca}
+.btn.primary:hover{filter:brightness(.9)}
 .btn.danger{color:var(--danger);border-color:#fecaca}
 .btn.danger.solid{background:var(--danger);color:#fff}
 .btn.sm{padding:.3rem .6rem;font-size:.85rem}
@@ -116,7 +214,7 @@ main{max-width:1200px;margin:0 auto;padding:1rem}
 .pay-soon{--c:#6b7280;--bg2:var(--card);border-color:var(--line2)}
 .pay-pakiet{--c:#7c3aed;--bg2:#f5f3ff;border-color:#ddd6fe}
 .pay-free{--c:#6b7280;--bg2:var(--soft);border-color:#e5e7eb}
-.pill.ov{--c:#b45309;--bg2:var(--card)beb;border-color:#fcd34d}
+.pill.ov{--c:#b45309;--bg2:#fffbeb;border-color:#fcd34d}
 .legend{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0 1rem}
 /* lesson rows */
 .lesson{display:flex;gap:.8rem;padding:.6rem .7rem;border:1px solid var(--line);border-left:6px solid var(--sc,var(--c));border-radius:10px;background:var(--card);margin-bottom:.5rem;cursor:pointer}
@@ -398,7 +496,7 @@ const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), show
 
 function emptyDb(){
   return { version: 1,
-    settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, logo: '', photo: '', theme: '', parentTrash: [], groupLinks: {}, subjectColors: {} },
+    settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, logo: '', photo: '', theme: '', style: '', parentTrash: [], groupLinks: {}, subjectColors: {} },
     students: [], lessons: [], series: [], packages: [] };
 }
 function migrate(o){
@@ -1472,9 +1570,13 @@ VIEWS.ustawienia = () => {
           <p class="hint">Limit to 225% płacy minimalnej na kwartał (np. 11 137,50 zł w 2027 r.). Kwotę wpisuje się raz w roku – gdy jej zabraknie, aplikacja przypomni o tym na ekranie Start. Sposób liczenia przychodu potwierdź z księgową lub na podatki.gov.pl. Ewidencję sprzedaży znajdziesz w Podsumowaniu → „Limit i ewidencja”.</p></div>
         <button class="btn primary">Zapisz ustawienia</button>
       </form></div>
-    <div class="card sec"><h2>Motyw</h2>
+    <div class="card sec"><h2>Wygląd</h2>
+      <h3 style="margin-top:0">Styl</h3>
+      <div class="themes">${STYLES.map(t => `<button type="button" class="thm ${(S.style || 'nowoczesny') === t.id ? 'on' : ''}" data-act="setStyle" data-t="${t.id}" aria-pressed="${(S.style || 'nowoczesny') === t.id}" title="${esc(t.desc)}"><span class="spv" style="${sq(t.pv.wrap)}"><span class="c" style="font-family:${sq(t.pv.font)};border-radius:${t.pv.r};${sq(t.pv.card)}">Aa<span class="b" style="border-radius:${t.pv.br};${sq(t.pv.btn)}"></span></span></span><span class="small">${t.name}</span></button>`).join('')}</div>
+      <p class="hint">Styl zmienia kształty, czcionki, cienie i odstępy. ${esc((STYLES.find(t => t.id === (S.style || 'nowoczesny')) || STYLES[0]).desc)}</p>
+      <h3>Kolory</h3>
       <div class="themes">${THEMES.map(t => `<button type="button" class="thm ${(S.theme || 'indygo') === t.id ? 'on' : ''}" data-act="setTheme" data-t="${t.id}" aria-pressed="${(S.theme || 'indygo') === t.id}"><span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span><span class="small">${t.name}</span></button>`).join('')}</div>
-      <p class="hint">Zmienia kolory aplikacji (tło, przyciski, nagłówki). Kolory przedmiotów zostają bez zmian. Wybór zapisuje się w Twoich danych, więc działa na każdym Twoim urządzeniu. Wydruki są zawsze jasne.</p></div>
+      <p class="hint">Styl i kolory możesz dowolnie łączyć. Kolory przedmiotów zostają bez zmian. Wybór zapisuje się w Twoich danych, więc działa na każdym Twoim urządzeniu. Wydruki są zawsze jasne.</p></div>
     <div class="card sec"><h2>Logo i zdjęcie</h2>
       <div class="brandset">
         <div class="bitem"><div class="small" style="font-weight:600">Logo</div><div class="bprev">${isImgData(S.logo) ? `<img src="${S.logo}" alt="Logo">` : '<span class="muted small">brak</span>'}</div>
@@ -1557,6 +1659,7 @@ function route(){
 function render(){
   if (!db) return;
   if ((document.documentElement.dataset.theme || 'indygo') !== (db.settings.theme || 'indygo')) applyTheme(db.settings.theme || 'indygo');
+  if ((document.documentElement.dataset.style || 'nowoczesny') !== (db.settings.style || 'nowoczesny')) applyStyle(db.settings.style || 'nowoczesny');
   const lg = $('header .logo'); if (lg){ const L = isImgData(db.settings.logo) ? db.settings.logo : ''; if (lg.dataset.src !== L){ lg.dataset.src = L; lg.innerHTML = L ? `<img src="${L}" alt="" class="hlogo"> Korepetycje` : '📚 Korepetycje'; } }
   const active = ui.view === 'uczen' ? 'uczniowie' : ui.view === 'ewidencja' ? 'podsumowanie' : ui.view;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === active));
@@ -1636,6 +1739,22 @@ function applyTheme(id){
   const mc = document.querySelector('meta[name=theme-color]'); if (mc) mc.content = t.c;
   try { if (t.id === 'indygo') localStorage.removeItem('kor.theme'); else localStorage.setItem('kor.theme', t.id); } catch (e) {}
 }
+const STYLES = [
+  {id: 'nowoczesny', name: 'Nowoczesny', desc: 'Nowoczesny – domyślny: lekko zaokrąglone karty z cienką ramką.', pv: {font: '"Segoe UI",sans-serif', r: '6px', br: '4px', card: 'border:1px solid #e5e7eb'}},
+  {id: 'przyjazny', name: 'Przyjazny', desc: 'Przyjazny – duże zaokrąglenia, okrągłe przyciski, miękkie cienie i okrągła czcionka.', pv: {font: 'ui-rounded,"Arial Rounded MT Bold","Trebuchet MS",sans-serif', r: '14px', br: '99px', card: 'box-shadow:0 2px 8px rgba(0,0,0,.12);font-weight:800'}},
+  {id: 'elegancki', name: 'Elegancki', desc: 'Elegancki – czcionka szeryfowa jak w książce, ostre rogi i cienkie linie.', pv: {font: 'Georgia,Cambria,serif', r: '1px', br: '1px', card: 'border:1px solid #d1d5db;border-top:3px double var(--brand)'}},
+  {id: 'minimal', name: 'Minimalistyczny', desc: 'Minimalistyczny – bez ramek i tła kart, dużo wolnej przestrzeni, cienkie nagłówki.', pv: {font: '"Segoe UI",Helvetica,sans-serif;font-weight:300', r: '0', br: '0', wrap: 'background:#fff', card: 'border-top:1px solid #e5e7eb;padding-left:0', btn: 'background:none;border:1px solid #1f2937'}},
+  {id: 'zeszyt', name: 'Zeszyt', desc: 'Zeszyt – tło w kratkę, nagłówki pisane „odręcznie”, przyciski jak naklejki.', pv: {font: '"Segoe Print","Bradley Hand","Comic Sans MS",cursive', r: '3px', br: '4px', wrap: 'background-color:#fff;background-image:linear-gradient(#e0e7ff 1px,transparent 1px),linear-gradient(90deg,#e0e7ff 1px,transparent 1px);background-size:8px 8px', card: 'border:1px solid #d1d5db;border-left:3px double #f87171;box-shadow:2px 2px 0 rgba(0,0,0,.12)', btn: 'border:1.5px solid #1f2937;box-shadow:2px 2px 0 #1f2937'}},
+  {id: 'wyrazisty', name: 'Wyrazisty', desc: 'Wyrazisty – górny pasek w kolorze motywu, karty z wyraźnym cieniem, mocne nagłówki.', pv: {font: '"Segoe UI",sans-serif;font-weight:800', r: '6px', br: '6px', wrap: 'border-top:9px solid var(--brand)', card: 'box-shadow:0 2px 6px rgba(0,0,0,.2)'}},
+  {id: 'kompakt', name: 'Kompaktowy', desc: 'Kompaktowy – mniejsza czcionka i odstępy, więcej lekcji mieści się na ekranie.', pv: {font: '"Segoe UI",sans-serif;font-size:11px', r: '4px', br: '3px', card: 'border:1px solid #e5e7eb;padding:2px 4px', btn: 'height:8px;margin-top:3px'}},
+];
+const sq = v => (v || '').replace(/"/g, "'"); // cudzysłowy w atrybucie style
+function applyStyle(id){
+  const t = STYLES.find(x => x.id === id) || STYLES[0], h = document.documentElement;
+  if (t.id === 'nowoczesny') delete h.dataset.style; else h.dataset.style = t.id;
+  try { if (t.id === 'nowoczesny') localStorage.removeItem('kor.style'); else localStorage.setItem('kor.style', t.id); } catch (e) {}
+}
+A.setStyle = d => { db.settings.style = d.t === 'nowoczesny' ? '' : d.t; applyStyle(d.t); save(); render(); };
 A.setTheme = d => { db.settings.theme = d.t === 'indygo' ? '' : d.t; applyTheme(d.t); save(); render(); };
 const isImgData = v => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v || '');
 A.pickImg = d => {
