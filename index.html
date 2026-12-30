@@ -420,6 +420,23 @@ const lessonColor = l => subjColor((stu(l.studentId) || {}).subject);
 const avStyle = s => { const c = subjColor(s.subject); return `background:${c}22;color:${c}`; };
 function subjectsInUse(){ const m = new Map(); for (const s of db.students) if (!s.archived && subjKey(s.subject) && !m.has(subjKey(s.subject))) m.set(subjKey(s.subject), s.subject.trim()); return [...m.values()].sort((a, b) => a.localeCompare(b, 'pl')); }
 const subjLegend = () => { const l = subjectsInUse(); return l.length > 1 ? `<div class="legend">${l.map(x => `<span class="pill" style="--c:${subjColor(x)};--bg2:${subjColor(x)}1a;border-color:${subjColor(x)}55">● ${esc(x)}</span>`).join('')} <a class="small" href="#ustawienia" style="align-self:center">zmień kolory</a></div>` : ''; };
+/* ---- cennik ucznia: cena wg czasu trwania lekcji ---- */
+function priceInfo(s, dur){
+  dur = +dur; if (!s) return { price: 0, src: '' };
+  const p = (s.prices || []).find(x => x.min === dur);
+  if (p) return { price: p.price, src: 'cennik' };
+  if (!(s.price > 0)) return { price: 0, src: 'brak' };
+  if (dur === s.duration || !s.duration || !(dur > 0)) return { price: s.price, src: 'domyślna' };
+  return { price: Math.round(s.price * dur / s.duration), src: 'proporcja' };
+}
+const priceFor = (s, dur) => priceInfo(s, dur).price;
+function priceHint(s, dur){
+  const i = priceInfo(s, dur);
+  return i.src === 'cennik' ? `Cena z cennika ucznia (${+dur} min).`
+    : i.src === 'proporcja' ? `Cena przeliczona z domyślnej (${fmtMoney(s.price)} za ${s.duration} min). Stałą cenę dla ${+dur} min dodasz w cenniku ucznia.`
+    : i.src === 'brak' ? '⚠ Ten uczeń nie ma ustawionej ceny – wpisz ją w profilu ucznia (✎ Edytuj), a będzie się wpisywać sama.' : '';
+}
+const priceListTxt = s => [`${s.duration} min – ${fmtMoney(s.price)}`, ...(s.prices || []).filter(p => p.min !== s.duration).sort((a, b) => a.min - b.min).map(p => `${p.min} min – ${fmtMoney(p.price)}`)].join(' · ');
 const linkBtns = (k, sm) => (k.meet ? `<a class="btn ${sm ? 'sm' : ''} meetb" href="${esc(k.meet)}" target="_blank" rel="noopener noreferrer">▶ Google Meet</a>` : '') + (k.drive ? `<a class="btn ${sm ? 'sm' : ''}" href="${esc(k.drive)}" target="_blank" rel="noopener noreferrer">📁 Materiały</a>` : '');
 // lista do wyświetlania: grupa = jedna pozycja (najlepiej nieodwołana)
 function collapse(list){
@@ -1335,7 +1352,7 @@ VIEWS.uczen = id => {
   return `<div class="card" style="margin-bottom:1rem">
     <div class="prof-head"><div style="display:flex;gap:1rem;align-items:center"><div class="avatar" style="width:56px;height:56px;font-size:1.2rem;${avStyle(s)}">${esc(initials(s.name))}</div><div><h1>${esc(s.name)} ${s.archived ? '<span class="pill">zarchiwizowany</span>' : ''}${s.sample ? ' <span class="pill">przykład</span>' : ''}</h1><div class="muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}</div></div></div>
     <div class="btns">${s.archived ? '' : `<button class="btn primary" data-act="newLesson" data-student="${s.id}">+ Lekcja</button><button class="btn" data-act="newPackage" data-id="${s.id}">+ Pakiet</button>`}<button class="btn" data-act="statement" data-id="${s.id}">📄 Zestawienie</button>${odSum ? `<button class="btn" data-act="email" data-kind="platnosc" data-id="${s.id}">✉ Przypomnij o płatności</button>` : ''}<button class="btn" data-act="editStudent" data-id="${s.id}">✎ Edytuj</button>${s.archived ? `<button class="btn" data-act="restoreStudent" data-id="${s.id}">Przywróć</button><button class="btn danger" data-act="deleteStudent" data-id="${s.id}">Usuń trwale</button>` : `<button class="btn" data-act="archiveStudent" data-id="${s.id}">Archiwizuj</button>`}</div></div>
-    <dl class="kv"><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd><dt>Telefon</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>` : '—'}</dd><dt>Domyślnie</dt><dd>${s.duration} min · ${fmtMoney(s.price)} za lekcję</dd><dt>Zajęcia online</dt><dd>${s.meet || s.drive ? `<span class="btns">${linkBtns(s, true)}</span>` : `<span class="muted">brak linków</span> · <a href="#" data-act="editStudent" data-id="${s.id}">dodaj Meet / Drive</a>`}</dd></dl>
+    <dl class="kv"><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd><dt>Telefon</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>` : '—'}</dd><dt>Cennik</dt><dd>${esc(priceListTxt(s))}${s.prices && s.prices.length ? '' : ' <span class="muted small">(inne długości – proporcjonalnie)</span>'}</dd><dt>Zajęcia online</dt><dd>${s.meet || s.drive ? `<span class="btns">${linkBtns(s, true)}</span>` : `<span class="muted">brak linków</span> · <a href="#" data-act="editStudent" data-id="${s.id}">dodaj Meet / Drive</a>`}</dd></dl>
     ${s.notes ? `<div class="box notes-full"><b>Notatki:</b> ${esc(s.notes)}</div>` : ''}
     ${s.archived ? '' : termsStatus(s)}
     ${parentBox(s)}
@@ -1728,21 +1745,37 @@ function openStudentDialog(id){
     <div class="row2"><label>Przedmiot<input name="subject" value="${esc(s.subject)}" list="subjects"></label><label>Poziom / klasa<input name="level" value="${esc(s.level)}" placeholder="np. kl. 8, matura rozszerzona"></label></div>
     <datalist id="subjects">${[...new Set(['Matematyka','Język angielski','Język polski','Fizyka','Chemia','Biologia','Język niemiecki', ...db.students.map(x => x.subject).filter(Boolean)])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <div class="row2"><label>Domyślny czas lekcji (min)<input type="number" name="duration" min="5" step="5" value="${s.duration}" required></label><label>Domyślna cena za lekcję (zł)<input name="price" inputmode="decimal" value="${fmtNum(s.price)}" required></label></div>
+    <div class="box"><div class="small" style="font-weight:600">Cennik dla innych długości lekcji <span class="muted" style="font-weight:400">(opcjonalnie)</span></div>
+      <div id="pList"></div><button class="btn sm" type="button" id="pAdd">+ Dodaj pozycję cennika</button>
+      <p class="hint" style="margin-bottom:0">Np. 45 min – 80 zł, 90 min – 140 zł. Przy dodawaniu lekcji cena wpisze się sama według czasu trwania. Dla długości spoza cennika aplikacja przeliczy cenę proporcjonalnie do domyślnej.</p></div>
     <div class="row2"><label>Link do zajęć online (Google Meet)<input name="meet" inputmode="url" value="${esc(s.meet || '')}" placeholder="np. https://meet.google.com/abc-defg-hij"></label><label>Folder z materiałami (Google Drive)<input name="drive" inputmode="url" value="${esc(s.drive || '')}" placeholder="https://drive.google.com/drive/folders/…"></label></div>
     <p class="hint" style="margin-top:-.4rem">Linki zobaczy też rodzic (w linku dla rodzica). Folder w Google Drive udostępnij uczniowi/rodzicowi w samym Google Drive – aplikacja tylko podaje link. Dla zajęć grupowych linki wpisuje się w oknie lekcji grupowej.</p>
     <div class="row"><label>Notatki<textarea name="notes" placeholder="cele, mocne i słabe strony, ustalenia z rodzicami…">${esc(s.notes)}</textarea></label></div>
     <p class="hint">🔒 RODO: wpisuj tylko dane potrzebne do zajęć. Nie zapisuj PESEL-u, adresu ani informacji o zdrowiu. U niepełnoletnich podaj kontakt do rodzica.</p>
     <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div></div></form>`);
   const f = $('#sf', m);
+  const pRow = p => `<div class="row3 prow" style="margin:.4rem 0"><label>Czas (min)<input type="number" min="5" step="5" name="pm" value="${p ? p.min : ''}"></label><label>Cena (zł)<input name="pp" inputmode="decimal" value="${p ? fmtNum(p.price) : ''}"></label><label>&nbsp;<button class="btn sm" type="button" data-prm="1" title="Usuń pozycję">✕ Usuń</button></label></div>`;
+  $('#pList', m).innerHTML = (s.prices || []).slice().sort((a, b) => a.min - b.min).map(pRow).join('');
+  $('#pAdd', m).onclick = () => { $('#pList', m).insertAdjacentHTML('beforeend', pRow(null)); $$('#pList [name=pm]', m).pop().focus(); };
+  $('#pList', m).onclick = e => { const b = e.target.closest('[data-prm]'); if (b) b.closest('.prow').remove(); };
   f.onsubmit = async e => {
     e.preventDefault(); const E = f.elements;
     const price = parseNum(E.price.value), dur = parseInt(E.duration.value);
+    const prices = [];
+    for (const row of $$('#pList .prow', m)){
+      const mv = row.querySelector('[name=pm]').value.trim(), pv = row.querySelector('[name=pp]').value.trim();
+      if (!mv && !pv) continue;
+      const mi = parseInt(mv), pr = parseNum(pv);
+      if (!(mi > 0) || pr == null || pr < 0){ alert('Uzupełnij cennik: przy każdej pozycji podaj czas w minutach i cenę (np. 45 i 80).'); return; }
+      if (prices.some(x => x.min === mi)){ alert('W cenniku ' + mi + ' min występuje dwa razy.'); return; }
+      prices.push({ min: mi, price: pr });
+    }
     if (price == null || price < 0){ alert('Podaj prawidłową cenę, np. 100 lub 99,50.'); return; }
     if (!(dur > 0)){ alert('Podaj czas lekcji w minutach.'); return; }
     const meet = normUrl(E.meet.value), drive = normUrl(E.drive.value);
     if (meet === null || drive === null){ alert('Link wygląda na nieprawidłowy. Skopiuj go w całości z paska adresu, np. https://meet.google.com/abc-defg-hij'); return; }
     const oldPrice = s.price;
-    Object.assign(s, { name: E.name.value.trim(), email: E.email.value.trim(), phone: E.phone.value.trim(), meet, drive, subject: E.subject.value.trim(), level: E.level.value.trim(), duration: dur, price, notes: E.notes.value.trim() });
+    Object.assign(s, { prices: prices.sort((a, b) => a.min - b.min), name: E.name.value.trim(), email: E.email.value.trim(), phone: E.phone.value.trim(), meet, drive, subject: E.subject.value.trim(), level: E.level.value.trim(), duration: dur, price, notes: E.notes.value.trim() });
     if (!id) db.students.push(s);
     closeModal();
     if (id && oldPrice !== price){
@@ -1813,9 +1846,10 @@ function openLessonDialog(id, preset = {}){
       <label>Data<input type="date" name="date" value="${dkey(start)}" required></label>
       <label>Godzina<input type="time" name="time" value="${fmtTime(start)}" required></label>
       <label>Czas (min)<input type="number" name="duration" min="5" step="5" value="${l ? l.duration : s0.duration}" required></label>
-      <label>Cena (zł)<input name="price" inputmode="decimal" value="${fmtNum(l ? l.price : s0.price)}" required></label>
+      <label>Cena (zł)<input name="price" inputmode="decimal" value="${fmtNum(l ? l.price : priceFor(s0, s0.duration))}" required></label>
     </div>
     <p class="hint" id="dayHint"></p>
+    <p class="hint" id="priceHint" style="margin-top:-.4rem"></p>
     <div id="mkBox"></div>
     ${isNew ? `<div class="box"><label class="chk"><input type="checkbox" name="recurring"> Lekcja cykliczna (stały termin, np. co wtorek o 17:00)</label>
       <div class="row2 rec" hidden style="margin-top:.5rem"><label>Powtarzaj<select name="interval"><option value="1">co tydzień</option><option value="2">co 2 tygodnie</option><option value="day">codziennie</option><option value="workday">w dni robocze (pon–pt)</option></select></label><label>Do dnia (puste = bez końca)<input type="date" name="until"></label></div>
@@ -1828,7 +1862,8 @@ function openLessonDialog(id, preset = {}){
       <label class="chk"><input type="checkbox" name="makeup" ${l && l.makeup ? 'checked' : ''}> ↺ Do odrobienia – termin ustalę później</label>${l && l.makeupBy && getLesson(l.makeupBy) ? `<p class="hint">Odrobiona: ${fmtDT(lStart(getLesson(l.makeupBy)))}</p>` : '<p class="hint">Lekcja trafi na listę „Do odrobienia” w profilu ucznia i na ekranie Start. Jeśli była opłacona z góry, płatność przejdzie na lekcję odrabianą.</p>'}</div>
     <div class="box absentBox" hidden><label class="chk"><input type="checkbox" name="absencePaid" ${!l || l.absencePaid !== false ? 'checked' : ''}> Nieobecność płatna (uczeń nie przyszedł bez odwołania)</label></div>
     <fieldset><legend>Płatność</legend>
-      <label class="chk"><input type="checkbox" name="paid" ${l && l.paid ? 'checked' : ''}> Opłacona</label>
+      <label class="chk"><input type="checkbox" name="free" ${l && !(l.price > 0) && !l.paid ? 'checked' : ''}> 🎁 Lekcja bezpłatna (np. lekcja próbna) – cena 0 zł</label>
+      <label class="chk paidChk"><input type="checkbox" name="paid" ${l && l.paid ? 'checked' : ''}> Opłacona</label>
       <div class="row2 payRow" style="margin-top:.5rem"><label>Data płatności<input type="date" name="paidDate" value="${l && l.paidDate ? l.paidDate : ''}"></label><label>Sposób<select name="payMethod">${methodOptions(l && l.payMethod ? l.payMethod : db.settings.lastMethod)}</select></label></div>
       <div class="row" id="pkgRow"></div>
     </fieldset>
@@ -1877,13 +1912,27 @@ function openLessonDialog(id, preset = {}){
   const toggles = () => {
     $('.cancelBox', m).hidden = E.status.value !== 'odwolana';
     $('.absentBox', m).hidden = E.status.value !== 'nieobecnosc';
-    $('.payRow', m).hidden = !E.paid.checked;
+    $('.payRow', m).hidden = !E.paid.checked || E.free.checked;
+    $('.paidChk', m).hidden = E.free.checked;
     if (isNew) $$('.rec', m).forEach(x => x.hidden = !E.recurring.checked);
     $('#mkBox', m).hidden = isNew && E.recurring.checked;
   };
   const mkDefault = () => { if (!(l && l.statusManual === 'odwolana')) E.makeup.checked = !E.cancelPaid.checked; };
   fillPrev(); fillPkg(); dayHint(); fillMk(); toggles();
-  E.studentId.onchange = () => { const s = stu(E.studentId.value); if (isNew){ E.duration.value = s.duration; E.price.value = fmtNum(s.price); } fillPrev(); fillPkg(); fillMk(); };
+  // cena wpisuje się sama z cennika ucznia (dla nowej lekcji), dopóki nie wpiszesz jej ręcznie
+  let priceTouched = false;
+  const showPH = () => { $('#priceHint', m).textContent = E.free.checked ? '🎁 Lekcja bezpłatna – nie liczy się do zaległości.' : isNew && !priceTouched ? priceHint(stu(E.studentId.value), E.duration.value) : ''; };
+  const autoPrice = () => { if (isNew && !priceTouched && !E.free.checked) E.price.value = fmtNum(priceFor(stu(E.studentId.value), E.duration.value)); showPH(); };
+  E.price.oninput = () => { priceTouched = true; E.free.checked = !(parseNum(E.price.value) > 0) && E.price.value.trim() !== ''; showPH(); toggles(); };
+  let priceBeforeFree = null;
+  E.free.onchange = () => {
+    if (E.free.checked){ priceBeforeFree = E.price.value; E.price.value = '0'; E.paid.checked = false; priceTouched = true; }
+    else { E.price.value = priceBeforeFree && parseNum(priceBeforeFree) > 0 ? priceBeforeFree : fmtNum(priceFor(stu(E.studentId.value), E.duration.value)); priceTouched = false; }
+    showPH(); toggles();
+  };
+  E.duration.oninput = autoPrice;
+  showPH();
+  E.studentId.onchange = () => { const s = stu(E.studentId.value); if (isNew){ E.duration.value = s.duration; priceTouched = false; autoPrice(); } fillPrev(); fillPkg(); fillMk(); };
   E.date.onchange = () => { fillPrev(); dayHint(); };
   E.status.onchange = () => { toggles(); lateCheck(); mkDefault(); };
   E.cancelBy.onchange = () => { lateCheck(); mkDefault(); };
@@ -2293,7 +2342,8 @@ function openGroupDialog(groupId, preset = {}){
   const gL = rep ? groupLinksOf(rep) : {};
   // stan wierszy: sid -> dane
   const rows = new Map();
-  const addRow = (sid, x) => { const s = stu(sid); rows.set(sid, { sid, x: x || null, price: x ? x.price : s.price, att: x ? attOf(x) : '', paid: x ? !!x.paid : false, own: x && x.notes ? (x.notes.own || '') : '', by: x && x.cancel ? x.cancel.by : 'uczen' }); };
+  let gDur = rep ? rep.duration : ((stu(preset.studentId) || {}).duration || 60); // aktualny czas trwania – do ceny z cennika
+  const addRow = (sid, x) => { const s = stu(sid); rows.set(sid, { sid, x: x || null, auto: !x, price: x ? x.price : priceFor(s, gDur), att: x ? attOf(x) : '', paid: x ? !!x.paid : false, own: x && x.notes ? (x.notes.own || '') : '', by: x && x.cancel ? x.cancel.by : 'uczen' }); };
   members.forEach(x => addRow(x.studentId, x));
   if (isNew && preset.studentId && stu(preset.studentId)) addRow(preset.studentId);
   const body = `<form class="form" id="gf">
@@ -2318,7 +2368,7 @@ function openGroupDialog(groupId, preset = {}){
       <div class="btns" style="margin-bottom:.4rem">${isNew ? '' : `<button class="btn sm" type="button" id="gAllIn">✓ Wszyscy obecni</button><button class="btn sm" type="button" id="gAllPaid">✓ Wszyscy zapłacili</button>`}</div>
       <div class="grow ghead"><span>Uczeń</span><span>Cena (zł)</span><span class="att">Obecność</span><span class="gpaid">Opłacona</span><span class="gdet"></span></div>
       <div id="gRows"></div>
-      <p class="hint">Cena jest dla każdego ucznia osobno – domyślnie jego zwykła stawka, możesz ją zmienić na cenę za zajęcia grupowe. Pakiety rozliczają się jak zwykle, każdemu uczniowi osobno.</p>
+      <p class="hint">Cena jest dla każdego ucznia osobno – wpisuje się sama z cennika ucznia według czasu trwania (zmienia się razem z czasem, dopóki nie wpiszesz jej ręcznie). Możesz ją zmienić, np. na cenę za zajęcia grupowe. Pakiety rozliczają się jak zwykle, każdemu uczniowi osobno.</p>
     </fieldset>
     <fieldset><legend>Linki dla grupy</legend>
       ${rep && (gL.meet || gL.drive) ? `<div class="btns" style="margin-bottom:.5rem">${linkBtns(gL, true)}</div>` : ''}
@@ -2406,11 +2456,12 @@ function openGroupDialog(groupId, preset = {}){
   $('#gSel', m).onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; rows.delete(b.dataset.rm); picked(true); };
   $('#gRecent', m).onclick = e => { const b = e.target.closest('[data-rc]'); if (!b) return; recent[+b.dataset.rc].forEach(addS); picked(true); };
   $('#gRows', m).oninput = $('#gRows', m).onchange = e => { const row = e.target.closest('.grow'); if (!row) return; const r = rows.get(row.dataset.sid);
-    if (e.target.name === 'gp') r.price = e.target.value; else if (e.target.name === 'ga'){ r.att = e.target.value; if (r.att.startsWith('odw')) r.by = r.by || 'uczen'; } else if (e.target.name === 'gpd') r.paid = e.target.checked; else if (e.target.name === 'go') r.own = e.target.value;
+    if (e.target.name === 'gp'){ r.price = e.target.value; r.auto = false; } else if (e.target.name === 'ga'){ r.att = e.target.value; if (r.att.startsWith('odw')) r.by = r.by || 'uczen'; } else if (e.target.name === 'gpd') r.paid = e.target.checked; else if (e.target.name === 'go') r.own = e.target.value;
     fillSum(); };
   $('#gRows', m).onclick = e => { const b = e.target.closest('[data-det]'); if (!b) return; closeModal(); openLessonDialog(b.dataset.det); };
   if (isNew) E.recurring.onchange = toggles;
   E.date.onchange = () => { fillPrev(); dayHint(); };
+  E.duration.oninput = () => { gDur = parseInt(E.duration.value) || gDur; let ch = false; for (const r of rows.values()) if (r.auto){ r.price = priceFor(stu(r.sid), gDur); ch = true; } if (ch) fillRows(); };
   if (!isNew){
     $('#gAllIn', m).onclick = () => { for (const r of rows.values()) if (!r.att.startsWith('odw')) r.att = 'obecny'; fillRows(); toast('Wszyscy oznaczeni jako obecni – kliknij Zapisz'); };
     $('#gAllPaid', m).onclick = () => { for (const r of rows.values()) if (!['nb_f', 'odw_f'].includes(r.att)) r.paid = true; fillRows(); toast('Wszyscy oznaczeni jako opłaceni – kliknij Zapisz'); };
