@@ -37,6 +37,12 @@ main{max-width:760px;margin:0 auto;padding:1rem}
 .banner{background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:.6rem .8rem;margin-bottom:1rem;font-size:.9rem}
 .bar{height:8px;background:#eef0f3;border-radius:99px;overflow:hidden;margin:.3rem 0}.bar i{display:block;height:100%;background:var(--brand)}
 details summary{cursor:pointer;font-weight:600}
+.tbox{max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;background:#fafafa}
+.tform{display:flex;flex-direction:column;gap:.7rem;margin-top:1rem}
+.tform input[name=who]{display:block;width:100%;margin-top:.25rem;padding:.55rem .7rem;font:inherit;border:1px solid var(--line);border-radius:8px}
+.tform .chk{display:flex;gap:.5rem;align-items:flex-start}
+.tform .chk input{margin-top:.25rem;width:18px;height:18px;flex:none}
+.tform button{cursor:pointer;font:inherit;font-weight:600;align-self:flex-start}
 .terms{white-space:pre-line;font-size:.88rem;margin-top:.6rem}
 footer{max-width:760px;margin:0 auto;padding:0 1rem 2rem;font-size:.8rem;color:var(--muted)}
 </style>
@@ -94,6 +100,36 @@ async function load(){
   } catch (e) { console.error(e); fail('Nie udało się odczytać danych', 'Link jest nieprawidłowy albo niepełny. Poproś osobę prowadzącą o nowy link.'); }
 }
 
+/* ---- akceptacja regulaminu: raz na urządzeniu, ponownie po zmianie regulaminu ---- */
+let accMem = null; // gdy przeglądarka nie pozwala zapisywać (np. tryb prywatny)
+const tKey = () => 'kor.regulamin.' + (new URLSearchParams(location.hash.slice(1)).get('k') || '').slice(0, 12);
+function getAcc(){ try { return JSON.parse(localStorage.getItem(tKey())) || accMem; } catch { return accMem; } }
+function setAcc(v){ accMem = v; try { localStorage.setItem(tKey(), JSON.stringify(v)); } catch {} }
+const tdLabel = d => d.td ? ' (wersja z ' + fDate(parseD(d.td)) + ')' : '';
+function termsGate(d, snap, acc){
+  $('#app').innerHTML = `<div class="card"><h2>📜 Regulamin zajęć${esc(tdLabel(d))}</h2>
+    ${acc ? '<div class="banner">Regulamin został zmieniony od ostatniej akceptacji. Przeczytaj nową wersję i zaakceptuj ją ponownie.</div>' : '<p>Zanim zobaczysz harmonogram zajęć, przeczytaj i zaakceptuj regulamin. Wystarczy zrobić to raz – ponownie tylko wtedy, gdy regulamin się zmieni.</p>'}
+    <div class="terms tbox">${esc(d.terms)}</div>
+    <form id="tg" class="tform">
+      <label>Imię i nazwisko rodzica / opiekuna (lub pełnoletniego ucznia)<input name="who" required maxlength="80" autocomplete="name" value="${esc(acc && acc.who || '')}"></label>
+      <label class="chk"><input type="checkbox" name="ok" required> Przeczytano regulamin zajęć${esc(tdLabel(d))} – akceptuję jego zasady.</label>
+      <button class="lb meet" type="submit">Akceptuję i przechodzę dalej</button>
+    </form></div>`;
+  $('#tg').onsubmit = e => {
+    e.preventDefault(); const f = e.target;
+    if (!f.who.value.trim() || !f.ok.checked) return;
+    setAcc({ td: d.td || '', who: f.who.value.trim(), at: new Date().toISOString() });
+    scrollTo(0, 0); show(d, snap);
+  };
+}
+function accBanner(d, acc){
+  if (!d.terms || d.ta || !acc) return '';
+  const at = new Date(acc.at), when = fDate(at) + ', godz. ' + fTime(at);
+  const body = `Dzień dobry,\n\npotwierdzam zapoznanie się z regulaminem zajęć${tdLabel(d)} i akceptuję jego zasady.\n\nUczeń: ${d.st.name}\nRodzic / opiekun: ${acc.who}\nData akceptacji: ${when}\n\nPozdrawiam\n${acc.who}`;
+  const href = 'mailto:' + encodeURIComponent(d.te || '').replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Akceptacja regulaminu zajęć – ' + d.st.name) + '&body=' + encodeURIComponent(body);
+  return `<div class="banner" style="background:#ecfdf5;border-color:#a7f3d0">✓ Regulamin zaakceptowany ${esc(when)} (${esc(acc.who)}).<br>Wyślij jeszcze potwierdzenie do osoby prowadzącej – trafi do jej ewidencji, a ta wiadomość zniknie.<div style="margin-top:.5rem"><a class="lb sm" href="${esc(href)}">✉ Wyślij potwierdzenie e-mailem</a></div></div>`;
+}
+
 function statusOf(l, now){ if (l.m) return l.m; const s = parseL(l.s); if (now < s) return 'zaplanowana'; if (now < new Date(s.getTime() + l.d * 60000)) return 'trwa'; return 'odbyla'; }
 function payOf(l, st){
   if (st === 'odwolana' && !l.cp) return 'free';
@@ -110,6 +146,8 @@ function show(d, snap){
   $('#ttl').textContent = what + (d.st.lvl ? ' (' + d.st.lvl + ')' : '');
   $('#sub').textContent = d.teacher ? 'Prowadzi: ' + d.teacher : '';
   if (/^#[0-9a-f]{6}$/i.test(d.st.col || '')){ document.documentElement.style.setProperty('--brand', d.st.col); document.querySelector('meta[name=theme-color]').content = d.st.col; }
+  const acc = getAcc(), accOk = acc && acc.td === (d.td || '');
+  if (!snap && d.terms && !d.ta && !accOk) return termsGate(d, snap, acc);
   const okUrl = u => /^https:\/\//i.test(u || '') ? u : '';
   const lnk = (k, sm) => (okUrl(k.meet) ? `<a class="lb meet${sm ? ' sm' : ''}" href="${esc(k.meet)}" target="_blank" rel="noopener noreferrer">▶ Dołącz do zajęć (Google Meet)</a>` : '') + (okUrl(k.drive) ? `<a class="lb${sm ? ' sm' : ''}" href="${esc(k.drive)}" target="_blank" rel="noopener noreferrer">📁 Materiały (Google Drive)</a>` : '');
   const gl = d.gl || [];
@@ -134,6 +172,7 @@ function show(d, snap){
   const pk = (d.pk || []).map(p => { const used = p.pu + ls.filter(l => l.pk === p.i && l.st === 'odbyla').length; return Object.assign({}, p, {used, left: p.c - used}); });
   let h = '';
   if (snap) h += `<div class="banner">📸 To migawka z dnia ${esc(fDate(parseL(d.gen)))}, godz. ${esc(fTime(parseL(d.gen)))}. Późniejszych zmian tu nie widać – po zmianie terminu osoba prowadząca wyśle nowy link.</div>`;
+  if (!snap) h += accBanner(d, accOk ? acc : null);
   const own = okUrl(d.st.meet) || okUrl(d.st.drive), grpL = gl.filter(k => okUrl(k.meet) || okUrl(k.drive));
   const grpWhen = i => { const n = ls.find(l => l.gl === i && (l.st === 'zaplanowana' || l.st === 'trwa')) || ls.find(l => l.gl === i); return n ? ' – ' + n.at.toLocaleDateString('pl-PL', {weekday: 'long'}) + ', ' + fTime(n.at) : ''; };
   if (own || grpL.length) h += `<div class="card"><h2>🔗 Zajęcia online i materiały</h2>

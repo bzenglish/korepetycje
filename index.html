@@ -349,7 +349,7 @@ const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), show
 
 function emptyDb(){
   return { version: 1,
-    settings: { teacherName: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, parentTrash: [], groupLinks: {}, subjectColors: {} },
+    settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, parentTrash: [], groupLinks: {}, subjectColors: {} },
     students: [], lessons: [], series: [], packages: [] };
 }
 function migrate(o){
@@ -1388,7 +1388,7 @@ VIEWS.ustawienia = () => {
   <div>
     <div class="card sec"><h2>Twoje dane i lekcje</h2>
       <form class="form" id="setForm">
-        <div class="row"><label>Imię i nazwisko (podpis w e-mailach)<input name="teacherName" value="${esc(S.teacherName)}"></label></div>
+        <div class="row2"><label>Imię i nazwisko (podpis w e-mailach)<input name="teacherName" value="${esc(S.teacherName)}"></label><label>Twój e-mail (na potwierdzenia od rodziców)<input type="email" name="teacherEmail" value="${esc(S.teacherEmail || '')}"></label></div>
         <div class="row"><label>Dane do przelewu (dopisywane do przypomnień o płatności)<textarea name="bankInfo" placeholder="np. Anna Nowak, nr konta …, tytuł: imię ucznia + miesiąc">${esc(S.bankInfo)}</textarea></label></div>
         <div class="row"><label>Sposoby płatności (oddziel przecinkami)<input name="payMethods" value="${esc(S.payMethods.join(', '))}"></label></div>
         <div class="box"><label class="chk"><input type="checkbox" name="lateCancel" ${S.lateCancel ? 'checked' : ''}> Gdy uczeń odwołuje lekcję późno, proponuj oznaczenie jej jako płatnej</label>
@@ -1481,7 +1481,7 @@ function afterRender(){
   if (sf) sf.oninput = () => { const q = norm(sf.value); $$('#sgrid .scard').forEach(c => c.style.display = c.dataset.search.includes(q) ? '' : 'none'); };
   const f = $('#setForm');
   if (f) f.onsubmit = e => { e.preventDefault(); const S = db.settings, E = f.elements;
-    S.teacherName = E.teacherName.value.trim(); S.bankInfo = E.bankInfo.value.trim();
+    S.teacherName = E.teacherName.value.trim(); S.teacherEmail = E.teacherEmail.value.trim(); S.bankInfo = E.bankInfo.value.trim();
     const pm = E.payMethods.value.split(',').map(x => x.trim()).filter(Boolean); S.payMethods = pm.length ? pm : ['gotówka','przelew'];
     S.lateCancel = E.lateCancel.checked; S.lateCancelHours = Math.max(1, parseInt(E.lateCancelHours.value) || 24);
     S.limitOn = E.limitOn.checked; S.incomeMode = E.incomeMode.value; const L = Object.assign({}, S.qLimits), y0 = new Date().getFullYear();
@@ -2123,7 +2123,7 @@ function termsStatus(s){
   const S = db.settings, a = s.termsAccepted;
   if (!S.terms) return `<div class="box small">📜 <b>Regulamin:</b> nie masz jeszcze regulaminu zajęć. <button class="btn sm" data-act="editTerms">Utwórz regulamin</button></div>`;
   const old = a && S.termsDate && a.version < S.termsDate;
-  return `<div class="box small">📜 <b>Regulamin:</b> ${a ? `✓ zaakceptowany ${fmtDate(parseD(a.date))}${old ? ' – <span class="warn">⚠ regulamin zmienił się później, wyślij nową wersję</span>' : ''}` : s.termsSent ? `wysłany ${fmtDate(parseD(s.termsSent))}, czeka na akceptację` : 'jeszcze nie wysłany'}
+  return `<div class="box small">📜 <b>Regulamin:</b> ${a ? `✓ zaakceptowany ${fmtDate(parseD(a.date))}${old ? ' – <span class="warn">⚠ regulamin zmienił się później, wyślij nową wersję</span>' : ''}` : s.termsSent ? `wysłany ${fmtDate(parseD(s.termsSent))}, czeka na akceptację` : 'jeszcze nie wysłany'}${s.parentLink && !(a && !old) ? '<div class="hint" style="margin-top:.3rem">🔗 Rodzic zobaczy regulamin przy wejściu w link dla rodzica i musi go zaakceptować. Potwierdzenie przyjdzie do Ciebie e-mailem – wtedy kliknij „✓ Zaakceptowany”.</div>' : ''}
     <div class="btns" style="margin-top:.4rem"><button class="btn sm" data-act="sendTerms" data-id="${s.id}">✉ Wyślij</button><button class="btn sm" data-act="printTerms" data-id="${s.id}">🖨 Drukuj do podpisu</button>${a && !old ? `<button class="btn sm" data-act="unacceptTerms" data-id="${s.id}">Cofnij akceptację</button>` : `<button class="btn sm primary" data-act="acceptTerms" data-id="${s.id}">✓ Zaakceptowany</button>`}</div></div>`;
 }
 
@@ -2144,7 +2144,8 @@ function parentPayload(s, live){
   return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, col: subjColor(s.subject), subj: s.subject || '', lvl: s.level || '', meet: s.meet || '', drive: s.drive || '' }, gl,
     ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
     pk: pk.map(p => ({ i: idx.get(p.id), n: p.name, c: p.count, pd: p.paidDate || '', pu: db.lessons.filter(l => l.packageId === p.id && status(l) === 'odbyla' && !ls.includes(l)).length })),
-    bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '' };
+    bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '',
+    ta: s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate) ? 1 : 0, te: live ? (S.teacherEmail || '') : '' };
 }
 const parentBase = () => new URL('rodzic.html', location.href.split('#')[0]).href;
 const parentUrl = pl => parentBase() + '#f=' + pl.f + (pl.r ? '&r=' + encodeURIComponent(pl.r) : '') + '&k=' + pl.k;

@@ -111,6 +111,8 @@ Jeśli tego nie zrobisz, aplikacja przy próbie utworzenia linku sama pokaże t�
 
 **Jak to działa:** dane ucznia są szyfrowane osobnym kluczem i zapisywane w Dropbox w folderze `rodzice/`. Klucz jest tylko w linku (w części po znaku `#`, której przeglądarka nie wysyła do żadnego serwera). Strona rodzica sama się aktualizuje – po każdej Twojej zmianie aplikacja w ciągu kilku sekund zapisuje nową wersję.
 
+**Akceptacja regulaminu:** jeśli masz regulamin (Ustawienia → „Regulamin zajęć”), rodzic przy pierwszym wejściu w link zobaczy najpierw regulamin. Wpisuje swoje imię i nazwisko, zaznacza akceptację i dopiero wtedy widzi harmonogram. Później nie musi już akceptować – chyba że zmienisz regulamin, wtedy przy następnym wejściu zaakceptuje nową wersję. Strona rodzica nie może sama zapisać niczego w Twoim Dropbox, dlatego po akceptacji rodzic wysyła Ci gotowy e-mail z potwierdzeniem (na adres z Ustawień → „Twój e-mail”). Gdy go dostaniesz, w profilu ucznia kliknij **„✓ Zaakceptowany”** – od tej chwili rodzic nie zobaczy już prośby o akceptację, także na innym telefonie czy komputerze. Bez tego akceptacja jest zapamiętana tylko w przeglądarce, w której rodzic ją kliknął.
+
 **Kto ma link, ten widzi dane** – wysyłaj go tylko rodzicowi lub opiekunowi.
 
 - **„🔄 Nowy link”** – stary link przestaje działać, powstaje nowy (np. gdy link trafił do niewłaściwej osoby).
