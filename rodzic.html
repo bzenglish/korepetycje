@@ -14,6 +14,7 @@ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;b
 header{background:var(--brand);color:#fff;padding:1rem}
 header h1{margin:0;font-size:1.6rem;line-height:1.25}
 header div{opacity:.95;font-size:1.2rem;margin-top:.2rem}
+header #who{opacity:1;font-weight:700;font-size:1.3rem}
 .links{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.35rem}
 .lb{display:inline-block;padding:.55rem .9rem;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:600}
 .lb.meet{background:#e8f5e9;border-color:#a5d6a7;color:#1b5e20}
@@ -41,7 +42,7 @@ footer{max-width:760px;margin:0 auto;padding:0 1rem 2rem;font-size:.8rem;color:v
 </style>
 </head>
 <body>
-<header><h1 id="ttl">Zajęcia</h1><div id="sub">Podgląd dla rodzica</div></header>
+<header><h1 id="ttl">Zajęcia</h1><div id="who"></div><div id="sub">Podgląd dla rodzica</div></header>
 <main id="app"><div class="msg">Wczytywanie…</div></main>
 <footer>Strona tylko do odczytu. Dane są zaszyfrowane, a klucz do nich jest tylko w tym linku – nie przekazuj go innym osobom. Zmiany terminów i płatności ustalaj bezpośrednio z osobą prowadzącą zajęcia.</footer>
 <script>
@@ -104,7 +105,8 @@ function payOf(l, st){
 function show(d, snap){
   const now = new Date();
   const what = d.st.subj ? 'Korepetycje – ' + d.st.subj.toLowerCase() : 'Korepetycje';
-  document.title = what;
+  document.title = what + (d.st.name ? ' – ' + d.st.name : '');
+  $('#who').textContent = d.st.name || '';
   $('#ttl').textContent = what + (d.st.lvl ? ' (' + d.st.lvl + ')' : '');
   $('#sub').textContent = d.teacher ? 'Prowadzi: ' + d.teacher : '';
   if (/^#[0-9a-f]{6}$/i.test(d.st.col || '')){ document.documentElement.style.setProperty('--brand', d.st.col); document.querySelector('meta[name=theme-color]').content = d.st.col; }

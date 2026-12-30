@@ -100,7 +100,7 @@ Jeśli tego nie zrobisz, aplikacja przy próbie utworzenia linku sama pokaże t�
 **Tworzenie linku:** profil ucznia → **„Utwórz link dla rodzica”**. Potem możesz go skopiować, wysłać e-mailem (do adresu ucznia/rodzica) albo otworzyć podgląd, żeby zobaczyć dokładnie to, co widzi rodzic.
 
 **Co widzi rodzic:**
-- u góry: jakie to korepetycje i kto je prowadzi,
+- u góry: jakie to korepetycje, imię i nazwisko ucznia oraz kto prowadzi zajęcia,
 - linki do zajęć online (Google Meet) i materiałów (Google Drive) – osobno dla zajęć indywidualnych i dla każdej grupy,
 - najbliższe zajęcia (ok. 4 miesiące do przodu) i odwołane terminy,
 - odbyte zajęcia z poprzedniego i bieżącego miesiąca: temat, pracę domową i uwagę dla ucznia,
