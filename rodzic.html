@@ -135,6 +135,7 @@ function payOf(l, st){
   if (st === 'odwolana' && !l.cp) return 'free';
   if (st === 'nieobecnosc' && !l.ap) return 'free';
   if (l.pk && ['zaplanowana', 'trwa', 'odbyla'].includes(st)) return 'pakiet';
+  if (!l.pd && !(l.p > 0)) return 'free';
   return l.pd ? 'paid' : 'unpaid';
 }
 

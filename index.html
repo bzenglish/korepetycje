@@ -391,6 +391,7 @@ function payState(l){
   if (s === 'odwolana' && !(l.cancel && l.cancel.paid)) return 'free';
   if (s === 'nieobecnosc' && l.absencePaid === false) return 'free';
   if (l.packageId && ACTIVE.has(s) && getPkg(l.packageId)) return 'pakiet';
+  if (!l.paid && !(l.price > 0)) return 'free'; // lekcja za 0 zł nie jest zaległością
   return l.paid ? 'paid' : 'unpaid';
 }
 const isDue = l => !['zaplanowana','trwa'].includes(status(l));
