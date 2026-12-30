@@ -20,6 +20,7 @@ header div{opacity:.95;font-size:1.2rem;margin-top:.2rem}
 .lb.sm{padding:.25rem .6rem;font-size:.85rem}
 main{max-width:760px;margin:0 auto;padding:1rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;margin-bottom:1rem}
+.card{border-top:4px solid var(--brand)}
 .card h2{margin:0 0 .6rem;font-size:1.05rem}
 .row{display:flex;gap:.8rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
@@ -33,7 +34,7 @@ main{max-width:760px;margin:0 auto;padding:1rem}
 .note{font-size:.88rem;margin-top:.25rem}
 .msg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:1.2rem;text-align:center;margin-top:2rem}
 .banner{background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:.6rem .8rem;margin-bottom:1rem;font-size:.9rem}
-.bar{height:8px;background:#ede9fe;border-radius:99px;overflow:hidden;margin:.3rem 0}.bar i{display:block;height:100%;background:#7c3aed}
+.bar{height:8px;background:#eef0f3;border-radius:99px;overflow:hidden;margin:.3rem 0}.bar i{display:block;height:100%;background:var(--brand)}
 details summary{cursor:pointer;font-weight:600}
 .terms{white-space:pre-line;font-size:.88rem;margin-top:.6rem}
 footer{max-width:760px;margin:0 auto;padding:0 1rem 2rem;font-size:.8rem;color:var(--muted)}
@@ -106,6 +107,7 @@ function show(d, snap){
   document.title = what;
   $('#ttl').textContent = what + (d.st.lvl ? ' (' + d.st.lvl + ')' : '');
   $('#sub').textContent = d.teacher ? 'Prowadzi: ' + d.teacher : '';
+  if (/^#[0-9a-f]{6}$/i.test(d.st.col || '')){ document.documentElement.style.setProperty('--brand', d.st.col); document.querySelector('meta[name=theme-color]').content = d.st.col; }
   const okUrl = u => /^https:\/\//i.test(u || '') ? u : '';
   const lnk = (k, sm) => (okUrl(k.meet) ? `<a class="lb meet${sm ? ' sm' : ''}" href="${esc(k.meet)}" target="_blank" rel="noopener noreferrer">▶ Dołącz do zajęć (Google Meet)</a>` : '') + (okUrl(k.drive) ? `<a class="lb${sm ? ' sm' : ''}" href="${esc(k.drive)}" target="_blank" rel="noopener noreferrer">📁 Materiały (Google Drive)</a>` : '');
   const gl = d.gl || [];

@@ -63,6 +63,9 @@ main{max-width:1200px;margin:0 auto;padding:1rem}
 .btn.danger{color:var(--danger);border-color:#fecaca}
 .btn.danger.solid{background:var(--danger);color:#fff}
 .btn.sm{padding:.3rem .6rem;font-size:.85rem}
+.colrow{display:flex;align-items:center;gap:.6rem;padding:.35rem 0;border-bottom:1px solid var(--line)}
+.colrow input[type=color]{width:44px;height:32px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.colrow .nm{flex:1;font-weight:600}
 .btn.meetb{background:#e8f5e9;border-color:#a5d6a7;color:#1b5e20}
 .btns{display:flex;flex-wrap:wrap;gap:.5rem}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -83,7 +86,7 @@ main{max-width:1200px;margin:0 auto;padding:1rem}
 .pill.ov{--c:#b45309;--bg2:#fffbeb;border-color:#fcd34d}
 .legend{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0 1rem}
 /* lesson rows */
-.lesson{display:flex;gap:.8rem;padding:.6rem .7rem;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;background:#fff;margin-bottom:.5rem;cursor:pointer}
+.lesson{display:flex;gap:.8rem;padding:.6rem .7rem;border:1px solid var(--line);border-left:6px solid var(--sc,var(--c));border-radius:10px;background:#fff;margin-bottom:.5rem;cursor:pointer}
 .lesson:hover{background:#fafafa}
 .lesson .lt{min-width:92px;font-weight:700}
 .lesson .lt small{display:block;font-weight:400;color:var(--muted)}
@@ -108,7 +111,7 @@ main{max-width:1200px;margin:0 auto;padding:1rem}
 .mhead{display:flex;justify-content:space-between;align-items:baseline;font-size:.8rem;margin-bottom:2px}
 .mhead .dnum{font-weight:700;font-size:.9rem}
 .mhead .dsum{color:var(--muted);font-size:.72rem}
-.chip{font-size:.75rem;padding:1px 4px;border-radius:4px;margin-bottom:2px;background:var(--bg2);color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--c)}
+.chip{font-size:.75rem;padding:1px 4px;border-radius:4px;margin-bottom:2px;background:var(--bg2);color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:4px solid var(--sc,var(--c))}
 .chip.st-odwolana{text-decoration:line-through}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .wcol{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;min-height:220px;display:flex;flex-direction:column}
@@ -116,7 +119,7 @@ main{max-width:1200px;margin:0 auto;padding:1rem}
 .whead{cursor:pointer;padding:2px 2px 6px;border-bottom:1px solid var(--line);margin-bottom:6px}
 .whead b{display:block}
 .whead small{color:var(--muted)}
-.wl{border-left:4px solid var(--c);background:var(--bg2);border-radius:6px;padding:4px 6px;margin-bottom:5px;cursor:pointer;font-size:.82rem}
+.wl{border-left:5px solid var(--sc,var(--c));background:var(--bg2);border-radius:6px;padding:4px 6px;margin-bottom:5px;cursor:pointer;font-size:.82rem}
 .wl b{display:block}
 .wl .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wl.st-odwolana .nm,.wl.st-odwolana b{text-decoration:line-through}
@@ -346,7 +349,7 @@ const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), show
 
 function emptyDb(){
   return { version: 1,
-    settings: { teacherName: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, parentTrash: [], groupLinks: {} },
+    settings: { teacherName: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, parentTrash: [], groupLinks: {}, subjectColors: {} },
     students: [], lessons: [], series: [], packages: [] };
 }
 function migrate(o){
@@ -393,6 +396,17 @@ function normUrl(v){ v = (v || '').trim(); if (!v) return ''; if (!/^[a-z]+:\/\/
 const groupKey = l => l && l.groupId ? l.groupId.split('_')[0] : null; // cykl grupy ma wspólny klucz (group z cyklu), lekcja jednorazowa – własny
 const groupLinksOf = l => (groupKey(l) && (db.settings.groupLinks || {})[groupKey(l)]) || {};
 function linksFor(l){ if (isGroup(l)){ const g = groupLinksOf(l); return { meet: g.meet || '', drive: g.drive || '' }; } const s = stu(l.studentId) || {}; return { meet: s.meet || '', drive: s.drive || '' }; }
+/* ---- kolory przedmiotów: automatycznie, z możliwością zmiany w Ustawieniach ---- */
+const SUBJ_AUTO = [[/inform|program/, '#475569'], [/mat/, '#2563eb'], [/angiel/, '#dc2626'], [/polsk/, '#ea580c'], [/niemie/, '#ca8a04'], [/fizy/, '#7c3aed'], [/chem/, '#0d9488'], [/biol/, '#16a34a'], [/histor|wos/, '#a16207'], [/geogr/, '#0891b2'], [/hiszp/, '#db2777'], [/franc/, '#4f46e5'], [/włos|wlos/, '#65a30d'], [/rosyj/, '#be123c']];
+const SUBJ_EXTRA = ['#0284c7', '#c026d3', '#d97706', '#059669', '#e11d48', '#6d28d9', '#0f766e', '#b45309'];
+const subjKey = v => (v || '').trim().toLowerCase();
+const isHex = v => /^#[0-9a-f]{6}$/i.test(v || '');
+function subjAuto(k){ for (const [re, col] of SUBJ_AUTO) if (re.test(k)) return col; let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return SUBJ_EXTRA[h % SUBJ_EXTRA.length]; }
+function subjColor(subj){ const k = subjKey(subj); if (!k) return '#94a3b8'; const c = (db.settings.subjectColors || {})[k]; return isHex(c) ? c : subjAuto(k); }
+const lessonColor = l => subjColor((stu(l.studentId) || {}).subject);
+const avStyle = s => { const c = subjColor(s.subject); return `background:${c}22;color:${c}`; };
+function subjectsInUse(){ const m = new Map(); for (const s of db.students) if (!s.archived && subjKey(s.subject) && !m.has(subjKey(s.subject))) m.set(subjKey(s.subject), s.subject.trim()); return [...m.values()].sort((a, b) => a.localeCompare(b, 'pl')); }
+const subjLegend = () => { const l = subjectsInUse(); return l.length > 1 ? `<div class="legend">${l.map(x => `<span class="pill" style="--c:${subjColor(x)};--bg2:${subjColor(x)}1a;border-color:${subjColor(x)}55">● ${esc(x)}</span>`).join('')} <a class="small" href="#ustawienia" style="align-self:center">zmień kolory</a></div>` : ''; };
 const linkBtns = (k, sm) => (k.meet ? `<a class="btn ${sm ? 'sm' : ''} meetb" href="${esc(k.meet)}" target="_blank" rel="noopener noreferrer">▶ Google Meet</a>` : '') + (k.drive ? `<a class="btn ${sm ? 'sm' : ''}" href="${esc(k.drive)}" target="_blank" rel="noopener noreferrer">📁 Materiały</a>` : '');
 // lista do wyświetlania: grupa = jedna pozycja (najlepiej nieodwołana)
 function collapse(list){
@@ -1168,7 +1182,7 @@ function prevBlock(l){
 function lessonRow(l, o = {}){
   const s = stu(l.studentId), st = status(l), a = lStart(l), e = lEnd(l);
   const g = o.single ? [l] : groupOf(l), grp = g.length > 1;
-  return `<div class="lesson st-${st}" data-act="openLesson" data-id="${l.id}">
+  return `<div class="lesson st-${st}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}">
     <div class="lt">${o.date ? `<small>${DAY_SHORT[wdIndex(a)]} ${fmtDate(a)}</small>` : ''}${fmtTime(a)}–${fmtTime(e)}<small>${l.duration} min</small></div>
     <div class="lm"><b class="who">${esc(grp ? whoLabel(l) : (s ? s.name : '(usunięty uczeń)'))}</b> <span class="muted small">${esc(grp ? [...new Set(g.map(x => (stu(x.studentId) || {}).subject).filter(Boolean))].join(', ') : (s ? [s.subject, s.level].filter(Boolean).join(' · ') : ''))}</span>
       <div class="pills">${stPill(l)} ${grp ? `<span class="pill">Lekcja grupowa · ${g.length} os.</span> <span class="pill">${fmtMoney(g.filter(x => status(x) !== 'odwolana' || (x.cancel && x.cancel.paid)).reduce((t, x) => t + x.price, 0))}</span>` : `${payPill(l)} <span class="pill">${fmtMoney(l.price)}</span>`}${o.ov && o.ov.has(l.id) ? ' <span class="pill ov">⚠ nakłada się</span>' : ''}${l.seriesId ? ' <span class="pill" title="Lekcja cykliczna">↻</span>' : ''}${mkPill(l)}${o.single && isGroup(l) ? ' <span class="pill" title="Lekcja grupowa">👥 grupa</span>' : ''}</div>
@@ -1245,7 +1259,7 @@ VIEWS.kalendarz = () => {
       const day = addDays(g0, i), k = dkey(day), ls = map[k] || [], t = totals(ls);
       body += `<div class="mcell ${day.getMonth() !== a.getMonth() ? 'other' : ''} ${k === tk ? 'today' : ''}" data-act="calDay" data-date="${k}">
         <div class="mhead"><span class="dnum">${day.getDate()}</span>${t.count ? `<span class="dsum">${t.count} · ${fmtHours(t.min)}</span>` : ''}</div>
-        ${ls.slice(0, 5).map(l => `<div class="chip st-${status(l)}" data-act="openLesson" data-id="${l.id}" title="${esc(fmtTime(lStart(l)) + '–' + fmtTime(lEnd(l)) + ' ' + whoLabel(l) + ' (' + l.duration + ' min)')}">${ov.has(l.id) ? '⚠' : ''}${fmtTime(lStart(l))}<span class="n">–${fmtTime(lEnd(l))} ${esc(whoLabel(l, true))}</span></div>`).join('')}
+        ${ls.slice(0, 5).map(l => `<div class="chip st-${status(l)}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}" title="${esc(fmtTime(lStart(l)) + '–' + fmtTime(lEnd(l)) + ' ' + whoLabel(l) + ' (' + l.duration + ' min)')}">${ov.has(l.id) ? '⚠' : ''}${fmtTime(lStart(l))}<span class="n">–${fmtTime(lEnd(l))} ${esc(whoLabel(l, true))}</span></div>`).join('')}
         ${ls.length > 5 ? `<div class="small muted">+${ls.length - 5} więcej</div>` : ''}</div>`;
     }
     body += '</div>';
@@ -1255,7 +1269,7 @@ VIEWS.kalendarz = () => {
     for (let i = 0; i < 7; i++){
       const day = addDays(a, i), k = dkey(day), ls = collapse(all.filter(l => l.start.startsWith(k))), t = totals(ls);
       body += `<div class="wcol ${k === tk ? 'today' : ''}"><div class="whead" data-act="calDay" data-date="${k}"><b>${DAY_SHORT[i]} ${fmtShort(day)}</b><small>${t.count ? lekcji(t.count) + ' · ' + fmtHours(t.min) : 'wolne'}</small></div>
-        ${ls.map(l => { const grp = isGroup(l); return `<div class="wl st-${status(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(whoLabel(l, grp))}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${grp ? '<span class="pill">grupowa</span>' : payPill(l)}</div></div>`; }).join('')}
+        ${ls.map(l => { const grp = isGroup(l); return `<div class="wl st-${status(l)}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(whoLabel(l, grp))}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${grp ? '<span class="pill">grupowa</span>' : payPill(l)}</div></div>`; }).join('')}
         <button class="addmini" data-act="newLesson" data-date="${k}">+ Dodaj</button></div>`;
     }
     body += '</div>';
@@ -1269,7 +1283,7 @@ VIEWS.kalendarz = () => {
     <div class="btns"><div class="seg">${[['miesiac','Miesiąc'],['tydzien','Tydzień'],['dzien','Dzień']].map(([k, v]) => `<button class="${mode === k ? 'on' : ''}" data-act="calMode" data-mode="${k}">${v}</button>`).join('')}</div><button class="btn primary" data-act="newLesson" data-date="${mode === 'dzien' ? dkey(a) : ''}">+ Dodaj lekcję</button></div>
   </div>
   <div class="totals">${per}: <b>${lekcji(tot.count)}</b> · <b>${fmtHours(tot.min)}</b>${tot.cancelled ? ` <span class="muted">(+ odwołane: ${tot.cancelled}, nieliczone)</span>` : ''}</div>
-  ${body}${legend()}`;
+  ${body}${legend()}${subjLegend()}`;
 };
 
 VIEWS.uczniowie = () => {
@@ -1280,7 +1294,7 @@ VIEWS.uczniowie = () => {
   <div class="toolbar"><input type="search" id="sfilter" placeholder="Filtruj po imieniu, przedmiocie, poziomie…"><label class="small"><input type="checkbox" data-act="toggleArchived" ${ui.showArchived ? 'checked' : ''}> pokaż zarchiwizowanych (${db.students.filter(s => s.archived).length})</label></div>
   <div class="sgrid" id="sgrid">${list.length ? list.map(s => {
     const next = db.lessons.filter(l => l.studentId === s.id && l.start >= now && status(l) === 'zaplanowana').sort(byStart)[0];
-    return `<a class="card scard" href="#uczen/${s.id}" data-search="${esc(norm([s.name, s.subject, s.level, s.email, s.phone].join(' ')))}"><div class="avatar">${esc(initials(s.name))}</div><div style="flex:1;min-width:0"><b>${esc(s.name)}</b>${s.sample ? ' <span class="pill">przykład</span>' : ''}<div class="small muted">${esc([s.subject, s.level].filter(Boolean).join(' · ') || '—')}</div><div class="small">${s.duration} min · ${fmtMoney(s.price)}</div><div class="small muted">${next ? 'Następna: ' + fmtDT(lStart(next)) : 'Brak zaplanowanych lekcji'}</div>${od.get(s.id) ? `<span class="pill pay-unpaid">Zaległość: ${fmtMoney(od.get(s.id))}</span>` : ''}</div></a>`;
+    return `<a class="card scard" href="#uczen/${s.id}" data-search="${esc(norm([s.name, s.subject, s.level, s.email, s.phone].join(' ')))}"><div class="avatar" style="${avStyle(s)}">${esc(initials(s.name))}</div><div style="flex:1;min-width:0"><b>${esc(s.name)}</b>${s.sample ? ' <span class="pill">przykład</span>' : ''}<div class="small muted">${esc([s.subject, s.level].filter(Boolean).join(' · ') || '—')}</div><div class="small">${s.duration} min · ${fmtMoney(s.price)}</div><div class="small muted">${next ? 'Następna: ' + fmtDT(lStart(next)) : 'Brak zaplanowanych lekcji'}</div>${od.get(s.id) ? `<span class="pill pay-unpaid">Zaległość: ${fmtMoney(od.get(s.id))}</span>` : ''}</div></a>`;
   }).join('') : `<div class="empty">${ui.showArchived ? 'Brak zarchiwizowanych uczniów.' : 'Nie masz jeszcze uczniów. Kliknij „+ Dodaj ucznia”.'}</div>`}</div>`;
 };
 
@@ -1299,7 +1313,7 @@ VIEWS.uczen = id => {
   const se = db.series.filter(x => x.studentId === id && !x.stopped);
   const payments = [...paidL.map(l => ({date: l.paidDate || l.start.slice(0, 10), what: 'Lekcja ' + fmtDate(lStart(l)), method: l.payMethod, amount: l.price, id: l.id})), ...pk.map(p => ({date: p.paidDate || p.fromDate, what: p.name + ' (pakiet ' + p.count + ' lekcji)', method: p.payMethod, amount: p.price}))].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   return `<div class="card" style="margin-bottom:1rem">
-    <div class="prof-head"><div style="display:flex;gap:1rem;align-items:center"><div class="avatar" style="width:56px;height:56px;font-size:1.2rem">${esc(initials(s.name))}</div><div><h1>${esc(s.name)} ${s.archived ? '<span class="pill">zarchiwizowany</span>' : ''}${s.sample ? ' <span class="pill">przykład</span>' : ''}</h1><div class="muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}</div></div></div>
+    <div class="prof-head"><div style="display:flex;gap:1rem;align-items:center"><div class="avatar" style="width:56px;height:56px;font-size:1.2rem;${avStyle(s)}">${esc(initials(s.name))}</div><div><h1>${esc(s.name)} ${s.archived ? '<span class="pill">zarchiwizowany</span>' : ''}${s.sample ? ' <span class="pill">przykład</span>' : ''}</h1><div class="muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}</div></div></div>
     <div class="btns">${s.archived ? '' : `<button class="btn primary" data-act="newLesson" data-student="${s.id}">+ Lekcja</button><button class="btn" data-act="newPackage" data-id="${s.id}">+ Pakiet</button>`}<button class="btn" data-act="statement" data-id="${s.id}">📄 Zestawienie</button>${odSum ? `<button class="btn" data-act="email" data-kind="platnosc" data-id="${s.id}">✉ Przypomnij o płatności</button>` : ''}<button class="btn" data-act="editStudent" data-id="${s.id}">✎ Edytuj</button>${s.archived ? `<button class="btn" data-act="restoreStudent" data-id="${s.id}">Przywróć</button><button class="btn danger" data-act="deleteStudent" data-id="${s.id}">Usuń trwale</button>` : `<button class="btn" data-act="archiveStudent" data-id="${s.id}">Archiwizuj</button>`}</div></div>
     <dl class="kv"><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd><dt>Telefon</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>` : '—'}</dd><dt>Domyślnie</dt><dd>${s.duration} min · ${fmtMoney(s.price)} za lekcję</dd><dt>Zajęcia online</dt><dd>${s.meet || s.drive ? `<span class="btns">${linkBtns(s, true)}</span>` : `<span class="muted">brak linków</span> · <a href="#" data-act="editStudent" data-id="${s.id}">dodaj Meet / Drive</a>`}</dd></dl>
     ${s.notes ? `<div class="box notes-full"><b>Notatki:</b> ${esc(s.notes)}</div>` : ''}
@@ -1384,6 +1398,9 @@ VIEWS.ustawienia = () => {
           <p class="hint">Limit to 225% płacy minimalnej na kwartał (np. 11 137,50 zł w 2027 r.). Kwotę wpisuje się raz w roku – gdy jej zabraknie, aplikacja przypomni o tym na ekranie Start. Sposób liczenia przychodu potwierdź z księgową lub na podatki.gov.pl. Ewidencję sprzedaży znajdziesz w Podsumowaniu → „Limit i ewidencja”.</p></div>
         <button class="btn primary">Zapisz ustawienia</button>
       </form></div>
+    <div class="card sec"><h2>Kolory przedmiotów</h2>
+      ${subjectsInUse().length ? subjectsInUse().map(x => `<div class="colrow"><input type="color" value="${subjColor(x)}" data-subj="${esc(subjKey(x))}" aria-label="Kolor: ${esc(x)}"><span class="nm">${esc(x)}</span>${(S.subjectColors || {})[subjKey(x)] ? `<button class="btn sm" data-act="subjColorReset" data-subj="${esc(subjKey(x))}">Przywróć automatyczny</button>` : '<span class="small muted">automatyczny</span>'}</div>`).join('') : '<p class="muted">Kolory pojawią się, gdy uczniowie będą mieli wpisany przedmiot.</p>'}
+      <p class="hint">Każdy przedmiot ma swój kolor – widać go jako pasek przy lekcjach w kalendarzu i na listach, przy uczniach i na stronie dla rodzica. Kliknij kolorowy kwadrat, żeby wybrać inny.</p></div>
     <div class="card sec"><h2>Regulamin zajęć</h2>
       ${S.terms ? `<p>📜 Regulamin jest gotowy (wersja z ${S.termsDate ? fmtDate(parseD(S.termsDate)) : '—'}). Zaakceptowało go ${db.students.filter(s => !s.archived && s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate)).length} z ${db.students.filter(s => !s.archived).length} uczniów.</p>` : '<p>Regulamin opisuje zasady zajęć: płatności, odwoływanie lekcji, odrabianie i ochronę danych (RODO). Aplikacja przygotuje wzór na podstawie Twoich ustawień.</p>'}
       <div class="btns"><button class="btn ${S.terms ? '' : 'primary'}" data-act="editTerms">${S.terms ? '✎ Edytuj regulamin' : 'Utwórz regulamin'}</button>${S.terms ? '<button class="btn" data-act="printTerms">🖨 Drukuj / PDF</button>' : ''}</div>
@@ -1493,6 +1510,7 @@ A.plCopy = async d => { const s = stu(d.id); if (s && s.parentLink) toast(await 
 A.plMail = d => { const s = stu(d.id); if (s && s.parentLink) emailDialog('rodzic', s.id, {url: parentUrl(s.parentLink)}); };
 A.plOpen = d => { const s = stu(d.id); if (s && s.parentLink) window.open(parentUrl(s.parentLink), '_blank', 'noopener'); };
 A.plSnap = async d => { const s = stu(d.id); if (!s) return; try { parentLinkDialog(s, await snapshotLink(s), true); } catch (e) { console.error(e); alert('Nie udało się przygotować migawki.'); } };
+A.subjColorReset = d => { delete (db.settings.subjectColors || {})[d.subj]; save(); render(); };
 A.editTerms = () => openTermsEditor();
 A.printTerms = d => { if (db.settings.terms) printHtml(termsHtml(db.settings.terms, d.id ? stu(d.id) : null)); };
 A.sendTerms = d => { const s = stu(d.id); if (!s) return; s.termsSent = todayKey(); save(); render(); emailDialog('regulamin', d.id); };
@@ -2123,7 +2141,7 @@ function parentPayload(s, live){
   // linki grup: tylko grup z lekcji w tym zakresie (bez nazwisk innych uczniów)
   const gl = [], gIdx = new Map();
   for (const l of ls) if (isGroup(l)){ const k = groupKey(l), g = groupLinksOf(l); if ((g.meet || g.drive) && !gIdx.has(k)){ gIdx.set(k, gl.length + 1); gl.push({ meet: g.meet || '', drive: g.drive || '' }); } }
-  return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, subj: s.subject || '', lvl: s.level || '', meet: s.meet || '', drive: s.drive || '' }, gl,
+  return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, col: subjColor(s.subject), subj: s.subject || '', lvl: s.level || '', meet: s.meet || '', drive: s.drive || '' }, gl,
     ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
     pk: pk.map(p => ({ i: idx.get(p.id), n: p.name, c: p.count, pd: p.paidDate || '', pu: db.lessons.filter(l => l.packageId === p.id && status(l) === 'odbyla' && !ls.includes(l)).length })),
     bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '' };
@@ -2544,6 +2562,7 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation(); fn(el.dataset, el);
 });
 addEventListener('hashchange', () => { closeAllModals(); route(); });
+document.addEventListener('change', e => { const t = e.target; if (!t.matches || !t.matches('input[type=color][data-subj]') || !isHex(t.value)) return; (db.settings.subjectColors ||= {})[t.dataset.subj] = t.value.toLowerCase(); save(); render(); });
 function closeAllModals(){ $('#modals').innerHTML = ''; }
 $('#q').addEventListener('input', e => { ui.q = e.target.value; if (ui.q.trim().length === 0){ if (ui.view === 'szukaj') history.back(); return; } if (ui.view !== 'szukaj'){ ui.view = 'szukaj'; history.pushState(null, '', '#szukaj'); } render(); });
 $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) handleImport(f); });
