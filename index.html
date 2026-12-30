@@ -549,11 +549,18 @@ function autoAssign(studentId){
 const autoAssignAll = () => db.students.forEach(s => autoAssign(s.id));
 
 /* Lekcje cykliczne */
-function seriesLabel(se){ const d = parseD(se.startDate); return (se.interval === 2 ? 'co 2 tygodnie' : 'co tydzień') + ', ' + DAY_NAMES[wdIndex(d)] + ' ' + se.time + ', ' + se.duration + ' min, ' + fmtMoney(se.price) + (se.endDate ? ', do ' + fmtDate(parseD(se.endDate)) : ''); }
+function seriesLabel(se){ const d = parseD(se.startDate); return (se.freq === 'day' ? 'codziennie, godz.' : se.freq === 'workday' ? 'w dni robocze (pon–pt), godz.' : (se.interval === 2 ? 'co 2 tygodnie' : 'co tydzień') + ', ' + DAY_NAMES[wdIndex(d)]) + ' ' + se.time + ', ' + se.duration + ' min, ' + fmtMoney(se.price) + (se.endDate ? ', do ' + fmtDate(parseD(se.endDate)) : ''); }
+// freq: 'day' = codziennie, 'workday' = pon–pt, brak = co interval tygodni
+function seriesNext(se, d){
+  if (se.freq === 'day') return addDays(d, 1);
+  if (se.freq === 'workday'){ let n = addDays(d, 1); while (wdIndex(n) > 4) n = addDays(n, 1); return n; }
+  return addDays(d, 7*se.interval);
+}
 function seriesDates(se, until){
-  const out = []; let d = se.lastDate ? addDays(parseD(se.lastDate), 7*se.interval) : parseD(se.startDate);
+  const out = []; let d = se.lastDate ? seriesNext(se, parseD(se.lastDate)) : parseD(se.startDate);
+  if (se.freq === 'workday') while (wdIndex(d) > 4) d = addDays(d, 1);
   const end = se.endDate ? parseD(se.endDate) : null;
-  while (d <= until && (!end || d <= end)){ out.push(dkey(d)); d = addDays(d, 7*se.interval); }
+  while (d <= until && (!end || d <= end)){ out.push(dkey(d)); d = seriesNext(se, d); }
   return out;
 }
 function generateSeries(se, until){
@@ -1808,7 +1815,7 @@ function openLessonDialog(id, preset = {}){
     <p class="hint" id="dayHint"></p>
     <div id="mkBox"></div>
     ${isNew ? `<div class="box"><label class="chk"><input type="checkbox" name="recurring"> Lekcja cykliczna (stały termin, np. co wtorek o 17:00)</label>
-      <div class="row2 rec" hidden style="margin-top:.5rem"><label>Powtarzaj<select name="interval"><option value="1">co tydzień</option><option value="2">co 2 tygodnie</option></select></label><label>Do dnia (puste = bez końca)<input type="date" name="until"></label></div>
+      <div class="row2 rec" hidden style="margin-top:.5rem"><label>Powtarzaj<select name="interval"><option value="1">co tydzień</option><option value="2">co 2 tygodnie</option><option value="day">codziennie</option><option value="workday">w dni robocze (pon–pt)</option></select></label><label>Do dnia (puste = bez końca)<input type="date" name="until"></label></div>
       <p class="hint rec" hidden>Bez daty końca lekcje są tworzone pół roku do przodu i dopisywane automatycznie. Cykl zakończysz w profilu ucznia.</p></div>` : ''}
     ${se ? `<div class="box"><div class="small muted">↻ Lekcja z cyklu: ${esc(seriesLabel(se))}</div><label class="chk"><input type="checkbox" name="applyFollowing"> Zmianę godziny, czasu trwania i ceny zastosuj też do kolejnych zaplanowanych lekcji z tego cyklu</label></div>` : ''}
     <div class="row"><label>Status<select name="status"><option value="">Automatycznie wg godziny (${l ? STATUS[statusAuto(l)].toLowerCase() : 'zaplanowana'})</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${sm === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
@@ -1909,7 +1916,7 @@ function openLessonDialog(id, preset = {}){
     if (st !== 'odwolana'){
       let conf;
       if (isNew && E.recurring.checked){
-        const tmp = { startDate: E.date.value, interval: +E.interval.value, endDate: E.until.value || null, lastDate: null };
+        const tmp = { startDate: E.date.value, interval: +E.interval.value || 1, freq: isNaN(+E.interval.value) ? E.interval.value : undefined, endDate: E.until.value || null, lastDate: null };
         const dates = seriesDates(tmp, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON));
         conf = []; for (const k of dates) conf.push(...overlapping(k + 'T' + E.time.value, dur, null));
       } else conf = overlapping(newStart, dur, l ? l.id : null);
@@ -1929,7 +1936,7 @@ function openLessonDialog(id, preset = {}){
     };
     if (E.paid.checked) db.settings.lastMethod = E.payMethod.value;
     if (isNew && E.recurring.checked){
-      const se2 = { id: uid(), studentId, startDate: E.date.value, time: E.time.value, duration: dur, price, interval: +E.interval.value, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false };
+      const se2 = { id: uid(), studentId, startDate: E.date.value, time: E.time.value, duration: dur, price, interval: +E.interval.value || 1, freq: isNaN(+E.interval.value) ? E.interval.value : undefined, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false };
       db.series.push(se2);
       const created = generateSeries(se2, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON));
       if (created[0]) { fill(created[0]); }
@@ -2301,7 +2308,7 @@ function openGroupDialog(groupId, preset = {}){
     </div>
     <p class="hint" id="dayHint"></p>
     ${isNew ? `<div class="box"><label class="chk"><input type="checkbox" name="recurring"> Lekcja cykliczna (ta sama grupa w stałym terminie, np. co wtorek o 17:00)</label>
-      <div class="row2 rec" hidden style="margin-top:.5rem"><label>Powtarzaj<select name="interval"><option value="1">co tydzień</option><option value="2">co 2 tygodnie</option></select></label><label>Do dnia (puste = bez końca)<input type="date" name="until"></label></div>
+      <div class="row2 rec" hidden style="margin-top:.5rem"><label>Powtarzaj<select name="interval"><option value="1">co tydzień</option><option value="2">co 2 tygodnie</option><option value="day">codziennie</option><option value="workday">w dni robocze (pon–pt)</option></select></label><label>Do dnia (puste = bez końca)<input type="date" name="until"></label></div>
       <p class="hint rec" hidden>Każdy uczeń dostaje swój cykl, ale lekcje z tego samego dnia są połączone w jedną lekcję grupową. Cykl ucznia zakończysz w jego profilu.</p></div>` : ''}
     ${hasSeries ? `<div class="box"><label class="chk"><input type="checkbox" name="applyFollowing"> Zmianę godziny i czasu trwania zastosuj też do kolejnych zaplanowanych lekcji z cyklu</label></div>` : ''}
     <fieldset class="${isNew ? 'gnew' : ''}"><legend>Uczniowie, cena i obecność</legend>
@@ -2438,7 +2445,7 @@ function openGroupDialog(groupId, preset = {}){
     if (!allCancelled){
       let conf;
       if (isNew && E.recurring.checked){
-        const tmp = { startDate: E.date.value, interval: +E.interval.value, endDate: E.until.value || null, lastDate: null };
+        const tmp = { startDate: E.date.value, interval: +E.interval.value || 1, freq: isNaN(+E.interval.value) ? E.interval.value : undefined, endDate: E.until.value || null, lastDate: null };
         conf = []; for (const k of seriesDates(tmp, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON))) conf.push(...overlapping(k + 'T' + E.time.value, dur, null));
       } else conf = overlapping(newStart, dur, null, groupId);
       if (conf.length && !await confirmDialog(`<p>⚠ <b>Uwaga: ta lekcja nakłada się na inne zajęcia:</b></p>${conflictList(conf)}<p>Zapisać mimo to?</p>`, {ok: 'Zapisz mimo to', cancel: 'Wróć i popraw', title: 'Nakładające się lekcje'})) return;
@@ -2464,7 +2471,7 @@ function openGroupDialog(groupId, preset = {}){
     if (isNew && E.recurring.checked){
       const G = uid(); let cnt = 0; setGL(G);
       for (const r of list){
-        const se2 = { id: uid(), studentId: r.sid, startDate: E.date.value, time: E.time.value, duration: dur, price: r.pv, interval: +E.interval.value, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false, group: G };
+        const se2 = { id: uid(), studentId: r.sid, startDate: E.date.value, time: E.time.value, duration: dur, price: r.pv, interval: +E.interval.value || 1, freq: isNaN(+E.interval.value) ? E.interval.value : undefined, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false, group: G };
         db.series.push(se2);
         const created = generateSeries(se2, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON));
         if (created[0]) fill(created[0], r); if (!cnt) cnt = created.length;
