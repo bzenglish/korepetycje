@@ -35,6 +35,8 @@ Dropbox bywa po polsku albo po angielsku, więc podaję obie nazwy: „polska”
    | files.metadata.read | ☑ **zaznacz** |
    | files.content.write | ☑ **zaznacz** |
    | files.content.read | ☑ **zaznacz** |
+   | sharing.write | ☑ **zaznacz** (potrzebne tylko do linku dla rodzica) |
+   | sharing.read | ☑ **zaznacz** (j.w.) |
    | wszystkie pozostałe | ☐ puste |
 
    Na samym dole strony kliknij **„Prześlij” / „Submit”**. Bez tego połączenie nie zadziała.
@@ -75,6 +77,44 @@ Na pierwszym urządzeniu wejdź w Ustawienia → **„🔗 Kopiuj link dla noweg
 - **Żółta informacja „otwarta także na urządzeniu…”** oznacza, że aplikacja jest otwarta na dwóch urządzeniach naraz. Wtedy pracuj na jednym.
 - **Bez internetu** pracujesz normalnie. Zmiany wysyłają się same, gdy wróci połączenie.
 - **Jeśli w międzyczasie zmieniono dane na innym urządzeniu**, aplikacja zapyta, którą wersję zachować. Druga nie przepada, tylko trafia do folderu `konflikty`.
+- **Lekcja grupowa:** „+ Dodaj lekcję” → **„👥 Lekcja grupowa – kilku uczniów naraz”**. Zaznaczasz uczniów i każdemu ustawiasz cenę. W kalendarzu grupa jest jedną pozycją. Po lekcji kliknij **„✓ Wszyscy obecni”** i zmień tylko tych, których nie było. Notatki są wspólne, a w wierszu ucznia możesz dopisać uwagę tylko dla niego. Płatności i pakiety liczą się każdemu osobno.
+- **Lekcja do odrobienia:** przy odwołaniu lekcji zostaw zaznaczone **„↺ Do odrobienia”**. Lekcja trafi na listę w profilu ucznia i na ekranie Start. Kliknij tam **„Zaplanuj odrobienie”**. Jeśli lekcja była opłacona z góry, płatność sama przejdzie na nowy termin.
+- **Zestawienie dla rodzica:** w profilu ucznia kliknij **„📄 Zestawienie”**. Wybierasz miesiąc i drukujesz (albo zapisujesz jako PDF), wysyłasz e-mailem lub kopiujesz tekst. To zestawienie, nie faktura.
+- **Regulamin zajęć:** w Ustawieniach wybierz **„Utwórz regulamin”**. Aplikacja przygotuje wzór z Twoich ustawień: płatności, odwoływanie i odrabianie lekcji, zajęcia grupowe, ochrona danych (RODO). Tekst możesz dowolnie zmienić. W profilu ucznia wyślesz go e-mailem albo wydrukujesz do podpisu i zaznaczysz **„✓ Zaakceptowany”**. Gdy zmienisz regulamin, przy uczniach pojawi się informacja, że trzeba wysłać nową wersję. To wzór, nie porada prawna.
+- **Limit działalności nierejestrowanej:** wybierz Podsumowanie → **„📒 Limit i ewidencja”**. Widzisz tam przychód w kwartale i ile zostało do limitu. Jest też ewidencja sprzedaży do druku lub CSV, z samymi datami i kwotami, bez danych uczniów. Gdy dojdziesz do 80% limitu, na ekranie Start pojawi się ostrzeżenie. Kwotę limitu każdy korepetytor wpisuje sam, raz w roku (225% płacy minimalnej, sprawdź na podatki.gov.pl). Gdy kwoty na bieżący rok brakuje, ekran Start o tym przypomina, a w grudniu przypomina o limicie na nowy rok. Sposób liczenia przychodu ustawisz w Ustawieniach.
+
+### Link dla rodzica
+
+Rodzic może w każdej chwili sprawdzić zajęcia swojego dziecka – bez logowania i bez instalowania aplikacji. Wystarczy, że otworzy link od Ciebie.
+
+**Jednorazowe przygotowanie (dla każdego korepetytora):**
+
+1. Wejdź na [dropbox.com/developers/apps](https://www.dropbox.com/developers/apps) i wybierz swoją aplikację.
+2. Zakładka **„Uprawnienia” / „Permissions”** → zaznacz **sharing.write** i **sharing.read** → na dole strony **„Prześlij” / „Submit”**.
+3. W aplikacji Korepetycje: Ustawienia → **„Połącz ponownie z Dropbox”** i zaloguj się jeszcze raz. Zrób to na każdym urządzeniu, z którego chcesz tworzyć linki – nowe uprawnienie działa dopiero po ponownym połączeniu.
+
+Jeśli tego nie zrobisz, aplikacja przy próbie utworzenia linku sama pokaże tę instrukcję.
+
+**Tworzenie linku:** profil ucznia → **„Utwórz link dla rodzica”**. Potem możesz go skopiować, wysłać e-mailem (do adresu ucznia/rodzica) albo otworzyć podgląd, żeby zobaczyć dokładnie to, co widzi rodzic.
+
+**Co widzi rodzic:**
+- najbliższe zajęcia (ok. 4 miesiące do przodu) i odwołane terminy,
+- odbyte zajęcia z poprzedniego i bieżącego miesiąca: temat, pracę domową i uwagę dla ucznia,
+- zaległe płatności, dane do przelewu, pakiety (ile lekcji zostało) i lekcje do odrobienia,
+- regulamin zajęć.
+
+**Czego rodzic nie widzi:** Twoich prywatnych notatek o uczniu z profilu, innych uczniów (przy zajęciach grupowych widzi tylko „zajęcia grupowe”), Twoich przychodów ani niczego spoza tego jednego ucznia. Rodzic niczego też nie może zmienić.
+
+**Jak to działa:** dane ucznia są szyfrowane osobnym kluczem i zapisywane w Dropbox w folderze `rodzice/`. Klucz jest tylko w linku (w części po znaku `#`, której przeglądarka nie wysyła do żadnego serwera). Strona rodzica sama się aktualizuje – po każdej Twojej zmianie aplikacja w ciągu kilku sekund zapisuje nową wersję.
+
+**Kto ma link, ten widzi dane** – wysyłaj go tylko rodzicowi lub opiekunowi.
+
+- **„🔄 Nowy link”** – stary link przestaje działać, powstaje nowy (np. gdy link trafił do niewłaściwej osoby).
+- **„Wyłącz link”** – rodzic traci dostęp, plik w Dropbox jest usuwany.
+- Archiwizacja lub usunięcie ucznia automatycznie wyłącza jego link.
+- **„📸 Migawka”** – link, w którym dane są zapisane w środku (też zaszyfrowane): zajęcia na 6 tygodni do przodu, płatności i praca domowa. Działa bez Dropbox, ale się nie aktualizuje. Przydaje się, gdyby zwykły link z jakiegoś powodu nie działał.
+
+Uwaga: Dropbox nie gwarantuje oficjalnie bezpośredniego pobierania plików z linków udostępnionych w przeglądarce. Dziś działa; gdyby Dropbox to kiedyś zmienił, strona rodzica pokaże komunikat, a wtedy można wysyłać migawki.
 
 ### Gdzie są dane w Dropbox
 
@@ -86,6 +126,7 @@ W Dropbox: folder **Aplikacje** (lub **Apps**) → nazwa Twojej aplikacji:
 | `kopie/` | kopia z każdego dnia, ostatnie 60 dni |
 | `konflikty/` | wersje odłożone przy konflikcie lub przy „zacznij od nowa” |
 | `status/` | które urządzenia są teraz otwarte |
+| `rodzice/` | dane dla linków rodziców (każdy plik zaszyfrowany osobnym kluczem) |
 
 Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Ustawienia → **„⤒ Wczytaj kopię…”**.
 
@@ -106,7 +147,7 @@ Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Us
 
 ## Dla właściciela repozytorium
 
-- **Repozytorium zawiera 7 plików:** `index.html`, `sw.js`, `manifest.webmanifest`, `ikona.png`, `konfiguracja.json`, `README.md` (ta instrukcja) i pusty plik `.nojekyll`. Ten ostatni sprawia, że GitHub udostępnia README.md bez przeróbek, a aplikacja pokazuje tę instrukcję pod przyciskiem 📖 na ekranie konfiguracji.
+- **Repozytorium zawiera 8 plików:** `index.html`, `rodzic.html` (strona dla rodzica), `sw.js`, `manifest.webmanifest`, `ikona.png`, `konfiguracja.json`, `README.md` (ta instrukcja) i pusty plik `.nojekyll`. Ten ostatni sprawia, że GitHub udostępnia README.md bez przeróbek, a aplikacja pokazuje tę instrukcję pod przyciskiem 📖 na ekranie konfiguracji.
 - **`konfiguracja.json` zostaw z pustym kluczem:** `{ "dropboxAppKey": "" }`. Klucz wpisany tutaj byłby domyślny dla wszystkich korepetytorów. Każdy korepetytor używa swojego.
 - **Aktualizacja:** „Add file” → „Upload files” → przeciągnij nowe pliki → „Commit changes”. Po 1–2 minutach urządzenia dostaną nową wersję; czasem trzeba zamknąć i ponownie otworzyć aplikację. Dane w Dropbox się nie zmieniają.
 - **GitHub Pages:** Settings → Pages → „Deploy from a branch”, `main`, `/ (root)`.
@@ -115,5 +156,6 @@ Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Us
 
 - **Szyfrowanie:** dane uczniów są wyłącznie w Dropbox korepetytora, zaszyfrowane (AES-256, klucz wyprowadzany z hasła przez PBKDF2) na jego urządzeniu.
 - **Co jest w repozytorium:** tylko kod. Brak danych, haseł i tajnych kluczy. Klucz aplikacji Dropbox nie jest tajny: bez logowania do Dropbox i bez hasła do danych nic nie daje.
-- **Zakres dostępu:** aplikacja ma dostęp tylko do własnego folderu w Dropbox.
+- **Zakres dostępu:** aplikacja ma dostęp tylko do własnego folderu w Dropbox. Uprawnienie do udostępniania (sharing) służy tylko do linków dla rodziców i dotyczy wyłącznie plików w folderze `rodzice/`.
+- **Link dla rodzica:** dane jednego ucznia, zaszyfrowane osobnym losowym kluczem, który jest tylko w linku. Ani Dropbox, ani GitHub nie widzą klucza. Link można w każdej chwili wyłączyć.
 - **Minimalizacja danych:** wpisuj tylko dane potrzebne do zajęć. U uczniów niepełnoletnich podawaj kontakt do rodzica lub opiekuna.

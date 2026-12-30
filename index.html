@@ -143,6 +143,12 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .tscroll{overflow-x:auto}
 .progress{height:8px;background:#ede9fe;border-radius:99px;overflow:hidden;margin:.3rem 0}
 .progress i{display:block;height:100%;background:#7c3aed}
+.progress.warnp i{background:#d97706}.progress.over i{background:#b91c1c}
+.pill.mk{background:#fef3c7;color:#92400e}
+#printArea{display:none}
+@media print{ body.printing > *:not(#printArea){display:none!important} body.printing #printArea{display:block;font-size:11pt;color:#000} #printArea table{width:100%;border-collapse:collapse;margin:.5rem 0} #printArea th,#printArea td{border:1px solid #999;padding:3px 6px;text-align:left} #printArea .num{text-align:right} }
+.terms h3{margin:.9rem 0 .2rem;font-size:1rem}.terms p{margin:.2rem 0}
+.stmt table{width:100%}.stmt h3{margin:.8rem 0 .3rem}.stmt .sumt td{padding:.15rem .4rem}
 /* forms */
 .form label{display:flex;flex-direction:column;gap:.2rem;font-size:.85rem;color:var(--muted);font-weight:600}
 .form input,.form select,.form textarea{padding:.5rem .6rem;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:var(--ink);font-weight:400;font-size:.95rem;width:100%}
@@ -154,6 +160,16 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .row3{grid-template-columns:1fr 1fr 1fr}
 .row4{grid-template-columns:1.3fr 1fr 1fr 1fr}
 .box{background:#f9fafb;border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;margin-bottom:.7rem}
+.gpick{display:flex;flex-wrap:wrap;gap:.35rem;max-height:160px;overflow:auto}
+.gpick label.chk{border:1px solid var(--line);border-radius:999px;padding:.2rem .65rem;background:#fff;font-size:.9rem;cursor:pointer}
+.gpick label.chk.on{background:var(--brand2);border-color:var(--brand)}
+.grow{display:grid;grid-template-columns:minmax(120px,1.3fr) 90px minmax(150px,1.5fr) auto auto;gap:.45rem;align-items:center;padding:.45rem 0;border-bottom:1px solid var(--line)}
+.grow .own{grid-column:1/-1}
+.grow .nm{font-weight:600}
+.ghead{font-size:.78rem;color:var(--muted);padding-bottom:0}
+.gnew .att,.gnew .gpaid,.gnew .gdet{display:none}
+.gmem{font-size:.82rem;margin-top:.3rem;display:flex;flex-wrap:wrap;gap:.25rem .6rem}
+@media (max-width:640px){ .grow{grid-template-columns:1fr 90px} .grow .att{grid-column:1/-1} .ghead{display:none} }
 fieldset{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;margin:0 0 .7rem}
 legend{font-weight:700;padding:0 .3rem}
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;margin-top:.8rem;border-top:1px solid var(--line);padding-top:.8rem}
@@ -277,6 +293,7 @@ legend{font-weight:700;padding:0 .3rem}
 <main id="view"></main>
 <div id="modals"></div>
 <div id="toast"></div>
+<div id="printArea"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
 <script>
@@ -328,7 +345,7 @@ const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), show
 
 function emptyDb(){
   return { version: 1,
-    settings: { teacherName: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15 },
+    settings: { teacherName: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, parentTrash: [] },
     students: [], lessons: [], series: [], packages: [] };
 }
 function migrate(o){
@@ -340,7 +357,7 @@ function migrate(o){
   return o;
 }
 function newStudent(o){ return Object.assign({ id: uid(), name: '', email: '', phone: '', subject: '', level: '', duration: 60, price: 0, notes: '', archived: false, createdAt: todayKey(), sample: false }, o); }
-function newLesson(o){ return Object.assign({ id: uid(), studentId: null, start: null, duration: 60, price: 0, statusManual: null, cancel: null, absencePaid: true, paid: false, paidDate: null, payMethod: null, packageId: null, pkgManual: false, notes: {topic:'', homework:'', plan:''}, seriesId: null, history: [], sample: false }, o); }
+function newLesson(o){ return Object.assign({ id: uid(), studentId: null, start: null, duration: 60, price: 0, statusManual: null, cancel: null, absencePaid: true, paid: false, paidDate: null, payMethod: null, packageId: null, pkgManual: false, notes: {topic:'', homework:'', plan:''}, seriesId: null, groupId: null, history: [], sample: false }, o); }
 
 const stu = id => db.students.find(s => s.id === id);
 const getLesson = id => db.lessons.find(l => l.id === id);
@@ -362,17 +379,40 @@ function payState(l){
 }
 const isDue = l => !['zaplanowana','trwa'].includes(status(l));
 const isOverdue = l => payState(l) === 'unpaid' && isDue(l);
-const hasNotes = l => !!(l.notes && ((l.notes.topic||'').trim() || (l.notes.homework||'').trim() || (l.notes.plan||'').trim()));
+const hasNotes = l => !!(l.notes && ((l.notes.topic||'').trim() || (l.notes.homework||'').trim() || (l.notes.plan||'').trim() || (l.notes.own||'').trim()));
+/* ---- lekcje grupowe: każdy uczeń ma własną lekcję, połączone wspólnym groupId ---- */
+function groupOf(l){
+  if (!l.groupId) return [l];
+  const nm = x => (stu(x.studentId) || {name: ''}).name;
+  return db.lessons.filter(x => x.groupId === l.groupId).sort((a, b) => nm(a).localeCompare(nm(b), 'pl'));
+}
+const isGroup = l => !!l.groupId && db.lessons.some(x => x.groupId === l.groupId && x.id !== l.id);
+// lista do wyświetlania: grupa = jedna pozycja (najlepiej nieodwołana)
+function collapse(list){
+  const at = new Map(), out = [];
+  for (const l of list){
+    if (!l.groupId){ out.push(l); continue; }
+    const i = at.get(l.groupId);
+    if (i == null){ at.set(l.groupId, out.length); out.push(l); }
+    else if (status(out[i]) === 'odwolana' && status(l) !== 'odwolana') out[i] = l;
+  }
+  return out;
+}
+function whoLabel(l, short){
+  const g = groupOf(l);
+  if (g.length < 2){ const s = stu(l.studentId); return s ? (short ? shortName(s.name) : s.name) : '(usunięty uczeń)'; }
+  return '👥 ' + g.map(x => { const s = stu(x.studentId); const n = s ? (short ? shortName(s.name) : s.name) : '?'; return status(x) === 'odwolana' ? '(' + n + ')' : n; }).join(', ');
+}
 function lessonsBetween(a, b){ const as = lstr(a), bs = lstr(b); return db.lessons.filter(l => l.start >= as && l.start < bs).sort(byStart); }
-function totals(list){ let count = 0, min = 0, cancelled = 0; for (const l of list){ if (status(l) === 'odwolana'){ cancelled++; continue; } count++; min += l.duration; } return {count, min, cancelled}; }
+function totals(list){ let count = 0, min = 0, cancelled = 0; for (const l of collapse(list)){ if (status(l) === 'odwolana'){ cancelled++; continue; } count++; min += l.duration; } return {count, min, cancelled}; }
 function overlapSet(list){
-  const act = list.filter(l => status(l) !== 'odwolana').sort(byStart); const set = new Set();
+  const act = collapse(list).filter(l => status(l) !== 'odwolana').sort(byStart); const set = new Set();
   for (let i = 0; i < act.length; i++){ const ei = lEnd(act[i]); for (let j = i+1; j < act.length && lStart(act[j]) < ei; j++){ set.add(act[i].id); set.add(act[j].id); } }
   return set;
 }
-function overlapping(startStr, dur, excludeId){
+function overlapping(startStr, dur, excludeId, excludeGroup){
   const s = parseL(startStr), e = addMin(s, dur);
-  return db.lessons.filter(o => o.id !== excludeId && status(o) !== 'odwolana' && lStart(o) < e && lEnd(o) > s);
+  return collapse(db.lessons.filter(o => o.id !== excludeId && !(excludeGroup && o.groupId === excludeGroup) && status(o) !== 'odwolana' && lStart(o) < e && lEnd(o) > s));
 }
 function prevLesson(studentId, beforeStr, excludeId){
   return db.lessons.filter(l => l.studentId === studentId && l.id !== excludeId && l.start < beforeStr && status(l) !== 'odwolana').sort(byStartDesc)[0] || null;
@@ -389,6 +429,73 @@ function pkgStats(p){
   const used = ls.filter(l => status(l) === 'odbyla').length;
   const reserved = ls.filter(l => ['zaplanowana','trwa'].includes(status(l))).length;
   return { used, reserved, left: p.count - used };
+}
+/* ---- Przychód i limit działalności nierejestrowanej ---- */
+const qStart = d => new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1);
+const qLabel = d => ['I', 'II', 'III', 'IV'][Math.floor(d.getMonth() / 3)] + ' kwartał ' + d.getFullYear();
+// limit wpisany przez korepetytora na dany rok (null = brak – aplikacja przypomina o wpisaniu)
+function limitFor(year){ const v = (db.settings.qLimits || {})[year]; return v == null || v === '' ? null : +v; }
+function limitDialog(year){
+  const m = openModal('Limit przychodu na ' + year + ' r.', `<form class="form" id="limf">
+    <p>Limit działalności nierejestrowanej to <b>225% minimalnego wynagrodzenia</b> na kwartał. Płacę minimalną na kolejny rok rząd ogłasza zwykle we wrześniu.</p>
+    <div class="row2"><label>Płaca minimalna w ${year} r. (zł brutto)<input name="mw" inputmode="decimal" placeholder="np. 4950"></label><label>Limit na kwartał (zł)<input name="lim" inputmode="decimal" value="${fmtNum(limitFor(year))}" required></label></div>
+    <p class="hint">Wpisz płacę minimalną, a limit policzy się sam, albo wpisz limit od razu. Sprawdź kwotę na <a href="https://podatki.gov.pl/poradniki-i-informatory/dzialalnosc-nierejestrowana" target="_blank" rel="noopener">podatki.gov.pl</a>.</p>
+    <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div></div></form>`);
+  const f = $('#limf', m), E = f.elements;
+  E.mw.oninput = () => { const v = parseNum(E.mw.value); if (v) E.lim.value = fmtNum(r2(v * 2.25)); };
+  f.onsubmit = e => { e.preventDefault(); const v = parseNum(E.lim.value); if (v == null || v <= 0){ alert('Podaj kwotę limitu, np. 11137,50.'); return; }
+    db.settings.qLimits = Object.assign({}, db.settings.qLimits, {[year]: v}); save(); closeModal(); render(); toast('Zapisano limit na ' + year + ' r.'); };
+}
+// pojedyncze pozycje przychodu w okresie [fromKey, toKey)
+function incomeItems(fromKey, toKey){
+  const out = [], inR = k => k && k >= fromKey && k < toKey;
+  if (db.settings.incomeMode === 'kasowy'){
+    for (const l of db.lessons) if (l.paid && payState(l) !== 'pakiet' && inR(l.paidDate)) out.push({date: l.paidDate, amount: l.price});
+    for (const p of db.packages) if (inR(p.paidDate)) out.push({date: p.paidDate, amount: p.price});
+  } else {
+    for (const l of db.lessons){
+      const k = l.start.slice(0, 10); if (!inR(k) || !isDue(l)) continue;
+      const ps = payState(l); if (ps === 'free') continue;
+      if (ps === 'pakiet'){ const p = getPkg(l.packageId); if (p && p.count) out.push({date: k, amount: p.price / p.count}); }
+      else out.push({date: k, amount: l.price});
+    }
+  }
+  return out;
+}
+const r2 = v => Math.round(v * 100) / 100;
+function quarterInfo(d){
+  const a = qStart(d), b = new Date(a.getFullYear(), a.getMonth() + 3, 1), fk = dkey(a), tk = dkey(b);
+  const m = new Map(); for (const it of incomeItems(fk, tk)) m.set(it.date, (m.get(it.date) || 0) + it.amount);
+  let run = 0; const days = [...m.keys()].sort().map(k => { const amount = r2(m.get(k)); run = r2(run + amount); return {date: k, amount, run}; });
+  const now = lstr(new Date()), kas = db.settings.incomeMode === 'kasowy';
+  const plan = r2(db.lessons.filter(l => l.start >= now && l.start.slice(0, 10) >= fk && l.start.slice(0, 10) < tk && ['zaplanowana', 'trwa'].includes(status(l)) && payState(l) !== 'free' && !(kas && l.paid))
+    .reduce((x, l) => { const p = payState(l) === 'pakiet' && getPkg(l.packageId); return x + (p ? (kas ? 0 : p.price / p.count) : l.price); }, 0));
+  return {a, b, days, sum: run, plan, limit: limitFor(a.getFullYear())};
+}
+/* ---- Lekcje do odrobienia ---- */
+const makeupOpen = l => !!l.makeup && status(l) === 'odwolana' && !(l.makeupBy && getLesson(l.makeupBy));
+const creditsOf = sid => db.lessons.filter(l => l.studentId === sid && makeupOpen(l)).sort(byStart);
+// łączy lekcję x z odwołaną lekcją origId (albo rozłącza, gdy origId puste); płatność z góry przechodzi na lekcję odrabianą
+function linkMakeup(x, origId){
+  origId = origId || null;
+  if ((x.makeupOf || null) === origId) return;
+  const old = x.makeupOf && getLesson(x.makeupOf);
+  if (old){ old.makeupBy = null; if (x.mkMoved && x.paid){ old.paid = true; old.paidDate = x.paidDate; old.payMethod = x.payMethod; x.paid = false; x.paidDate = null; x.payMethod = null; } }
+  x.makeupOf = null; x.mkMoved = false;
+  const o = origId && getLesson(origId); if (!o) return;
+  o.makeupBy = x.id; x.makeupOf = o.id;
+  if (o.paid && !x.paid){ x.paid = true; x.paidDate = o.paidDate; x.payMethod = o.payMethod; o.paid = false; o.paidDate = null; o.payMethod = null; x.mkMoved = true; }
+}
+function unlinkDeleted(ids){
+  for (const l of db.lessons){
+    if (ids.has(l.id)){ if (l.makeupOf && !ids.has(l.makeupOf)) linkMakeup(l, null); }
+    else if (l.makeupBy && ids.has(l.makeupBy)) l.makeupBy = null;
+  }
+}
+function mkPill(l){
+  if (l.makeupOf){ const o = getLesson(l.makeupOf); return ` <span class="pill" title="Lekcja odrabiana">↺ odrabia ${o ? fmtShort(lStart(o)) : ''}</span>`; }
+  if (l.makeup && status(l) === 'odwolana'){ const b = l.makeupBy && getLesson(l.makeupBy); return b ? ` <span class="pill">↺ odrobiona ${fmtShort(lStart(b))}</span>` : ' <span class="pill mk">↺ do odrobienia</span>'; }
+  return '';
 }
 /* Przypisywanie lekcji do pakietów (licznik zmniejszają tylko lekcje, które się odbyły) */
 function autoAssign(studentId){
@@ -422,7 +529,7 @@ function generateSeries(se, until){
   if (se.stopped) return [];
   const created = [];
   for (const k of seriesDates(se, until)){
-    const l = newLesson({ studentId: se.studentId, start: k + 'T' + se.time, duration: se.duration, price: se.price, seriesId: se.id, sample: !!se.sample });
+    const l = newLesson({ studentId: se.studentId, start: k + 'T' + se.time, duration: se.duration, price: se.price, seriesId: se.id, groupId: se.group ? se.group + '_' + k : null, sample: !!se.sample });
     db.lessons.push(l); created.push(l); se.lastDate = k;
   }
   return created;
@@ -593,6 +700,7 @@ async function dbxToken(force){
 async function dbxCall(url, opts, retry = true){
   const t = await dbxToken();
   const r = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + t }, opts.headers || {}) }));
+  if (r.status === 401 && /missing_scope/.test(await r.clone().text().catch(() => ''))) throw Object.assign(new Error('Brak uprawnienia w aplikacji Dropbox'), {scope: true});
   if (r.status === 401 && retry){ await dbxToken(true); return dbxCall(url, opts, false); }
   if (r.status === 401) throw authErr('Połączenie z Dropbox wygasło lub zostało cofnięte.');
   return r;
@@ -642,7 +750,7 @@ async function dbxWrite(){
     if (res.conflict) return dbxResolveConflict(p);
     dbxRev = res.rev; localStorage.setItem(DK.cache, JSON.stringify({ rev: res.rev, text: p.text }));
     const cur = lsGet(DK.pending); if (cur && cur.text === p.text) localStorage.removeItem(DK.pending);
-    srvDirty = false; setSrvError(null);
+    srvDirty = false; setSrvError(null); parentSyncSoon();
   } catch (e) {
     if (e.auth){ srvDirty = true; setSrvError(e.message + ' Zmiany są zapisane na tym urządzeniu. Wejdź w Ustawienia → „Połącz ponownie z Dropbox”.'); return; }
     dbxOffline(e);
@@ -1036,19 +1144,28 @@ function notesBlock(n){
   if ((n.topic||'').trim()) p.push(`<div><b>Co robiliśmy:</b> ${esc(n.topic)}</div>`);
   if ((n.homework||'').trim()) p.push(`<div><b>Praca domowa:</b> ${esc(n.homework)}</div>`);
   if ((n.plan||'').trim()) p.push(`<div><b>Plan na następne:</b> ${esc(n.plan)}</div>`);
+  if ((n.own||'').trim()) p.push(`<div><b>Uwaga dla ucznia:</b> ${esc(n.own)}</div>`);
   return p.length ? `<div class="nblock notes-full">${p.join('')}</div>` : '';
 }
+// poprzednia lekcja tej samej grupy cyklicznej (groupId = klucz_data)
+function prevGroupLesson(l){
+  if (!l.groupId || !l.groupId.includes('_')) return null;
+  const key = l.groupId.split('_')[0] + '_';
+  return db.lessons.filter(x => x.groupId && x.groupId.startsWith(key) && x.groupId !== l.groupId && x.start < l.start && status(x) !== 'odwolana').sort(byStartDesc)[0] || null;
+}
 function prevBlock(l){
-  const p = prevLesson(l.studentId, l.start, l.id);
+  const p = (isGroup(l) && prevGroupLesson(l)) || prevLesson(l.studentId, l.start, l.id);
   if (!p) return `<div class="prev muted">To pierwsza lekcja z tym uczniem.</div>`;
   return `<div class="prev"><b>Poprzednia lekcja (${fmtDate(lStart(p))}):</b>${hasNotes(p) ? notesBlock(p.notes) : ' <span class="muted">brak notatek</span>'}</div>`;
 }
 function lessonRow(l, o = {}){
   const s = stu(l.studentId), st = status(l), a = lStart(l), e = lEnd(l);
+  const g = o.single ? [l] : groupOf(l), grp = g.length > 1;
   return `<div class="lesson st-${st}" data-act="openLesson" data-id="${l.id}">
     <div class="lt">${o.date ? `<small>${DAY_SHORT[wdIndex(a)]} ${fmtDate(a)}</small>` : ''}${fmtTime(a)}–${fmtTime(e)}<small>${l.duration} min</small></div>
-    <div class="lm"><b class="who">${esc(s ? s.name : '(usunięty uczeń)')}</b> <span class="muted small">${esc(s ? [s.subject, s.level].filter(Boolean).join(' · ') : '')}</span>
-      <div class="pills">${stPill(l)} ${payPill(l)} <span class="pill">${fmtMoney(l.price)}</span>${o.ov && o.ov.has(l.id) ? ' <span class="pill ov">⚠ nakłada się</span>' : ''}${l.seriesId ? ' <span class="pill" title="Lekcja cykliczna">↻</span>' : ''}</div>
+    <div class="lm"><b class="who">${esc(grp ? whoLabel(l) : (s ? s.name : '(usunięty uczeń)'))}</b> <span class="muted small">${esc(grp ? [...new Set(g.map(x => (stu(x.studentId) || {}).subject).filter(Boolean))].join(', ') : (s ? [s.subject, s.level].filter(Boolean).join(' · ') : ''))}</span>
+      <div class="pills">${stPill(l)} ${grp ? `<span class="pill">Lekcja grupowa · ${g.length} os.</span> <span class="pill">${fmtMoney(g.filter(x => status(x) !== 'odwolana' || (x.cancel && x.cancel.paid)).reduce((t, x) => t + x.price, 0))}</span>` : `${payPill(l)} <span class="pill">${fmtMoney(l.price)}</span>`}${o.ov && o.ov.has(l.id) ? ' <span class="pill ov">⚠ nakłada się</span>' : ''}${l.seriesId ? ' <span class="pill" title="Lekcja cykliczna">↻</span>' : ''}${mkPill(l)}${o.single && isGroup(l) ? ' <span class="pill" title="Lekcja grupowa">👥 grupa</span>' : ''}</div>
+      ${grp ? `<div class="gmem">${g.map(x => `<span>${esc(shortName((stu(x.studentId) || {name: '?'}).name))} ${status(x) !== status(l) ? stPill(x) : ''}${payPill(x)}</span>`).join('')}</div>` : ''}
       ${o.notes ? notesBlock(l.notes) : ''}
       ${o.prev ? prevBlock(l) : ''}
     </div></div>`;
@@ -1064,6 +1181,10 @@ function banners(){
   else if (!FS_OK) h += `<div class="banner warnb"><span>Ta przeglądarka nie obsługuje wspólnego pliku danych, więc dane są tu osobne. Do pracy na wspólnych danych używaj <b>Google Chrome</b> lub <b>Microsoft Edge</b>.</span><a class="btn sm" href="#ustawienia">Więcej</a></div>`;
   const nSample = db.students.filter(s => s.sample).length;
   if (nSample) h += `<div class="banner info"><span>👋 Widzisz <b>przykładowe dane</b> (${nSample} uczniów), żeby łatwiej było poznać aplikację. Gdy zechcesz zacząć naprawdę, usuń je jednym kliknięciem.</span><button class="btn sm" data-act="removeSample">Usuń przykładowe dane</button></div>`;
+  if (db.settings.limitOn){ const y = new Date().getFullYear();
+    if (limitFor(y) == null) h += `<div class="banner warnb"><span>📒 <b>Brak kwoty limitu działalności nierejestrowanej na ${y} r.</b> Bez niej aplikacja nie pilnuje limitu przychodu.</span><div class="btns"><button class="btn sm primary" data-act="setLimit" data-year="${y}">Wpisz limit</button><button class="btn sm" data-act="limitOff">Nie dotyczy mnie</button></div></div>`;
+    else if (new Date().getMonth() === 11 && limitFor(y + 1) == null) h += `<div class="banner info"><span>📒 Zbliża się ${y + 1} r. Wpisz limit działalności nierejestrowanej na nowy rok, żeby aplikacja pilnowała go od 1 stycznia.</span><button class="btn sm" data-act="setLimit" data-year="${y + 1}">Wpisz limit na ${y + 1}</button></div>`; }
+  if (db.settings.limitOn){ const q = quarterInfo(new Date()); if (q.limit > 0 && (q.sum >= 0.8 * q.limit || q.sum + q.plan > q.limit)) h += `<div class="banner ${q.sum > q.limit ? 'warnb' : 'info'}"><span>${q.sum > q.limit ? '⛔ <b>Przekroczony limit działalności nierejestrowanej</b> w tym kwartale' : '📒 Zbliżasz się do limitu działalności nierejestrowanej'}: ${fmtMoney(q.sum)} z ${fmtMoney(q.limit)}${q.plan && q.sum <= q.limit ? `, a z zaplanowanymi lekcjami będzie ${fmtMoney(q.sum + q.plan)}` : ''}.</span><a class="btn sm" href="#ewidencja">Szczegóły</a></div>`; }
   const real = db.students.some(s => !s.sample);
   const lb = db.settings.lastBackup;
   if (!SERVER && !DBX && real && (!lb || (Date.now() - parseD(lb).getTime()) > 7*864e5)) h += `<div class="banner warnb"><span>💾 ${lb ? 'Ostatnia kopia zapasowa: ' + fmtDate(parseD(lb)) + '.' : 'Nie masz jeszcze kopii zapasowej.'} Zrób kopię, aby nie stracić danych.</span><button class="btn sm primary" data-act="exportBackup">Zrób kopię teraz</button></div>`;
@@ -1078,21 +1199,22 @@ VIEWS.start = () => {
   const today = lessonsBetween(t0, addDays(t0, 1)), tom = lessonsBetween(addDays(t0, 1), addDays(t0, 2));
   const tot = totals(today), ov = overlapSet(today);
   const od = overdueGroups(), odSum = od.reduce((a, g) => a + g.sum, 0);
-  const noNotes = db.lessons.filter(l => status(l) === 'odbyla' && !hasNotes(l) && stu(l.studentId)).sort(byStartDesc);
+  const noNotes = collapse(db.lessons.filter(l => status(l) === 'odbyla' && !hasNotes(l) && stu(l.studentId)).sort(byStartDesc));
   const name = db.settings.teacherName ? ', ' + esc(firstName(db.settings.teacherName)) : '';
   return `<div class="page-head"><div><h1>Dzień dobry${name}!</h1><div class="muted">${cap(fmtDateLong(now))}</div></div><button class="btn primary" data-act="newLesson">+ Dodaj lekcję</button></div>
   ${banners()}
   <div class="grid2">
     <div class="card"><h2>Dzisiejsze lekcje <span class="muted small">${lekcji(tot.count)} · ${fmtHours(tot.min)}</span></h2>
-      ${today.length ? today.map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Dziś nie masz lekcji.</div>'}
-      ${tom.length ? `<h3>Jutro</h3>${tom.map(l => lessonRow(l)).join('')}` : ''}
+      ${today.length ? collapse(today).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Dziś nie masz lekcji.</div>'}
+      ${tom.length ? `<h3>Jutro</h3>${collapse(tom).map(l => lessonRow(l)).join('')}` : ''}
     </div>
     <div>
       <div class="card" style="margin-bottom:1rem"><h2>Zaległe płatności <span class="small ${odSum ? 'warn' : 'muted'}">${fmtMoney(odSum)}</span></h2>
         ${od.length ? od.map(g => `<div class="list-row"><div><a href="#uczen/${g.student.id}"><b>${esc(g.student.name)}</b></a><div class="small muted">${lekcji(g.lessons.length)}: ${g.lessons.slice(0, 4).map(l => fmtShort(lStart(l))).join(', ')}${g.lessons.length > 4 ? '…' : ''}</div></div><div class="btns"><b>${fmtMoney(g.sum)}</b><button class="btn sm" data-act="payLessons" data-ids="${g.lessons.map(l => l.id).join(',')}">✓ Opłacone</button><button class="btn sm" data-act="email" data-kind="platnosc" data-id="${g.student.id}">✉ Przypomnij</button></div></div>`).join('') : '<div class="empty">Brak zaległości. 🎉</div>'}
       </div>
+      ${(() => { const cr = db.lessons.filter(l => makeupOpen(l) && stu(l.studentId)).sort(byStart); return cr.length ? `<div class="card" style="margin-bottom:1rem"><h2>↺ Do odrobienia <span class="muted small">${cr.length}</span></h2>${cr.slice(0, 8).map(x => `<div class="list-row"><div><a href="#uczen/${x.studentId}"><b>${esc(stu(x.studentId).name)}</b></a><div class="small muted">odwołana ${fmtDT(lStart(x))}</div></div><button class="btn sm" data-act="planMakeup" data-id="${x.id}">Zaplanuj</button></div>`).join('')}${cr.length > 8 ? `<p class="hint">…i ${cr.length - 8} więcej.</p>` : ''}</div>` : ''; })()}
       <div class="card"><h2>Lekcje bez notatek <span class="muted small">${noNotes.length}</span></h2>
-        ${noNotes.length ? noNotes.slice(0, 8).map(l => `<div class="list-row" data-act="openLesson" data-id="${l.id}" style="cursor:pointer"><div><b>${esc(stu(l.studentId).name)}</b><div class="small muted">${fmtDT(lStart(l))}</div></div><button class="btn sm">✎ Dopisz notatki</button></div>`).join('') + (noNotes.length > 8 ? `<p class="hint">…i ${noNotes.length - 8} wcześniejszych.</p>` : '') : '<div class="empty">Wszystkie lekcje mają notatki.</div>'}
+        ${noNotes.length ? noNotes.slice(0, 8).map(l => `<div class="list-row" data-act="openLesson" data-id="${l.id}" style="cursor:pointer"><div><b>${esc(whoLabel(l))}</b><div class="small muted">${fmtDT(lStart(l))}</div></div><button class="btn sm">✎ Dopisz notatki</button></div>`).join('') + (noNotes.length > 8 ? `<p class="hint">…i ${noNotes.length - 8} wcześniejszych.</p>` : '') : '<div class="empty">Wszystkie lekcje mają notatki.</div>'}
       </div>
     </div>
   </div>`;
@@ -1109,13 +1231,13 @@ VIEWS.kalendarz = () => {
   if (mode === 'miesiac'){
     const g0 = weekStart(a); const weeks = Math.ceil((wdIndex(a) + Math.round((b - a) / 864e5)) / 7); const g1 = addDays(g0, weeks*7);
     const all = lessonsBetween(g0, g1), ov = overlapSet(all), map = {};
-    for (const l of all) (map[l.start.slice(0, 10)] ||= []).push(l);
+    for (const l of collapse(all)) (map[l.start.slice(0, 10)] ||= []).push(l);
     body = `<div class="month">${DAY_SHORT.map(x => `<div class="mdn">${x}</div>`).join('')}`;
     for (let i = 0; i < weeks*7; i++){
       const day = addDays(g0, i), k = dkey(day), ls = map[k] || [], t = totals(ls);
       body += `<div class="mcell ${day.getMonth() !== a.getMonth() ? 'other' : ''} ${k === tk ? 'today' : ''}" data-act="calDay" data-date="${k}">
         <div class="mhead"><span class="dnum">${day.getDate()}</span>${t.count ? `<span class="dsum">${t.count} · ${fmtHours(t.min)}</span>` : ''}</div>
-        ${ls.slice(0, 5).map(l => `<div class="chip st-${status(l)}" data-act="openLesson" data-id="${l.id}" title="${esc(fmtTime(lStart(l)) + '–' + fmtTime(lEnd(l)) + ' ' + (stu(l.studentId) || {}).name + ' (' + l.duration + ' min)')}">${ov.has(l.id) ? '⚠' : ''}${fmtTime(lStart(l))}<span class="n">–${fmtTime(lEnd(l))} ${esc(shortName((stu(l.studentId) || {}).name))}</span></div>`).join('')}
+        ${ls.slice(0, 5).map(l => `<div class="chip st-${status(l)}" data-act="openLesson" data-id="${l.id}" title="${esc(fmtTime(lStart(l)) + '–' + fmtTime(lEnd(l)) + ' ' + whoLabel(l) + ' (' + l.duration + ' min)')}">${ov.has(l.id) ? '⚠' : ''}${fmtTime(lStart(l))}<span class="n">–${fmtTime(lEnd(l))} ${esc(whoLabel(l, true))}</span></div>`).join('')}
         ${ls.length > 5 ? `<div class="small muted">+${ls.length - 5} więcej</div>` : ''}</div>`;
     }
     body += '</div>';
@@ -1123,15 +1245,15 @@ VIEWS.kalendarz = () => {
     const all = lessonsBetween(a, b), ov = overlapSet(all);
     body = '<div class="week">';
     for (let i = 0; i < 7; i++){
-      const day = addDays(a, i), k = dkey(day), ls = all.filter(l => l.start.startsWith(k)), t = totals(ls);
+      const day = addDays(a, i), k = dkey(day), ls = collapse(all.filter(l => l.start.startsWith(k))), t = totals(ls);
       body += `<div class="wcol ${k === tk ? 'today' : ''}"><div class="whead" data-act="calDay" data-date="${k}"><b>${DAY_SHORT[i]} ${fmtShort(day)}</b><small>${t.count ? lekcji(t.count) + ' · ' + fmtHours(t.min) : 'wolne'}</small></div>
-        ${ls.map(l => { const s = stu(l.studentId) || {}; return `<div class="wl st-${status(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(s.name)}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${payPill(l)}</div></div>`; }).join('')}
+        ${ls.map(l => { const grp = isGroup(l); return `<div class="wl st-${status(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(whoLabel(l, grp))}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${grp ? '<span class="pill">grupowa</span>' : payPill(l)}</div></div>`; }).join('')}
         <button class="addmini" data-act="newLesson" data-date="${k}">+ Dodaj</button></div>`;
     }
     body += '</div>';
   } else {
     const ls = lessonsBetween(a, b), ov = overlapSet(ls);
-    body = `<div class="card">${ls.length ? ls.map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Brak lekcji tego dnia.</div>'}<button class="btn" data-act="newLesson" data-date="${dkey(a)}">+ Dodaj lekcję tego dnia</button></div>`;
+    body = `<div class="card">${ls.length ? collapse(ls).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Brak lekcji tego dnia.</div>'}<button class="btn" data-act="newLesson" data-date="${dkey(a)}">+ Dodaj lekcję tego dnia</button></div>`;
   }
   const per = mode === 'miesiac' ? 'W tym miesiącu' : mode === 'tydzien' ? 'W tym tygodniu' : 'Tego dnia';
   return `<div class="caltool">
@@ -1170,20 +1292,23 @@ VIEWS.uczen = id => {
   const payments = [...paidL.map(l => ({date: l.paidDate || l.start.slice(0, 10), what: 'Lekcja ' + fmtDate(lStart(l)), method: l.payMethod, amount: l.price, id: l.id})), ...pk.map(p => ({date: p.paidDate || p.fromDate, what: p.name + ' (pakiet ' + p.count + ' lekcji)', method: p.payMethod, amount: p.price}))].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   return `<div class="card" style="margin-bottom:1rem">
     <div class="prof-head"><div style="display:flex;gap:1rem;align-items:center"><div class="avatar" style="width:56px;height:56px;font-size:1.2rem">${esc(initials(s.name))}</div><div><h1>${esc(s.name)} ${s.archived ? '<span class="pill">zarchiwizowany</span>' : ''}${s.sample ? ' <span class="pill">przykład</span>' : ''}</h1><div class="muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}</div></div></div>
-    <div class="btns">${s.archived ? '' : `<button class="btn primary" data-act="newLesson" data-student="${s.id}">+ Lekcja</button><button class="btn" data-act="newPackage" data-id="${s.id}">+ Pakiet</button>`}${odSum ? `<button class="btn" data-act="email" data-kind="platnosc" data-id="${s.id}">✉ Przypomnij o płatności</button>` : ''}<button class="btn" data-act="editStudent" data-id="${s.id}">✎ Edytuj</button>${s.archived ? `<button class="btn" data-act="restoreStudent" data-id="${s.id}">Przywróć</button><button class="btn danger" data-act="deleteStudent" data-id="${s.id}">Usuń trwale</button>` : `<button class="btn" data-act="archiveStudent" data-id="${s.id}">Archiwizuj</button>`}</div></div>
+    <div class="btns">${s.archived ? '' : `<button class="btn primary" data-act="newLesson" data-student="${s.id}">+ Lekcja</button><button class="btn" data-act="newPackage" data-id="${s.id}">+ Pakiet</button>`}<button class="btn" data-act="statement" data-id="${s.id}">📄 Zestawienie</button>${odSum ? `<button class="btn" data-act="email" data-kind="platnosc" data-id="${s.id}">✉ Przypomnij o płatności</button>` : ''}<button class="btn" data-act="editStudent" data-id="${s.id}">✎ Edytuj</button>${s.archived ? `<button class="btn" data-act="restoreStudent" data-id="${s.id}">Przywróć</button><button class="btn danger" data-act="deleteStudent" data-id="${s.id}">Usuń trwale</button>` : `<button class="btn" data-act="archiveStudent" data-id="${s.id}">Archiwizuj</button>`}</div></div>
     <dl class="kv"><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd><dt>Telefon</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>` : '—'}</dd><dt>Domyślnie</dt><dd>${s.duration} min · ${fmtMoney(s.price)} za lekcję</dd></dl>
     ${s.notes ? `<div class="box notes-full"><b>Notatki:</b> ${esc(s.notes)}</div>` : ''}
+    ${s.archived ? '' : termsStatus(s)}
+    ${parentBox(s)}
   </div>
   <div class="tiles"><div class="tile"><b>${held.length}</b><span>lekcji odbytych</span></div><div class="tile"><b>${fmtHours(held.reduce((a, l) => a + l.duration, 0))}</b><span>przepracowanych godzin</span></div><div class="tile"><b class="${odSum ? 'warn' : ''}">${fmtMoney(odSum)}</b><span>zaległości (${od.length})</span></div><div class="tile"><b>${fmtMoney(paidSum)}</b><span>wpłacono łącznie</span></div></div>
   <div class="grid2">
     <div>
-      <div class="card" style="margin-bottom:1rem"><h2>Najbliższe lekcje</h2>${upcoming.length ? upcoming.map(l => lessonRow(l, {date: true})).join('') : '<div class="empty">Brak zaplanowanych lekcji.</div>'}</div>
+      ${(() => { const cr = creditsOf(id); return cr.length ? `<div class="card" style="margin-bottom:1rem"><h2>↺ Do odrobienia <span class="muted small">${cr.length}</span></h2>${cr.map(x => `<div class="list-row"><div><b>${fmtDT(lStart(x))}</b> <span class="small muted">${x.duration} min${x.cancel && x.cancel.reason ? ' · ' + esc(x.cancel.reason) : ''}${x.paid ? ' · opłacona z góry' : ''}</span></div><div class="btns">${s.archived ? '' : `<button class="btn sm primary" data-act="planMakeup" data-id="${x.id}">Zaplanuj odrobienie</button>`}<button class="btn sm" data-act="dropMakeup" data-id="${x.id}">Nie odrabiamy</button></div></div>`).join('')}</div>` : ''; })()}
+      <div class="card" style="margin-bottom:1rem"><h2>Najbliższe lekcje</h2>${upcoming.length ? upcoming.map(l => lessonRow(l, {date: true, single: true})).join('') : '<div class="empty">Brak zaplanowanych lekcji.</div>'}</div>
       <div class="card" style="margin-bottom:1rem"><h2>Lekcje cykliczne</h2>${se.length ? se.map(x => `<div class="list-row"><span>↻ ${esc(seriesLabel(x))}</span><button class="btn sm danger" data-act="stopSeries" data-id="${x.id}">Zakończ cykl</button></div>`).join('') : '<div class="empty">Brak stałych terminów. Lekcję cykliczną dodasz przyciskiem „+ Lekcja”.</div>'}</div>
       <div class="card" style="margin-bottom:1rem"><h2>Pakiety</h2>${pk.length ? pk.map(p => { const st = pkgStats(p); return `<div class="list-row"><div style="flex:1"><b>${esc(p.name)}</b> <span class="small muted">od ${fmtDate(parseD(p.fromDate))}, ${fmtMoney(p.price)}</span><div class="progress"><i style="width:${Math.min(100, st.used / p.count * 100)}%"></i></div><div class="small">Pozostało <b>${st.left}</b> z ${p.count} (odbyte: ${st.used}${st.reserved ? ', zaplanowane w pakiecie: ' + st.reserved : ''})${st.left <= 0 ? ' — <span class="warn">pakiet wykorzystany</span>' : ''}</div></div><button class="btn sm" data-act="editPackage" data-id="${p.id}">✎</button></div>`; }).join('') : '<div class="empty">Brak pakietów.</div>'}</div>
       <div class="card"><h2>Płatności</h2>${payments.length ? `<div class="tscroll"><table><tr><th>Data</th><th>Za co</th><th>Sposób</th><th class="num">Kwota</th></tr>${payments.map(p => `<tr><td>${p.date ? fmtDate(parseD(p.date)) : '—'}</td><td>${esc(p.what)}</td><td>${esc(p.method || '—')}</td><td class="num">${fmtMoney(p.amount)}</td></tr>`).join('')}</table></div>` : '<div class="empty">Brak płatności.</div>'}
-        ${od.length ? `<h3>Do zapłaty</h3>${od.map(l => lessonRow(l, {date: true})).join('')}<button class="btn" data-act="payLessons" data-ids="${od.map(l => l.id).join(',')}">✓ Oznacz wszystkie jako opłacone (${fmtMoney(odSum)})</button>` : ''}</div>
+        ${od.length ? `<h3>Do zapłaty</h3>${od.map(l => lessonRow(l, {date: true, single: true})).join('')}<button class="btn" data-act="payLessons" data-ids="${od.map(l => l.id).join(',')}">✓ Oznacz wszystkie jako opłacone (${fmtMoney(odSum)})</button>` : ''}</div>
     </div>
-    <div class="card"><h2>Historia lekcji i notatki <span class="muted small">${past.length}</span></h2>${past.length ? past.map(l => lessonRow(l, {date: true, notes: true})).join('') : '<div class="empty">Brak odbytych lekcji.</div>'}</div>
+    <div class="card"><h2>Historia lekcji i notatki <span class="muted small">${past.length}</span></h2>${past.length ? past.map(l => lessonRow(l, {date: true, notes: true, single: true})).join('') : '<div class="empty">Brak odbytych lekcji.</div>'}</div>
   </div>`;
 };
 
@@ -1192,7 +1317,7 @@ VIEWS.podsumowanie = () => {
   const mk = dkey(a).slice(0, 7);
   const ls = lessonsBetween(a, b);
   const held = ls.filter(l => ['odbyla','trwa'].includes(status(l)));
-  const minutes = held.reduce((x, l) => x + l.duration, 0);
+  const minutes = collapse(held).reduce((x, l) => x + l.duration, 0);
   const inMonth = d => d && d.slice(0, 7) === mk;
   const recL = db.lessons.filter(l => l.paid && inMonth(l.paidDate) && payState(l) !== 'pakiet');
   const recP = db.packages.filter(p => inMonth(p.paidDate));
@@ -1209,16 +1334,16 @@ VIEWS.podsumowanie = () => {
     if (p === 'paid') r.paid += l.price; if (p === 'pakiet') r.pkg++;
     if (p === 'unpaid') { if (isDue(l)) r.due += l.price; else r.future += l.price; } }
   const od = overdueGroups();
-  return `<div class="page-head"><h1>Podsumowanie miesiąca</h1><div class="nav btns"><button class="btn" data-act="sumNav" data-dir="-1">‹</button><b style="align-self:center;min-width:150px;text-align:center">${cap(a.toLocaleDateString('pl-PL', {month:'long', year:'numeric'}))}</b><button class="btn" data-act="sumNav" data-dir="1">›</button><button class="btn" data-act="exportCSV" data-kind="miesiac">⤓ CSV miesiąca</button></div></div>
+  return `<div class="page-head"><h1>Podsumowanie miesiąca</h1><div class="nav btns"><button class="btn" data-act="sumNav" data-dir="-1">‹</button><b style="align-self:center;min-width:150px;text-align:center">${cap(a.toLocaleDateString('pl-PL', {month:'long', year:'numeric'}))}</b><button class="btn" data-act="sumNav" data-dir="1">›</button><button class="btn" data-act="exportCSV" data-kind="miesiac">⤓ CSV miesiąca</button><a class="btn" href="#ewidencja">📒 Limit i ewidencja</a></div></div>
   <div class="tiles">
-    <div class="tile"><b>${fmtHours(minutes)}</b><span>przepracowane godziny (${lekcji(held.length)})</span></div>
+    <div class="tile"><b>${fmtHours(minutes)}</b><span>przepracowane godziny (${lekcji(collapse(held).length)}${collapse(held).length !== held.length ? ', w tym grupowe' : ''})</span></div>
     <div class="tile"><b style="color:var(--ok)">${fmtMoney(received)}</b><span>otrzymane w tym miesiącu (wg daty wpłaty${recP.length ? ', w tym pakiety' : ''})</span></div>
     <div class="tile"><b class="warn">${fmtMoney(overdueM)}</b><span>oczekiwane – zaległe za odbyte lekcje</span></div>
     <div class="tile"><b>${fmtMoney(futureM)}</b><span>oczekiwane – za zaplanowane lekcje</span></div>
     <div class="tile"><b>${cnt('zaplanowana')}</b><span>zaplanowanych do końca miesiąca</span></div>
     <div class="tile"><b>${cnt('odwolana')} / ${cnt('nieobecnosc')}</b><span>odwołane / nieobecności</span></div>
   </div>
-  <div class="card" style="margin-bottom:1rem"><h2>Według ucznia (ten miesiąc)</h2>${rows.size ? `<div class="tscroll"><table><tr><th>Uczeń</th><th class="num">Odbyte</th><th class="num">Godziny</th><th class="num">Opłacone</th><th class="num">Z pakietu</th><th class="num">Zaległe</th><th class="num">Zaplanowane</th><th class="num">Odwoł./nieob.</th></tr>${[...rows.values()].sort((x, y) => byName(x.s, y.s)).map(r => `<tr><td><a href="#uczen/${r.s.id}">${esc(r.s.name)}</a></td><td class="num">${r.held}</td><td class="num">${fmtHours(r.min)}</td><td class="num">${fmtMoney(r.paid)}</td><td class="num">${r.pkg}</td><td class="num ${r.due ? 'warn' : ''}">${fmtMoney(r.due)}</td><td class="num">${fmtMoney(r.future)}</td><td class="num">${r.canc}</td></tr>`).join('')}</table></div>` : '<div class="empty">Brak lekcji w tym miesiącu.</div>'}</div>
+  <div class="card" style="margin-bottom:1rem"><h2>Według ucznia (ten miesiąc)</h2>${rows.size ? `<div class="tscroll"><table><tr><th>Uczeń</th><th class="num">Odbyte</th><th class="num">Godziny</th><th class="num">Opłacone</th><th class="num">Z pakietu</th><th class="num">Zaległe</th><th class="num">Zaplanowane</th><th class="num">Odwoł./nieob.</th></tr>${[...rows.values()].sort((x, y) => byName(x.s, y.s)).map(r => `<tr><td><a href="#uczen/${r.s.id}">${esc(r.s.name)}</a> <button class="btn sm" data-act="statement" data-id="${r.s.id}" data-month="${mk}" title="Zestawienie dla rodzica">📄</button></td><td class="num">${r.held}</td><td class="num">${fmtHours(r.min)}</td><td class="num">${fmtMoney(r.paid)}</td><td class="num">${r.pkg}</td><td class="num ${r.due ? 'warn' : ''}">${fmtMoney(r.due)}</td><td class="num">${fmtMoney(r.future)}</td><td class="num">${r.canc}</td></tr>`).join('')}</table></div>` : '<div class="empty">Brak lekcji w tym miesiącu.</div>'}</div>
   <div class="card"><h2>Wszystkie zaległości według ucznia</h2>${od.length ? `<div class="tscroll"><table><tr><th>Uczeń</th><th>Lekcje</th><th class="num">Kwota</th><th></th></tr>${od.map(g => `<tr><td><a href="#uczen/${g.student.id}">${esc(g.student.name)}</a></td><td class="small">${g.lessons.map(l => fmtDate(lStart(l))).join(', ')}</td><td class="num warn"><b>${fmtMoney(g.sum)}</b></td><td><div class="btns"><button class="btn sm" data-act="payLessons" data-ids="${g.lessons.map(l => l.id).join(',')}">✓ Opłacone</button><button class="btn sm" data-act="email" data-kind="platnosc" data-id="${g.student.id}">✉</button></div></td></tr>`).join('')}<tr><td><b>Razem</b></td><td></td><td class="num"><b>${fmtMoney(od.reduce((x, g) => x + g.sum, 0))}</b></td><td></td></tr></table></div>` : '<div class="empty">Brak zaległości. 🎉</div>'}</div>`;
 };
 
@@ -1229,7 +1354,7 @@ VIEWS.szukaj = () => {
   const ls = db.lessons.filter(l => hasNotes(l) && norm([l.notes.topic, l.notes.homework, l.notes.plan, l.cancel && l.cancel.reason].join(' ')).includes(q)).sort(byStartDesc).slice(0, 100);
   return `<h1>Wyniki dla „${esc(ui.q)}”</h1>
   <div class="card" style="margin-bottom:1rem"><h2>Uczniowie (${st.length})</h2>${st.length ? st.map(s => `<div class="list-row"><a href="#uczen/${s.id}"><b>${esc(s.name)}</b></a><span class="small muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}${s.archived ? ' · zarchiwizowany' : ''}</span></div>`).join('') : '<div class="empty">Brak.</div>'}</div>
-  <div class="card"><h2>Notatki z lekcji (${ls.length})</h2>${ls.length ? ls.map(l => lessonRow(l, {date: true, notes: true})).join('') : '<div class="empty">Brak.</div>'}</div>`;
+  <div class="card"><h2>Notatki z lekcji (${ls.length})</h2>${ls.length ? ls.map(l => lessonRow(l, {date: true, notes: true, single: true})).join('') : '<div class="empty">Brak.</div>'}</div>`;
 };
 
 VIEWS.ustawienia = () => {
@@ -1246,8 +1371,15 @@ VIEWS.ustawienia = () => {
         <div class="row"><label>Sposoby płatności (oddziel przecinkami)<input name="payMethods" value="${esc(S.payMethods.join(', '))}"></label></div>
         <div class="box"><label class="chk"><input type="checkbox" name="lateCancel" ${S.lateCancel ? 'checked' : ''}> Gdy uczeń odwołuje lekcję późno, proponuj oznaczenie jej jako płatnej</label>
           <label style="margin-top:.4rem">Za „późno” uznaję odwołanie na mniej niż (godzin) przed lekcją<input type="number" name="lateCancelHours" min="1" max="168" value="${S.lateCancelHours}"></label></div>
+        <div class="box"><label class="chk"><input type="checkbox" name="limitOn" ${S.limitOn ? 'checked' : ''}> Prowadzę działalność nierejestrowaną – pilnuj kwartalnego limitu przychodu</label>
+          <div class="row3" style="margin-top:.4rem"><label>Limit na kwartał w ${new Date().getFullYear()} r. (zł)<input name="qLimit0" inputmode="decimal" placeholder="nie wpisano" value="${fmtNum(limitFor(new Date().getFullYear()))}"></label><label>Limit na kwartał w ${new Date().getFullYear() + 1} r. (zł)<input name="qLimit1" inputmode="decimal" placeholder="nie wpisano" value="${fmtNum(limitFor(new Date().getFullYear() + 1))}"></label><label>Przychód liczę<select name="incomeMode"><option value="nalezny" ${S.incomeMode !== 'kasowy' ? 'selected' : ''}>wg daty lekcji (przychód należny)</option><option value="kasowy" ${S.incomeMode === 'kasowy' ? 'selected' : ''}>wg daty wpłaty</option></select></label></div>
+          <p class="hint">Limit to 225% płacy minimalnej na kwartał (np. 11 137,50 zł w 2027 r.). Kwotę wpisuje się raz w roku – gdy jej zabraknie, aplikacja przypomni o tym na ekranie Start. Sposób liczenia przychodu potwierdź z księgową lub na podatki.gov.pl. Ewidencję sprzedaży znajdziesz w Podsumowaniu → „Limit i ewidencja”.</p></div>
         <button class="btn primary">Zapisz ustawienia</button>
       </form></div>
+    <div class="card sec"><h2>Regulamin zajęć</h2>
+      ${S.terms ? `<p>📜 Regulamin jest gotowy (wersja z ${S.termsDate ? fmtDate(parseD(S.termsDate)) : '—'}). Zaakceptowało go ${db.students.filter(s => !s.archived && s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate)).length} z ${db.students.filter(s => !s.archived).length} uczniów.</p>` : '<p>Regulamin opisuje zasady zajęć: płatności, odwoływanie lekcji, odrabianie i ochronę danych (RODO). Aplikacja przygotuje wzór na podstawie Twoich ustawień.</p>'}
+      <div class="btns"><button class="btn ${S.terms ? '' : 'primary'}" data-act="editTerms">${S.terms ? '✎ Edytuj regulamin' : 'Utwórz regulamin'}</button>${S.terms ? '<button class="btn" data-act="printTerms">🖨 Drukuj / PDF</button>' : ''}</div>
+      <p class="hint">Wysyłkę i akceptację zaznaczasz w profilu każdego ucznia. Gdy zmienisz zasady w ustawieniach (np. godziny odwołania), zaktualizuj też regulamin.</p></div>
     <div class="card sec"><h2>Hasło i ochrona danych (RODO)</h2>
       ${cryptoOK() ? (cryptoKey ? `<p>🔒 <b>Hasło jest włączone.</b> Dane w przeglądarce są zaszyfrowane (AES-256).</p>
         <form class="form" id="lockSet"><label>Blokuj automatycznie po (minutach bezczynności, 0 = nigdy)<input type="number" name="m" min="0" max="240" value="${S.autoLockMin}" ${keyRemembered ? 'disabled' : ''}></label></form>${keyRemembered ? `<div class="banner warnb" style="margin:.4rem 0"><span>⚠ <b>Automatyczna blokada jest wyłączona na tym urządzeniu</b>, bo hasło jest tu zapamiętane – aplikacja i tak otwierałaby się bez hasła. Jeśli chcesz, żeby po ${S.autoLockMin || 15} min bezczynności aplikacja pytała o hasło, kliknij niżej <b>„Zapomnij hasło na tym urządzeniu”</b>.</span></div>` : (S.autoLockMin > 0 ? `<p class="hint">Po ${S.autoLockMin} min bez dotykania aplikacji zablokuje się i zapyta o hasło.</p>` : '')}
@@ -1314,7 +1446,7 @@ function route(){
 }
 function render(){
   if (!db) return;
-  const active = ui.view === 'uczen' ? 'uczniowie' : ui.view;
+  const active = ui.view === 'uczen' ? 'uczniowie' : ui.view === 'ewidencja' ? 'podsumowanie' : ui.view;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === active));
   $('#view').innerHTML = VIEWS[ui.view](ui.arg);
   afterRender();
@@ -1327,6 +1459,8 @@ function afterRender(){
     S.teacherName = E.teacherName.value.trim(); S.bankInfo = E.bankInfo.value.trim();
     const pm = E.payMethods.value.split(',').map(x => x.trim()).filter(Boolean); S.payMethods = pm.length ? pm : ['gotówka','przelew'];
     S.lateCancel = E.lateCancel.checked; S.lateCancelHours = Math.max(1, parseInt(E.lateCancelHours.value) || 24);
+    S.limitOn = E.limitOn.checked; S.incomeMode = E.incomeMode.value; const L = Object.assign({}, S.qLimits), y0 = new Date().getFullYear();
+    [[E.qLimit0, y0], [E.qLimit1, y0 + 1]].forEach(([inp, y]) => { const v = parseNum(inp.value); if (inp.value.trim() === '') delete L[y]; else if (v != null && v > 0) L[y] = v; }); S.qLimits = L;
     save(); toast('Zapisano ustawienia'); render(); };
   const ls = $('#lockSet');
   if (ls) ls.elements.m.onchange = () => { db.settings.autoLockMin = Math.max(0, parseInt(ls.elements.m.value) || 0); save(); toast('Zapisano'); };
@@ -1343,7 +1477,28 @@ A.calToday = () => { ui.calDate = new Date(); render(); };
 A.calDay = d => { ui.calDate = parseD(d.date); ui.calMode = 'dzien'; if (ui.view !== 'kalendarz') location.hash = '#kalendarz'; else render(); };
 A.sumNav = d => { const x = ui.sumMonth; ui.sumMonth = new Date(x.getFullYear(), x.getMonth() + (+d.dir), 1); render(); };
 A.toggleArchived = () => { ui.showArchived = !ui.showArchived; render(); };
-A.openLesson = d => openLessonDialog(d.id);
+A.openLesson = d => { const l = getLesson(d.id); if (l && isGroup(l)) openGroupDialog(l.groupId); else openLessonDialog(d.id); };
+A.plCreate = d => { const s = stu(d.id); if (s) plCreateFlow(s, false); };
+A.plNew = async d => { const s = stu(d.id); if (!s) return; if (!await confirmDialog('<p>Utworzyć nowy link? <b>Stary link przestanie działać</b> – rodzic będzie potrzebował nowego.</p>', {ok: 'Utwórz nowy link'})) return; plCreateFlow(s, true); };
+A.plOff = async d => { const s = stu(d.id); if (!s || !s.parentLink) return; if (!await confirmDialog('<p>Wyłączyć link dla rodzica? Rodzic przestanie widzieć dane. Później możesz utworzyć nowy link.</p>', {danger: true, ok: 'Wyłącz link'})) return; parentRevokeLater(s); save(); render(); await parentSyncAll(); toast('Link wyłączony'); };
+A.plCopy = async d => { const s = stu(d.id); if (s && s.parentLink) toast(await copyText(parentUrl(s.parentLink)) ? 'Skopiowano link' : 'Nie udało się skopiować'); };
+A.plMail = d => { const s = stu(d.id); if (s && s.parentLink) emailDialog('rodzic', s.id, {url: parentUrl(s.parentLink)}); };
+A.plOpen = d => { const s = stu(d.id); if (s && s.parentLink) window.open(parentUrl(s.parentLink), '_blank', 'noopener'); };
+A.plSnap = async d => { const s = stu(d.id); if (!s) return; try { parentLinkDialog(s, await snapshotLink(s), true); } catch (e) { console.error(e); alert('Nie udało się przygotować migawki.'); } };
+A.editTerms = () => openTermsEditor();
+A.printTerms = d => { if (db.settings.terms) printHtml(termsHtml(db.settings.terms, d.id ? stu(d.id) : null)); };
+A.sendTerms = d => { const s = stu(d.id); if (!s) return; s.termsSent = todayKey(); save(); render(); emailDialog('regulamin', d.id); };
+A.acceptTerms = async d => { const s = stu(d.id); if (!s) return; if (!await confirmDialog(`<p>Zapisać, że <b>${esc(s.name)}</b> (lub rodzic/opiekun) zaakceptował(a) regulamin? Data: ${fmtDate(new Date())}.</p><p class="hint">Najlepiej mieć potwierdzenie: podpisany wydruk albo odpowiedź na e-mail.</p>`, {ok: 'Zapisz akceptację'})) return; s.termsAccepted = {date: todayKey(), version: db.settings.termsDate || todayKey()}; save(); render(); toast('Zapisano akceptację regulaminu'); };
+A.unacceptTerms = async d => { const s = stu(d.id); if (!s) return; if (!await confirmDialog('<p>Cofnąć zapis o akceptacji regulaminu?</p>', {ok: 'Cofnij'})) return; s.termsAccepted = null; save(); render(); };
+A.setLimit = d => limitDialog(+d.year);
+A.limitOff = async () => { if (!await confirmDialog('<p>Wyłączyć pilnowanie limitu działalności nierejestrowanej? Włączysz je z powrotem w Ustawieniach.</p>', {ok: 'Wyłącz'})) return; db.settings.limitOn = false; save(); render(); };
+A.planMakeup = d => { const o = getLesson(d.id); if (o) openLessonDialog(null, {studentId: o.studentId, makeupOf: o.id}); };
+A.dropMakeup = async d => { const o = getLesson(d.id); if (!o) return; if (!await confirmDialog('<p>Usunąć tę lekcję z listy „Do odrobienia”? Lekcja zostanie w historii jako odwołana.</p>', {ok: 'Tak, nie odrabiamy'})) return; o.makeup = false; save(); render(); };
+A.statement = d => openStatement(d.id, d.month ? parseD(d.month + '-01') : null);
+A.ewNav = d => { const x = ui.ewQ || qStart(new Date()); ui.ewQ = new Date(x.getFullYear(), x.getMonth() + 3 * (+d.dir), 1); render(); };
+A.ewPrint = () => printEw();
+A.ewCSV = () => { const q = quarterInfo(ui.ewQ || new Date()); download('ewidencja-sprzedazy-' + dkey(q.a).slice(0, 7) + '.csv', csv([['Lp.', 'Data sprzedaży', 'Kwota przychodu (zł)', 'Narastająco od początku kwartału (zł)']].concat(q.days.map((r, i) => [i + 1, fmtDate(parseD(r.date)), cnum(r.amount), cnum(r.run)])).concat([['', 'Razem', cnum(q.sum), '']])), 'text/csv;charset=utf-8'); toast('Pobrano ewidencję (CSV)'); };
+A.newGroupLesson = d => openGroupDialog(null, {date: d.date || null});
 A.newLesson = d => openLessonDialog(null, {date: d.date || null, studentId: d.student || null});
 A.newStudent = () => openStudentDialog(null);
 A.editStudent = d => openStudentDialog(d.id);
@@ -1358,9 +1513,9 @@ A.archiveStudent = async d => {
   const r = await choiceDialog(`<p>Zarchiwizować ucznia <b>${esc(s.name)}</b>? Historia lekcji i płatności zostanie zachowana, a uczeń zniknie z listy aktywnych.</p>${fut.length ? `<p>Ma jeszcze <b>${lekcji(fut.length)}</b> zaplanowanych w przyszłości.</p>` : ''}`,
     fut.length ? [{v: 'del', label: 'Archiwizuj i usuń przyszłe lekcje', cls: 'primary'}, {v: 'keep', label: 'Archiwizuj, zostaw przyszłe lekcje'}, {v: null, label: 'Anuluj'}] : [{v: 'keep', label: 'Archiwizuj', cls: 'primary'}, {v: null, label: 'Anuluj'}], 'Archiwizacja');
   if (!r) return;
-  s.archived = true;
+  s.archived = true; parentRevokeLater(s); parentSyncSoon();
   db.series.filter(x => x.studentId === s.id).forEach(x => { x.stopped = true; });
-  if (r === 'del'){ const ids = new Set(fut.map(l => l.id)); db.lessons = db.lessons.filter(l => !ids.has(l.id)); }
+  if (r === 'del'){ const ids = new Set(fut.map(l => l.id)); unlinkDeleted(ids); db.lessons = db.lessons.filter(l => !ids.has(l.id)); }
   save(); toast('Uczeń zarchiwizowany'); render();
 };
 A.restoreStudent = d => { const s = stu(d.id); s.archived = false; save(); toast('Przywrócono ucznia'); render(); };
@@ -1368,14 +1523,14 @@ A.deleteStudent = async d => {
   const s = stu(d.id);
   if (!await confirmDialog(`<p>Usunąć <b>trwale</b> ucznia <b>${esc(s.name)}</b> razem z całą historią lekcji, notatkami, płatnościami i pakietami?</p><p class="warn">Tej operacji nie można cofnąć (chyba że masz wcześniejszą kopię zapasową).</p>`, {danger: true, ok: 'Usuń trwale'})) return;
   db.lessons = db.lessons.filter(l => l.studentId !== s.id); db.series = db.series.filter(x => x.studentId !== s.id);
-  db.packages = db.packages.filter(p => p.studentId !== s.id); db.students = db.students.filter(x => x.id !== s.id);
+  db.packages = db.packages.filter(p => p.studentId !== s.id); parentRevokeLater(s); parentSyncSoon(); db.students = db.students.filter(x => x.id !== s.id);
   save(); toast('Usunięto dane ucznia'); location.hash = '#uczniowie';
 };
 A.stopSeries = async d => {
   const se = db.series.find(x => x.id === d.id); const now = lstr(new Date());
   const fut = db.lessons.filter(l => l.seriesId === se.id && l.start > now && status(l) === 'zaplanowana' && !l.paid && !hasNotes(l));
   if (!await confirmDialog(`<p>Zakończyć cykl <b>${esc(seriesLabel(se))}</b>?</p><p>Zostanie usuniętych ${lekcji(fut.length)} zaplanowanych w przyszłości. Lekcje, które już się odbyły, zostają.</p>`, {ok: 'Zakończ cykl', danger: true})) return;
-  const ids = new Set(fut.map(l => l.id)); db.lessons = db.lessons.filter(l => !ids.has(l.id));
+  const ids = new Set(fut.map(l => l.id)); unlinkDeleted(ids); db.lessons = db.lessons.filter(l => !ids.has(l.id));
   se.stopped = true; se.endDate = todayKey(); autoAssign(se.studentId); save(); toast('Cykl zakończony'); render();
 };
 A.removeSample = async () => {
@@ -1478,6 +1633,7 @@ function emailDialog(kind, id, extra = {}){
   let s, subj, body;
   if (kind === 'przypomnienie' || kind === 'praca'){
     const l = getLesson(id); if (!l) return; s = stu(l.studentId); const d = lStart(l);
+    if (extra.group){ const em = [...new Set(groupOf(l).filter(x => status(x) !== 'odwolana').map(x => (stu(x.studentId) || {}).email).filter(Boolean))]; s = Object.assign({}, s, {email: em.join(', ')}); }
     if (kind === 'przypomnienie'){
       subj = `Przypomnienie o lekcji – ${fmtDate(d)}, godz. ${fmtTime(d)}`;
       body = `Dzień dobry,\n\nprzypominam o lekcji${s.subject ? ' (' + s.subject.toLowerCase() + ')' : ''}, która odbędzie się ${fmtDateLong(d)} o godz. ${fmtTime(d)} i potrwa ${l.duration} minut.\n\nGdyby termin był niedogodny, proszę o wiadomość z wyprzedzeniem.` + sig;
@@ -1486,6 +1642,15 @@ function emailDialog(kind, id, extra = {}){
       subj = `Praca domowa po lekcji z dnia ${fmtDate(d)}`;
       body = `Dzień dobry,\n\nprzesyłam pracę domową po naszej lekcji z dnia ${fmtDate(d)}:\n\n${(hw || '').trim() || '…'}\n\nW razie pytań proszę śmiało pisać.` + sig;
     }
+  } else if (kind === 'rodzic'){
+    s = stu(id); if (!s) return; subj = 'Zajęcia – ' + s.name + (extra.snap ? ' (stan na ' + fmtDate(new Date()) + ')' : ' – podgląd dla rodzica');
+    body = extra.snap ? `Dzień dobry,\n\npod tym linkiem jest aktualny harmonogram zajęć, płatności i praca domowa (stan na ${fmtDate(new Date())}):\n\n${extra.url}\n\nLink jest prywatny – proszę nie przekazywać go innym osobom.` + sig
+      : `Dzień dobry,\n\npod tym linkiem można w każdej chwili sprawdzić harmonogram zajęć, płatności i pracę domową. Strona zawsze pokazuje aktualne dane – warto dodać ją do zakładek:\n\n${extra.url}\n\nLink jest prywatny – proszę nie przekazywać go innym osobom.` + sig;
+  } else if (kind === 'regulamin'){
+    s = stu(id); if (!s) return; subj = 'Regulamin zajęć';
+    body = `Dzień dobry,\n\nprzesyłam regulamin zajęć. Proszę o zapoznanie się z nim i potwierdzenie akceptacji w odpowiedzi na tę wiadomość.\n\n${db.settings.terms}` + sig;
+  } else if (kind === 'zestawienie'){
+    s = stu(id); if (!s) return; subj = extra.subj; body = extra.body + sig;
   } else {
     s = stu(id); if (!s) return;
     const g = overdueGroups().find(x => x.student.id === id);
@@ -1498,6 +1663,7 @@ function emailDialog(kind, id, extra = {}){
     <div class="row"><label>Do<input name="to" value="${esc(s.email)}"></label></div>
     <div class="row"><label>Temat<input name="subj" value="${esc(subj)}"></label></div>
     <div class="row"><label>Treść (możesz ją zmienić)<textarea name="body" style="min-height:220px">${esc(body)}</textarea></label></div>
+    ${kind === 'regulamin' ? '<p class="hint warn">Regulamin to długi tekst – niektóre programy pocztowe obcinają go przy otwieraniu. Sprawdź wiadomość przed wysłaniem. Jeśli treść jest niepełna, użyj „Kopiuj treść” albo zapisz regulamin jako PDF (przycisk „Drukuj”) i dołącz go jako załącznik.</p>' : ''}
     <p class="hint">„Otwórz w programie pocztowym” otworzy Outlooka, Pocztę Windows lub inny domyślny program z gotową wiadomością – wysyłasz ją sama. Jeśli nic się nie otworzy (np. używasz Gmaila w przeglądarce), kliknij „Kopiuj treść” i wklej ją do nowej wiadomości.</p>
     <div class="actions"><button class="btn" type="button" id="emCopy">📋 Kopiuj treść</button><div class="btns"><button class="btn" type="button" data-act="closeModal">Zamknij</button><button class="btn primary">✉ Otwórz w programie pocztowym</button></div></div></form>`, {noFocus: true});
   const f = $('#emf', m);
@@ -1570,7 +1736,7 @@ function defaultStart(dateStr){
   let h = 16; if (dkey(d) === dkey(now) && now.getHours() >= 15) h = Math.min(21, now.getHours() + 1);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0);
 }
-function conflictList(list){ return '<ul>' + list.slice(0, 8).map(o => `<li><b>${esc((stu(o.studentId) || {}).name)}</b> – ${fmtDT(lStart(o))}–${fmtTime(lEnd(o))}</li>`).join('') + (list.length > 8 ? `<li>…i ${list.length - 8} innych</li>` : '') + '</ul>'; }
+function conflictList(list){ return '<ul>' + list.slice(0, 8).map(o => `<li><b>${esc(whoLabel(o))}</b> – ${fmtDT(lStart(o))}–${fmtTime(lEnd(o))}</li>`).join('') + (list.length > 8 ? `<li>…i ${list.length - 8} innych</li>` : '') + '</ul>'; }
 
 function openLessonDialog(id, preset = {}){
   const l = id ? getLesson(id) : null; if (id && !l) return;
@@ -1586,9 +1752,12 @@ function openLessonDialog(id, preset = {}){
   const c = (l && l.cancel) || {by: 'uczen', reason: '', paid: false};
   const pkgVal = l ? (l.pkgManual ? (l.packageId || 'none') : 'auto') : 'auto';
   const hist = l && l.history && l.history.length ? `<p class="hint">Historia: ${l.history.map(h => `przełożono z ${fmtDT(parseL(h.from))} na ${fmtDT(parseL(h.to))} (zmiana ${fmtDate(parseL(h.at))})`).join('; ')}</p>` : '';
+  const inGroup = l && isGroup(l);
   const body = `<form class="form" id="lf">
+    ${inGroup ? `<div class="box"><b>👥 To część lekcji grupowej</b> (${esc(whoLabel(l).replace('👥 ', ''))}).<div class="hint">Tu zmieniasz tylko lekcję tego ucznia. Jeśli zmienisz tu datę lub godzinę, uczeń zostanie przeniesiony osobno (wypadnie z grupy). <button class="btn sm" type="button" id="bOpenGroup">Otwórz całą grupę</button></div></div>` : ''}
     <div id="prevBox"></div>
     <div class="row"><label>Uczeń<select name="studentId">${studs.map(x => `<option value="${x.id}" ${x.id === sid ? 'selected' : ''}>${esc(x.name)}${x.subject ? ' – ' + esc(x.subject) : ''}</option>`).join('')}</select></label></div>
+    ${isNew ? '<p style="margin:-.3rem 0 .7rem"><button class="btn sm" type="button" id="bGroup">👥 Lekcja grupowa – kilku uczniów naraz</button></p>' : ''}
     <div class="row4" id="whenRow">
       <label>Data<input type="date" name="date" value="${dkey(start)}" required></label>
       <label>Godzina<input type="time" name="time" value="${fmtTime(start)}" required></label>
@@ -1596,6 +1765,7 @@ function openLessonDialog(id, preset = {}){
       <label>Cena (zł)<input name="price" inputmode="decimal" value="${fmtNum(l ? l.price : s0.price)}" required></label>
     </div>
     <p class="hint" id="dayHint"></p>
+    <div id="mkBox"></div>
     ${isNew ? `<div class="box"><label class="chk"><input type="checkbox" name="recurring"> Lekcja cykliczna (stały termin, np. co wtorek o 17:00)</label>
       <div class="row2 rec" hidden style="margin-top:.5rem"><label>Powtarzaj<select name="interval"><option value="1">co tydzień</option><option value="2">co 2 tygodnie</option></select></label><label>Do dnia (puste = bez końca)<input type="date" name="until"></label></div>
       <p class="hint rec" hidden>Bez daty końca lekcje są tworzone pół roku do przodu i dopisywane automatycznie. Cykl zakończysz w profilu ucznia.</p></div>` : ''}
@@ -1603,7 +1773,8 @@ function openLessonDialog(id, preset = {}){
     <div class="row"><label>Status<select name="status"><option value="">Automatycznie wg godziny (${l ? STATUS[statusAuto(l)].toLowerCase() : 'zaplanowana'})</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${sm === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
     <div class="box cancelBox" hidden>
       <div class="row2"><label>Kto odwołał<select name="cancelBy"><option value="uczen" ${c.by !== 'ja' ? 'selected' : ''}>Uczeń / rodzic</option><option value="ja" ${c.by === 'ja' ? 'selected' : ''}>Ja</option></select></label><label>Powód (opcjonalnie)<input name="cancelReason" value="${esc(c.reason || '')}"></label></div>
-      <label class="chk"><input type="checkbox" name="cancelPaid" ${c.paid ? 'checked' : ''}> Lekcja płatna mimo odwołania</label><p class="hint" id="lateHint"></p></div>
+      <label class="chk"><input type="checkbox" name="cancelPaid" ${c.paid ? 'checked' : ''}> Lekcja płatna mimo odwołania</label><p class="hint" id="lateHint"></p>
+      <label class="chk"><input type="checkbox" name="makeup" ${l && l.makeup ? 'checked' : ''}> ↺ Do odrobienia – termin ustalę później</label>${l && l.makeupBy && getLesson(l.makeupBy) ? `<p class="hint">Odrobiona: ${fmtDT(lStart(getLesson(l.makeupBy)))}</p>` : '<p class="hint">Lekcja trafi na listę „Do odrobienia” w profilu ucznia i na ekranie Start. Jeśli była opłacona z góry, płatność przejdzie na lekcję odrabianą.</p>'}</div>
     <div class="box absentBox" hidden><label class="chk"><input type="checkbox" name="absencePaid" ${!l || l.absencePaid !== false ? 'checked' : ''}> Nieobecność płatna (uczeń nie przyszedł bez odwołania)</label></div>
     <fieldset><legend>Płatność</legend>
       <label class="chk"><input type="checkbox" name="paid" ${l && l.paid ? 'checked' : ''}> Opłacona</label>
@@ -1635,6 +1806,14 @@ function openLessonDialog(id, preset = {}){
     $('#pkgRow select', m).value = pkgVal;
   };
   const dayHint = () => { const v = E.date.value; $('#dayHint', m).textContent = v ? cap(fmtDateLong(parseD(v))) : ''; };
+  const fillMk = () => {
+    const sidv = E.studentId.value, prevSel = E.makeupOf ? E.makeupOf.value : null;
+    const cr = creditsOf(sidv).filter(x => !l || x.id !== l.id);
+    const cur = l && l.makeupOf ? getLesson(l.makeupOf) : null;
+    const opts = cur && cur.studentId === sidv ? [cur, ...cr.filter(x => x.id !== cur.id)] : cr;
+    const sel = prevSel != null ? prevSel : (cur ? cur.id : (preset.makeupOf || ''));
+    $('#mkBox', m).innerHTML = opts.length ? `<div class="box"><b>↺ ${cr.length ? 'Lekcje do odrobienia u tego ucznia: ' + cr.length : 'Lekcja odrabiana'}</b><label style="margin-top:.4rem">Czy ta lekcja to odrobienie?<select name="makeupOf"><option value="">Nie – zwykła lekcja</option>${opts.map(o => `<option value="${o.id}" ${o.id === sel ? 'selected' : ''}>Tak – za lekcję z ${fmtDT(lStart(o))}${o.cancel && o.cancel.reason ? ' (' + esc(o.cancel.reason) + ')' : ''}${o.paid ? ' – opłaconą z góry' : ''}</option>`).join('')}</select></label></div>` : '';
+  };
   const lateCheck = () => {
     const S = db.settings, h = $('#lateHint', m); h.textContent = '';
     if (E.status.value !== 'odwolana') return;
@@ -1649,17 +1828,21 @@ function openLessonDialog(id, preset = {}){
     $('.absentBox', m).hidden = E.status.value !== 'nieobecnosc';
     $('.payRow', m).hidden = !E.paid.checked;
     if (isNew) $$('.rec', m).forEach(x => x.hidden = !E.recurring.checked);
+    $('#mkBox', m).hidden = isNew && E.recurring.checked;
   };
-  fillPrev(); fillPkg(); dayHint(); toggles();
-  E.studentId.onchange = () => { const s = stu(E.studentId.value); if (isNew){ E.duration.value = s.duration; E.price.value = fmtNum(s.price); } fillPrev(); fillPkg(); };
+  const mkDefault = () => { if (!(l && l.statusManual === 'odwolana')) E.makeup.checked = !E.cancelPaid.checked; };
+  fillPrev(); fillPkg(); dayHint(); fillMk(); toggles();
+  E.studentId.onchange = () => { const s = stu(E.studentId.value); if (isNew){ E.duration.value = s.duration; E.price.value = fmtNum(s.price); } fillPrev(); fillPkg(); fillMk(); };
   E.date.onchange = () => { fillPrev(); dayHint(); };
-  E.status.onchange = () => { toggles(); lateCheck(); };
-  E.cancelBy.onchange = lateCheck;
+  E.status.onchange = () => { toggles(); lateCheck(); mkDefault(); };
+  E.cancelBy.onchange = () => { lateCheck(); mkDefault(); };
   E.paid.onchange = () => { if (E.paid.checked && !E.paidDate.value) E.paidDate.value = todayKey(); toggles(); };
   if (isNew) E.recurring.onchange = toggles;
+  if (isNew) $('#bGroup', m).onclick = () => { const p = {date: E.date.value, time: E.time.value, studentId: E.studentId.value}; closeModal(); openGroupDialog(null, p); };
+  if (inGroup) $('#bOpenGroup', m).onclick = () => { closeModal(); openGroupDialog(l.groupId); };
   if (l){
     $('#bMove', m).onclick = () => { const r = $('#whenRow', m); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); E.date.focus(); toast('Ustaw nową datę i godzinę, potem kliknij Zapisz'); };
-    $('#bCancel', m).onclick = () => { E.status.value = 'odwolana'; toggles(); lateCheck(); $('.cancelBox', m).scrollIntoView({block: 'center', behavior: 'smooth'}); };
+    $('#bCancel', m).onclick = () => { E.status.value = 'odwolana'; toggles(); lateCheck(); mkDefault(); $('.cancelBox', m).scrollIntoView({block: 'center', behavior: 'smooth'}); };
     $('#bRem', m).onclick = () => emailDialog('przypomnienie', l.id);
     $('#bHw', m).onclick = () => emailDialog('praca', l.id, {homework: E.homework.value});
     $('#bDel', m).onclick = async () => {
@@ -1668,8 +1851,8 @@ function openLessonDialog(id, preset = {}){
       else if (!await confirmDialog('<p>Usunąć tę lekcję wraz z notatkami? Jeśli lekcja się nie odbędzie, możesz ją zamiast tego „Odwołać”.</p>', {danger: true, ok: 'Usuń'})) return;
       if (mode === 'next'){ const se2 = db.series.find(x => x.id === l.seriesId);
         const ids = new Set(db.lessons.filter(x => x.seriesId === l.seriesId && x.start >= l.start && (x.id === l.id || (status(x) === 'zaplanowana' && !x.paid))).map(x => x.id));
-        db.lessons = db.lessons.filter(x => !ids.has(x.id)); if (se2){ se2.stopped = true; se2.endDate = l.start.slice(0, 10); } }
-      else db.lessons = db.lessons.filter(x => x.id !== l.id);
+        unlinkDeleted(ids); db.lessons = db.lessons.filter(x => !ids.has(x.id)); if (se2){ se2.stopped = true; se2.endDate = l.start.slice(0, 10); } }
+      else { unlinkDeleted(new Set([l.id])); db.lessons = db.lessons.filter(x => x.id !== l.id); }
       autoAssign(l.studentId); save(); closeModal(); render(); toast('Usunięto');
     };
   }
@@ -1696,6 +1879,7 @@ function openLessonDialog(id, preset = {}){
       x.studentId = studentId; x.duration = dur; x.price = price; x.statusManual = st;
       x.cancel = st === 'odwolana' ? { by: E.cancelBy.value, reason: E.cancelReason.value.trim(), paid: E.cancelPaid.checked, at: (l && l.cancel && l.cancel.at) || lstr(new Date()) } : null;
       x.absencePaid = E.absencePaid.checked;
+      x.makeup = st === 'odwolana' && E.makeup.checked;
       x.paid = E.paid.checked; x.paidDate = x.paid ? E.paidDate.value : null; x.payMethod = x.paid ? E.payMethod.value : null;
       if (pkgSel === 'auto'){ if (x.pkgManual){ x.pkgManual = false; x.packageId = null; } }
       else if (pkgSel === 'none'){ x.pkgManual = true; x.packageId = null; }
@@ -1710,11 +1894,12 @@ function openLessonDialog(id, preset = {}){
       if (created[0]) { fill(created[0]); }
       toast(`Dodano ${lekcji(created.length)} cyklicznych`);
     } else if (isNew){
-      const x = newLesson({ start: newStart }); fill(x); db.lessons.push(x); toast('Dodano lekcję');
+      const x = newLesson({ start: newStart }); fill(x); db.lessons.push(x); linkMakeup(x, E.makeupOf ? E.makeupOf.value : null); toast(x.makeupOf ? 'Dodano lekcję odrabianą' : 'Dodano lekcję');
     } else {
       const before = l.start, oldStudent = l.studentId;
       if (before !== newStart) (l.history ||= []).push({ at: lstr(new Date()), from: before, to: newStart });
-      l.start = newStart; fill(l);
+      if (l.groupId && before !== newStart) l.groupId = null;
+      l.start = newStart; fill(l); linkMakeup(l, E.makeupOf ? E.makeupOf.value : null);
       if (se && E.applyFollowing && E.applyFollowing.checked){
         db.lessons.filter(x => x.seriesId === se.id && x.id !== l.id && x.start > before && !x.statusManual && statusAuto(x) === 'zaplanowana')
           .forEach(x => { x.start = x.start.slice(0, 10) + 'T' + E.time.value; x.duration = dur; x.price = price; });
@@ -1724,6 +1909,493 @@ function openLessonDialog(id, preset = {}){
       toast('Zapisano');
     }
     autoAssign(studentId); save(); closeModal(); render();
+  };
+}
+
+/* ---- Drukowanie (także „Zapisz jako PDF” w oknie drukowania) ---- */
+function printHtml(html){
+  const p = $('#printArea'); p.innerHTML = html; document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); p.innerHTML = ''; removeEventListener('afterprint', done); };
+  addEventListener('afterprint', done); setTimeout(() => window.print(), 50);
+}
+
+/* ---- Limit i ewidencja sprzedaży ---- */
+function ewTable(q){
+  return `<table><tr><th>Lp.</th><th>Data sprzedaży</th><th class="num">Kwota przychodu</th><th class="num">Narastająco od początku kwartału</th></tr>${q.days.map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(parseD(r.date))}</td><td class="num">${fmtMoney(r.amount)}</td><td class="num">${fmtMoney(r.run)}</td></tr>`).join('')}<tr><td></td><td><b>Razem</b></td><td class="num"><b>${fmtMoney(q.sum)}</b></td><td></td></tr></table>`;
+}
+VIEWS.ewidencja = () => {
+  const S = db.settings, q = quarterInfo(ui.ewQ || new Date()), cur = dkey(qStart(new Date())) === dkey(q.a);
+  const pct = q.limit ? q.sum / q.limit * 100 : 0, pctPlan = q.limit ? (q.sum + q.plan) / q.limit * 100 : 0;
+  const mode = S.incomeMode === 'kasowy' ? 'wg daty wpłaty (pakiet liczy się w dniu wpłaty)' : 'wg daty lekcji – przychód należny (odbyte lekcje, płatne nieobecności i płatne odwołania; lekcja z pakietu = cena pakietu ÷ liczba lekcji)';
+  return `<div class="page-head"><h1>Limit i ewidencja sprzedaży</h1><div class="nav btns"><button class="btn" data-act="ewNav" data-dir="-1">‹</button><b style="align-self:center;min-width:170px;text-align:center">${qLabel(q.a)}</b><button class="btn" data-act="ewNav" data-dir="1">›</button></div></div>
+  ${q.limit == null ? `<div class="banner warnb"><span>Brak kwoty limitu na ${q.a.getFullYear()} r.</span><button class="btn sm primary" data-act="setLimit" data-year="${q.a.getFullYear()}">Wpisz limit</button></div>` : ''}
+  ${S.limitOn ? '' : `<div class="banner info"><span>Pilnowanie limitu jest wyłączone. Włącz je w Ustawieniach, jeśli prowadzisz działalność nierejestrowaną.</span><a class="btn sm" href="#ustawienia">Ustawienia</a></div>`}
+  <div class="card" style="margin-bottom:1rem"><h2>Przychód w kwartale</h2>
+    <div class="tiles" style="margin:0 0 .6rem"><div class="tile"><b class="${q.sum > q.limit && q.limit ? 'warn' : ''}">${fmtMoney(q.sum)}</b><span>przychód w kwartale</span></div><div class="tile"><b>${q.limit == null ? '—' : fmtMoney(q.limit)}</b><span>limit na kwartał${q.limit == null ? ' (nie wpisano)' : ''}</span></div>${q.limit == null ? '' : `<div class="tile"><b class="${q.limit - q.sum < 0 ? 'warn' : ''}">${fmtMoney(q.limit - q.sum)}</b><span>zostało do limitu</span></div>`}${cur || q.plan ? `<div class="tile"><b>${fmtMoney(q.sum + q.plan)}</b><span>prognoza z zaplanowanymi lekcjami</span></div>` : ''}</div>
+    ${q.limit ? `<div class="progress ${pct > 100 ? 'over' : pct >= 80 ? 'warnp' : ''}" style="height:12px"><i style="width:${Math.min(100, pct)}%"></i></div><div class="small">${Math.round(pct)}% limitu${q.plan ? ` · z zaplanowanymi lekcjami ${Math.round(pctPlan)}%` : ''}</div>` : ''}
+    ${q.limit && q.sum > q.limit ? `<p class="warn"><b>Limit został przekroczony.</b> Według przepisów masz 7 dni od przekroczenia na rejestrację działalności w CEIDG. Skonsultuj to z księgową.</p>` : q.limit && q.sum + q.plan > q.limit ? `<p class="warn">Jeśli odbędą się wszystkie zaplanowane lekcje, limit zostanie przekroczony.</p>` : ''}
+    <p class="hint">Przychód liczony ${mode}. Sposób liczenia zmienisz w Ustawieniach. To pomoc, nie porada podatkowa – w razie wątpliwości sprawdź na podatki.gov.pl.</p></div>
+  <div class="card"><h2>Ewidencja sprzedaży – ${qLabel(q.a)}</h2>
+    <div class="btns" style="margin-bottom:.6rem"><button class="btn" data-act="ewPrint">🖨 Drukuj / PDF</button><button class="btn" data-act="ewCSV">⤓ CSV</button></div>
+    ${q.days.length ? `<div class="tscroll">${ewTable(q)}</div>` : '<div class="empty">Brak przychodu w tym kwartale.</div>'}
+    <p class="hint">Ewidencja zawiera tylko daty i kwoty – bez danych uczniów.</p></div>`;
+};
+function printEw(){
+  const q = quarterInfo(ui.ewQ || new Date()), S = db.settings;
+  printHtml(`<h2>Ewidencja sprzedaży – ${qLabel(q.a)}</h2>${S.teacherName ? `<p>Prowadzący: ${esc(S.teacherName)}</p>` : ''}<p>Okres: ${fmtDate(q.a)} – ${fmtDate(addDays(q.b, -1))}</p>${ewTable(q)}${q.limit ? `<p>Limit przychodu na kwartał: ${fmtMoney(q.limit)}</p>` : ''}<p style="font-size:9pt">Wydruk z dnia ${fmtDate(new Date())}.</p>`);
+}
+
+/* ---- Zestawienie dla rodzica ---- */
+function statementData(sid, a){
+  const s = stu(sid), S = db.settings, b = new Date(a.getFullYear(), a.getMonth() + 1, 1);
+  const mName = a.toLocaleDateString('pl-PL', {month: 'long', year: 'numeric'});
+  const ls = lessonsBetween(a, b).filter(l => l.studentId === sid);
+  const rows = ls.map(l => {
+    const st = status(l), ps = payState(l), d = lStart(l);
+    let stt = STATUS[st]; if (st === 'odwolana' && l.cancel && l.cancel.by === 'ja') stt += ' (przez prowadzącego)';
+    if (isGroup(l)) stt += ', grupowa'; if (l.makeupOf) stt += ', odrabiana';
+    const amt = ps === 'free' || ps === 'pakiet' ? null : l.price;
+    const pay = ps === 'free' ? 'bez opłaty' : ps === 'pakiet' ? 'z pakietu' : ps === 'paid' ? 'opłacona' + (l.paidDate ? ' ' + fmtDate(parseD(l.paidDate)) : '') : isDue(l) ? 'do zapłaty' : 'płatna po lekcji';
+    return {d, dur: l.duration, stt, amt, pay};
+  });
+  const due = ls.filter(l => isDue(l) && ['paid', 'unpaid'].includes(payState(l)));
+  const dueSum = due.reduce((x, l) => x + l.price, 0), paidSum = due.filter(l => payState(l) === 'paid').reduce((x, l) => x + l.price, 0);
+  const plannedSum = ls.filter(l => !isDue(l) && payState(l) === 'unpaid').reduce((x, l) => x + l.price, 0);
+  const prepaid = ls.filter(l => !isDue(l) && payState(l) === 'paid').reduce((x, l) => x + l.price, 0);
+  const held = ls.filter(l => status(l) === 'odbyla');
+  const mk = dkey(a).slice(0, 7);
+  const pk = db.packages.filter(p => p.studentId === sid && (pkgStats(p).left > 0 || (p.paidDate || '').startsWith(mk) || ls.some(l => l.packageId === p.id)));
+  const credits = creditsOf(sid).length;
+  const g = overdueGroups().find(x => x.student.id === sid), allOver = g ? g.sum : 0, left = r2(dueSum - paidSum);
+  const lines = [
+    ['Odbyte lekcje', `${held.length} (${fmtHours(held.reduce((x, l) => x + l.duration, 0))})`],
+    ['Należność za odbyte zajęcia', fmtMoney(dueSum)], ['Opłacono', fmtMoney(paidSum)], ['Pozostało do zapłaty', fmtMoney(left)]];
+  if (plannedSum) lines.push(['Zaplanowane jeszcze w tym miesiącu (płatne po lekcji)', fmtMoney(plannedSum)]);
+  if (prepaid) lines.push(['Opłacone z góry za zaplanowane lekcje', fmtMoney(prepaid)]);
+  if (allOver > left) lines.push(['Łącznie do zapłaty (także za wcześniejsze miesiące)', fmtMoney(allOver)]);
+  const pkLines = pk.map(p => { const st = pkgStats(p); return `${p.name} (wpłata ${fmtMoney(p.price)}${p.paidDate ? ', ' + fmtDate(parseD(p.paidDate)) : ''}): odbyto ${st.used} z ${p.count}, pozostało ${st.left}`; });
+  const bank = (allOver > 0 || left > 0) && S.bankInfo ? S.bankInfo : '';
+  const title = `Zestawienie zajęć – ${s.name} – ${mName}`;
+  const html = `<div class="stmt"><h2 style="margin:.2rem 0">${esc(title)}</h2><div class="small muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}${S.teacherName ? ' · prowadzący: ' + esc(S.teacherName) : ''}</div>
+    ${rows.length ? `<div class="tscroll"><table><tr><th>Data</th><th>Godz.</th><th class="num">Czas</th><th>Status</th><th class="num">Kwota</th><th>Rozliczenie</th></tr>${rows.map(r => `<tr><td>${fmtDate(r.d)}</td><td>${fmtTime(r.d)}</td><td class="num">${r.dur} min</td><td>${esc(r.stt)}</td><td class="num">${r.amt == null ? '—' : fmtMoney(r.amt)}</td><td>${esc(r.pay)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Brak lekcji w tym miesiącu.</p>'}
+    <table class="sumt" style="margin-top:.6rem">${lines.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num"><b>${esc(v)}</b></td></tr>`).join('')}</table>
+    ${pkLines.length ? `<h3>Pakiety</h3><ul>${pkLines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${credits ? `<p>Lekcje do odrobienia: <b>${credits}</b></p>` : ''}
+    ${bank ? `<h3>Dane do przelewu</h3><p style="white-space:pre-line">${esc(bank)}</p>` : ''}</div>`;
+  const text = `Dzień dobry,\n\nprzesyłam zestawienie zajęć – ${s.name}, ${mName}:\n\n` +
+    (rows.length ? rows.map(r => `• ${fmtDate(r.d)}, ${fmtTime(r.d)} (${r.dur} min) – ${r.stt.toLowerCase()} – ${r.amt == null ? '' : fmtMoney(r.amt) + ', '}${r.pay}`).join('\n') : 'W tym miesiącu nie było lekcji.') +
+    '\n\n' + lines.map(([k, v]) => `${k}: ${v}`).join('\n') +
+    (pkLines.length ? '\n\nPakiety:\n' + pkLines.map(x => '• ' + x).join('\n') : '') +
+    (credits ? `\n\nLekcje do odrobienia: ${credits}` : '') +
+    (bank ? `\n\nDane do przelewu:\n${bank}` : '');
+  return {title, html, text, subj: `Zestawienie zajęć – ${mName}`};
+}
+function openStatement(sid, month){
+  if (!stu(sid)) return;
+  let a = month || new Date(); a = new Date(a.getFullYear(), a.getMonth(), 1);
+  const m = openModal('Zestawienie dla rodzica', `<div class="nav btns" style="margin-bottom:.6rem"><button class="btn" type="button" id="stP">‹</button><b id="stM" style="align-self:center;min-width:150px;text-align:center"></b><button class="btn" type="button" id="stN">›</button></div>
+    <div id="stBody"></div>
+    <p class="hint">To zestawienie, nie faktura. „Drukuj / PDF” otworzy okno drukowania – możesz tam wybrać „Zapisz jako PDF”.</p>
+    <div class="actions"><button class="btn" type="button" id="stCopy">📋 Kopiuj tekst</button><div class="btns"><button class="btn" type="button" id="stPrint">🖨 Drukuj / PDF</button><button class="btn primary" type="button" id="stMail">✉ Wyślij e-mailem</button></div></div>`, {wide: true, noFocus: true});
+  let D;
+  const draw = () => { D = statementData(sid, a); $('#stM', m).textContent = cap(a.toLocaleDateString('pl-PL', {month: 'long', year: 'numeric'})); $('#stBody', m).innerHTML = D.html; };
+  draw();
+  $('#stP', m).onclick = () => { a = new Date(a.getFullYear(), a.getMonth() - 1, 1); draw(); };
+  $('#stN', m).onclick = () => { a = new Date(a.getFullYear(), a.getMonth() + 1, 1); draw(); };
+  $('#stPrint', m).onclick = () => printHtml(D.html);
+  $('#stMail', m).onclick = () => emailDialog('zestawienie', sid, {subj: D.subj, body: D.text});
+  $('#stCopy', m).onclick = async () => { const ok = await copyText(D.text); toast(ok ? 'Skopiowano do schowka' : 'Nie udało się skopiować'); };
+}
+
+/* ---- Regulamin zajęć ---- */
+function termsTemplate(){
+  const S = db.settings, h = S.lateCancelHours || 24;
+  const who = S.teacherName ? S.teacherName : '……………………………… (imię i nazwisko)';
+  const pm = (S.payMethods || []).join(', ') || 'gotówka, przelew';
+  return `REGULAMIN ZAJĘĆ (KOREPETYCJI)
+
+Osoba prowadząca zajęcia: ${who}
+
+§ 1. Zajęcia
+1. Zajęcia odbywają się w terminach ustalonych z uczniem albo z rodzicem lub opiekunem prawnym. Stały termin jest zarezerwowany dla ucznia.
+2. Czas trwania lekcji jest ustalany indywidualnie (np. 45, 60 lub 90 minut). Spóźnienie ucznia nie wydłuża lekcji.
+3. Jeśli osoba prowadząca spóźni się, lekcja zostanie odpowiednio przedłużona albo brakujący czas zostanie odrobiony.
+4. W przypadku ucznia niepełnoletniego zasady ustalane są z rodzicem lub opiekunem prawnym.
+
+§ 2. Płatności
+1. Cena lekcji jest ustalana indywidualnie przed rozpoczęciem zajęć.
+2. Za pojedynczą lekcję płaci się w dniu zajęć, chyba że ustalono inaczej. Sposoby płatności: ${pm}.${S.bankInfo ? `
+3. Dane do przelewu: ${S.bankInfo.replace(/\s*\n\s*/g, ', ')}` : ''}
+${S.bankInfo ? 4 : 3}. Pakiet lekcji opłaca się z góry. Lekcja z pakietu jest wykorzystana tylko wtedy, gdy się odbyła albo gdy zgodnie z § 3 jest płatna.
+${S.bankInfo ? 5 : 4}. O zmianie ceny osoba prowadząca informuje z co najmniej 30-dniowym wyprzedzeniem. Nowa cena dotyczy tylko przyszłych lekcji.
+
+§ 3. Odwoływanie i przekładanie lekcji
+1. Lekcję można bezpłatnie odwołać lub przełożyć najpóźniej ${h} godzin przed jej rozpoczęciem – e-mailem, SMS-em lub telefonicznie.
+2. ${S.lateCancel ? `Lekcja odwołana później niż ${h} godzin przed rozpoczęciem jest płatna w całości (z pakietu zostaje wtedy wykorzystana jedna lekcja).` : `Odwołanie lekcji później niż ${h} godzin przed rozpoczęciem może zostać uznane za lekcję płatną – zwłaszcza gdy powtarza się.`}
+3. Nieobecność bez odwołania traktowana jest jak lekcja odbyta i jest płatna.
+4. Lekcję odwołaną w terminie można odrobić w innym, wspólnie ustalonym terminie. Jeśli była opłacona z góry, płatność przechodzi na lekcję odrabianą.
+5. Jeśli lekcję odwołuje osoba prowadząca, lekcja jest bezpłatna albo zostaje odrobiona w innym terminie.
+6. W razie choroby ucznia prosimy o odwołanie lekcji jak najwcześniej – nie trzeba przychodzić chorym.
+
+§ 4. Zajęcia grupowe
+1. Na zajęciach grupowych każdy uczeń płaci swoją cenę, ustaloną indywidualnie.
+2. Nieobecność jednego ucznia nie odwołuje zajęć dla pozostałych. Do odwołań stosuje się § 3.
+
+§ 5. Przebieg nauki
+1. Osoba prowadząca zapisuje, co było omawiane na lekcji, jaka jest praca domowa i plan na kolejne zajęcia.
+2. Praca domowa i podsumowania mogą być wysyłane uczniowi lub rodzicowi e-mailem.
+3. Na prośbę rodzica lub ucznia osoba prowadząca przekaże miesięczne zestawienie zajęć i płatności.
+
+§ 6. Ochrona danych osobowych (RODO)
+1. Administratorem danych osobowych jest osoba prowadząca zajęcia: ${who}.
+2. Przetwarzane są tylko dane potrzebne do prowadzenia zajęć: imię i nazwisko ucznia, dane kontaktowe ucznia lub rodzica (e-mail, telefon), przedmiot i poziom nauki, terminy lekcji, płatności oraz notatki z zajęć.
+3. Dane są przetwarzane w celu organizacji zajęć i rozliczeń (art. 6 ust. 1 lit. b RODO) oraz wypełnienia obowiązków wynikających z przepisów podatkowych (art. 6 ust. 1 lit. c RODO).
+4. Dane są przechowywane w formie zaszyfrowanej i nie są przekazywane innym osobom ani firmom (poza zwykłą korespondencją e-mail i SMS z uczniem lub rodzicem). Dostawca przechowywania danych w chmurze ma dostęp wyłącznie do danych zaszyfrowanych, których nie może odczytać.
+5. Dane są przechowywane przez czas trwania zajęć, a po ich zakończeniu – tylko tak długo, jak wymagają tego przepisy (np. podatkowe). Pozostałe dane są usuwane.
+6. Uczniowi oraz rodzicowi lub opiekunowi prawnemu przysługuje prawo dostępu do danych, ich sprostowania, usunięcia lub ograniczenia przetwarzania, prawo sprzeciwu oraz prawo wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych.
+7. Podanie danych jest dobrowolne, ale bez danych kontaktowych nie da się umawiać i rozliczać zajęć.
+
+§ 7. Postanowienia końcowe
+1. Zmiany regulaminu są przekazywane z co najmniej 14-dniowym wyprzedzeniem.
+2. Rozpoczęcie lub kontynuowanie zajęć oznacza akceptację regulaminu.
+3. W sprawach nieuregulowanych decydują wspólne ustalenia ucznia lub rodzica z osobą prowadzącą.`;
+}
+function termsHtml(text, student){
+  const blocks = text.replace(/\r\n?/g, '\n').trim().split(/\n\s*\n/);
+  const out = blocks.map((b, i) => {
+    const lines = b.split('\n');
+    if (i === 0 && lines.length === 1) return `<h2 style="text-align:center">${esc(lines[0])}</h2>`;
+    if (/^§/.test(lines[0])) return `<h3>${esc(lines[0])}</h3>${lines.length > 1 ? `<p style="white-space:pre-line">${esc(lines.slice(1).join('\n'))}</p>` : ''}`;
+    return `<p style="white-space:pre-line">${esc(b)}</p>`;
+  }).join('');
+  const date = db.settings.termsDate ? `<p style="font-size:9pt">Wersja z dnia ${fmtDate(parseD(db.settings.termsDate))}</p>` : '';
+  const sign = `<div style="margin-top:2rem"><p>Zapoznałem/zapoznałam się z regulaminem i akceptuję go.</p>
+    <p>Imię i nazwisko ucznia: ${student ? '<b>' + esc(student.name) + '</b>' : '…………………………………………………'}</p>
+    <p style="margin-top:1.6rem">…………………………………………………&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;…………………………………………………<br><span style="font-size:9pt">data&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;podpis rodzica / opiekuna prawnego (lub pełnoletniego ucznia)</span></p></div>`;
+  return `<div class="terms">${out}${date}${sign}</div>`;
+}
+function openTermsEditor(){
+  const S = db.settings;
+  const m = openModal('Regulamin zajęć', `<form class="form" id="tf">
+    <p class="hint">${S.terms ? 'Możesz zmieniać tekst dowolnie.' : 'Poniżej jest wzór przygotowany na podstawie Twoich ustawień (godziny odwołania, sposoby płatności, dane do przelewu). Przeczytaj go i dopasuj do siebie.'} Akapit zaczynający się od „§” będzie nagłówkiem. To wzór, nie porada prawna.</p>
+    <div class="row"><label>Treść regulaminu<textarea name="t" style="min-height:55vh;font-size:.9rem">${esc(S.terms || termsTemplate())}</textarea></label></div>
+    <div class="actions"><div class="btns"><button class="btn" type="button" id="tReset">↺ Wstaw wzór od nowa</button><button class="btn" type="button" id="tPrint">🖨 Podgląd / Drukuj</button></div>
+      <div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div></div></form>`, {wide: true, noFocus: true});
+  const f = $('#tf', m), E = f.elements;
+  $('#tReset', m).onclick = async () => { if (await confirmDialog('<p>Zastąpić obecny tekst nowym wzorem utworzonym z aktualnych ustawień? Twoje zmiany w tekście przepadną.</p>', {ok: 'Wstaw wzór'})) E.t.value = termsTemplate(); };
+  $('#tPrint', m).onclick = () => printHtml(termsHtml(E.t.value));
+  f.onsubmit = e => { e.preventDefault(); const t = E.t.value.trim();
+    if (t !== (S.terms || '')){ S.terms = t; S.termsDate = t ? todayKey() : null; }
+    save(); closeModal(); render(); toast('Zapisano regulamin'); };
+}
+function termsStatus(s){
+  const S = db.settings, a = s.termsAccepted;
+  if (!S.terms) return `<div class="box small">📜 <b>Regulamin:</b> nie masz jeszcze regulaminu zajęć. <button class="btn sm" data-act="editTerms">Utwórz regulamin</button></div>`;
+  const old = a && S.termsDate && a.version < S.termsDate;
+  return `<div class="box small">📜 <b>Regulamin:</b> ${a ? `✓ zaakceptowany ${fmtDate(parseD(a.date))}${old ? ' – <span class="warn">⚠ regulamin zmienił się później, wyślij nową wersję</span>' : ''}` : s.termsSent ? `wysłany ${fmtDate(parseD(s.termsSent))}, czeka na akceptację` : 'jeszcze nie wysłany'}
+    <div class="btns" style="margin-top:.4rem"><button class="btn sm" data-act="sendTerms" data-id="${s.id}">✉ Wyślij</button><button class="btn sm" data-act="printTerms" data-id="${s.id}">🖨 Drukuj do podpisu</button>${a && !old ? `<button class="btn sm" data-act="unacceptTerms" data-id="${s.id}">Cofnij akceptację</button>` : `<button class="btn sm primary" data-act="acceptTerms" data-id="${s.id}">✓ Zaakceptowany</button>`}</div></div>`;
+}
+
+/* ---- Link dla rodzica (strona rodzic.html, tylko do odczytu) ---- */
+const PL_DIR = '/rodzice';
+const plErr = {}; // błędy ostatniej aktualizacji (tylko w pamięci)
+const rawKey = k => crypto.subtle.importKey('raw', ub64u(k), 'AES-GCM', false, ['encrypt']);
+function ub64u(s){ s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return unb64(s); }
+function parentPayload(s, live){
+  const S = db.settings, now = new Date();
+  const from = dkey(new Date(now.getFullYear(), now.getMonth() - 1, 1)), to = dkey(addDays(now, live ? 120 : 42));
+  const ls = db.lessons.filter(l => l.studentId === s.id && ((l.start.slice(0, 10) >= from && l.start.slice(0, 10) < to) || isOverdue(l) || makeupOpen(l))).sort(byStart);
+  const pk = db.packages.filter(p => p.studentId === s.id && (pkgStats(p).left > 0 || ls.some(l => l.packageId === p.id)));
+  const idx = new Map(pk.map((p, i) => [p.id, i + 1]));
+  return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, subj: s.subject || '', lvl: s.level || '' },
+    ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
+    pk: pk.map(p => ({ i: idx.get(p.id), n: p.name, c: p.count, pd: p.paidDate || '', pu: db.lessons.filter(l => l.packageId === p.id && status(l) === 'odbyla' && !ls.includes(l)).length })),
+    bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '' };
+}
+const parentBase = () => new URL('rodzic.html', location.href.split('#')[0]).href;
+const parentUrl = pl => parentBase() + '#f=' + pl.f + (pl.r ? '&r=' + encodeURIComponent(pl.r) : '') + '&k=' + pl.k;
+async function sha(t){ return b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))); }
+async function parentUpload(s, force){
+  const pl = s.parentLink; if (!pl) return;
+  const p = parentPayload(s, true), body = JSON.stringify(Object.assign({}, p, {gen: ''}));
+  const hk = 'kor.parent.' + pl.id, h = await sha(body);
+  if (!force && localStorage.getItem(hk) === h) return;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await rawKey(pl.k), new TextEncoder().encode(JSON.stringify(p)));
+  const r = await dbxUpload(pl.path, JSON.stringify({v: 1, iv: b64(iv), data: b64(ct)}), null, true);
+  if (!r.ok) throw new Error('Nie udało się zapisać danych dla rodzica');
+  localStorage.setItem(hk, h); delete plErr[s.id];
+}
+let plTimer = null;
+function parentSyncSoon(){ if (!DBX) return; clearTimeout(plTimer); plTimer = setTimeout(parentSyncAll, 4000); }
+async function parentSyncAll(){
+  if (!DBX || !db) return;
+  const trash = db.settings.parentTrash || [];
+  for (const path of trash.slice()){
+    try { const r = await dbxRpc('files/delete_v2', {path}); if (r.ok || r.status === 409){ db.settings.parentTrash = (db.settings.parentTrash || []).filter(x => x !== path); save(); } } catch (e) { console.error(e); }
+  }
+  for (const s of db.students) if (s.parentLink && !s.archived){
+    try { await parentUpload(s); } catch (e) { console.error(e); plErr[s.id] = e.message || String(e); }
+  }
+}
+function parentRevokeLater(s){
+  if (!s.parentLink) return;
+  db.settings.parentTrash = (db.settings.parentTrash || []).concat(s.parentLink.path);
+  localStorage.removeItem('kor.parent.' + s.parentLink.id); s.parentLink = null;
+}
+async function parentCreate(s){
+  const id = b64url(crypto.getRandomValues(new Uint8Array(12))), k = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const path = PL_DIR + '/' + id + '.json';
+  s.parentLink = { id, k, path, f: '', r: '', created: todayKey() };
+  try {
+    await parentUpload(s, true);
+    let r = await dbxRpc('sharing/create_shared_link_with_settings', { path, settings: { audience: 'public', access: 'viewer' } });
+    let j = await r.json().catch(() => ({}));
+    if (!r.ok && !/shared_link_already_exists/.test(JSON.stringify(j))){ r = await dbxRpc('sharing/create_shared_link_with_settings', { path }); j = await r.json().catch(() => ({})); }
+    let meta = r.ok ? j : (j.error && j.error.shared_link_already_exists && j.error.shared_link_already_exists.metadata);
+    if (!meta || !meta.url){ const l = await dbxRpc('sharing/list_shared_links', { path, direct_only: true }); const lj = await l.json().catch(() => ({})); meta = (lj.links || [])[0]; }
+    if (!meta || !meta.url) throw new Error('Dropbox nie utworzył linku (' + (j.error_summary || r.status) + ')');
+    const vis = meta.link_permissions && meta.link_permissions.resolved_visibility && meta.link_permissions.resolved_visibility['.tag'];
+    if (vis && vis !== 'public') throw new Error('Twoje konto Dropbox pozwala udostępniać pliki tylko w zespole – rodzic nie otworzyłby takiego linku.');
+    const u = new URL(meta.url);
+    s.parentLink.f = u.pathname.replace(/^\//, ''); s.parentLink.r = u.searchParams.get('rlkey') || '';
+    save(); return true;
+  } catch (e) {
+    const p = s.parentLink; s.parentLink = null; localStorage.removeItem('kor.parent.' + id);
+    dbxRpc('files/delete_v2', { path: p.path }).catch(() => {});
+    throw e;
+  }
+}
+function scopeHelp(){
+  return `<p><b>Aplikacja Dropbox nie ma jeszcze uprawnienia do udostępniania plików.</b> Zrób to raz:</p>
+    <ol><li>Otwórz <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">konsolę Dropbox</a> i wybierz swoją aplikację.</li>
+    <li>Zakładka <b>Uprawnienia</b> (Permissions) → zaznacz <b>sharing.write</b> (i <b>sharing.read</b>) → <b>Prześlij</b> (Submit) na dole strony.</li>
+    <li>Wróć tutaj: <b>Ustawienia → „Połącz ponownie z Dropbox”</b> i zaloguj się jeszcze raz – dopiero nowe połączenie dostaje nowe uprawnienie.</li></ol>
+    <p class="hint">Szczegóły są w instrukcji (README) w części „Link dla rodzica”.</p>`;
+}
+async function snapshotLink(s){
+  const k = crypto.getRandomValues(new Uint8Array(32)), key = await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt']);
+  let pt = new TextEncoder().encode(JSON.stringify(parentPayload(s, false))), z = false;
+  if (window.CompressionStream){ try { pt = new Uint8Array(await new Response(new Blob([pt]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); z = true; } catch {} }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, pt));
+  const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
+  return parentBase() + '#s=' + b64url(all) + '&k=' + b64url(k) + (z ? '&z=1' : '');
+}
+function parentBox(s){
+  if (s.archived || !cryptoOK()) return '';
+  const pl = s.parentLink;
+  const live = DBX ? (pl ? `<div>🔗 <b>Link dla rodzica jest aktywny</b> (od ${fmtDate(parseD(pl.created))}). Rodzic widzi aktualny harmonogram, płatności i pracę domową – dane odświeżają się same po każdej zmianie.${plErr[s.id] ? `<div class="warn">⚠ Ostatnia aktualizacja nie powiodła się: ${esc(plErr[s.id])}. Aplikacja spróbuje ponownie przy następnej zmianie.</div>` : ''}</div>
+      <div class="btns" style="margin-top:.4rem"><button class="btn sm" data-act="plCopy" data-id="${s.id}">📋 Kopiuj link</button><button class="btn sm" data-act="plMail" data-id="${s.id}">✉ Wyślij e-mailem</button><button class="btn sm" data-act="plOpen" data-id="${s.id}">👁 Podgląd</button><button class="btn sm" data-act="plNew" data-id="${s.id}">🔄 Nowy link</button><button class="btn sm danger" data-act="plOff" data-id="${s.id}">Wyłącz link</button></div>`
+    : `<div>🔗 <b>Link dla rodzica:</b> nie utworzono. Rodzic mógłby w każdej chwili sprawdzić harmonogram, płatności i pracę domową – bez logowania.</div><div class="btns" style="margin-top:.4rem"><button class="btn sm primary" data-act="plCreate" data-id="${s.id}">Utwórz link dla rodzica</button><button class="btn sm" data-act="plSnap" data-id="${s.id}">📸 Migawka</button></div>`)
+    : `<div>🔗 <b>Link dla rodzica:</b> możesz wysłać migawkę – link z aktualnym harmonogramem i płatnościami (bez późniejszych zmian).</div><div class="btns" style="margin-top:.4rem"><button class="btn sm" data-act="plSnap" data-id="${s.id}">📸 Migawka dla rodzica</button></div>`;
+  return `<div class="box small">${live}${DBX && pl ? `<div class="btns" style="margin-top:.3rem"><button class="btn sm" data-act="plSnap" data-id="${s.id}">📸 Migawka (gdyby link nie działał)</button></div>` : ''}</div>`;
+}
+function parentLinkDialog(s, url, snap){
+  const m = openModal(snap ? 'Migawka dla rodzica' : 'Link dla rodzica', `<div class="form">
+    ${snap ? '<p>To link z danymi zapisanymi w środku (zaszyfrowanymi): harmonogram na najbliższe 6 tygodni, płatności i pracę domową. <b>Nie zmienia się</b> – po zmianie terminu wyślij nową migawkę.</p>' : ''}
+    <div class="row"><label>Link<textarea readonly style="min-height:90px;font-size:.8rem">${esc(url)}</textarea></label></div>
+    <p class="hint">⚠ Kto ma ten link, widzi dane ucznia. Wysyłaj go tylko rodzicowi lub opiekunowi.</p>
+    <div class="actions"><button class="btn" type="button" id="plC">📋 Kopiuj</button><div class="btns"><button class="btn" type="button" id="plO">👁 Podgląd</button><button class="btn primary" type="button" id="plM">✉ Wyślij e-mailem</button></div></div></div>`, {noFocus: true});
+  $('#plC', m).onclick = async () => toast(await copyText(url) ? 'Skopiowano link' : 'Nie udało się skopiować – zaznacz link ręcznie');
+  $('#plO', m).onclick = () => window.open(url, '_blank', 'noopener');
+  $('#plM', m).onclick = () => emailDialog('rodzic', s.id, {url, snap});
+}
+async function plCreateFlow(s, renew){
+  if (!renew && !await confirmDialog(`<p>Utworzyć prywatny link dla rodzica ucznia <b>${esc(s.name)}</b>?</p>
+      <p><b>Rodzic zobaczy:</b> najbliższe zajęcia, odwołania, płatności i zaległości, pakiety, lekcje do odrobienia, pracę domową i notatki z lekcji, regulamin.</p>
+      <p><b>Nie zobaczy:</b> Twoich notatek o uczniu z profilu, innych uczniów (przy zajęciach grupowych tylko „zajęcia grupowe”), niczego poza tym uczniem.</p>
+      <p class="hint">Dane są zaszyfrowane, a klucz jest tylko w linku. Kto ma link, widzi dane – wysyłaj go tylko rodzicowi. Link możesz w każdej chwili wyłączyć.</p>`, {ok: 'Utwórz link'})) return;
+  toast('Tworzę link…');
+  try {
+    if (renew){ parentRevokeLater(s); save(); await parentSyncAll(); }
+    await parentCreate(s); render(); parentLinkDialog(s, parentUrl(s.parentLink), false);
+  } catch (e) {
+    console.error(e); render();
+    if (e.scope) openModal('Potrzebne uprawnienie w Dropbox', scopeHelp());
+    else alert('Nie udało się utworzyć linku: ' + (e.message || e));
+  }
+}
+
+/* ---- Lekcja grupowa ---- */
+const ATT = [['', 'Automatycznie wg godziny'], ['obecny', '✓ Obecny/a'], ['nb_p', 'Nieobecny/a – płatna'], ['nb_f', 'Nieobecny/a – bezpłatna'], ['odw_p', 'Odwołana – płatna'], ['odw_f', 'Odwołana – bezpłatna']];
+function attOf(x){
+  if (x.statusManual === 'odbyla') return 'obecny';
+  if (x.statusManual === 'nieobecnosc') return x.absencePaid === false ? 'nb_f' : 'nb_p';
+  if (x.statusManual === 'odwolana') return x.cancel && x.cancel.paid ? 'odw_p' : 'odw_f';
+  return '';
+}
+function openGroupDialog(groupId, preset = {}){
+  const members = groupId ? groupOf({groupId}) : [];
+  if (groupId && !members.length) return;
+  const isNew = !groupId;
+  const rep = members.find(x => status(x) !== 'odwolana') || members[0];
+  const studs = db.students.filter(s => !s.archived || members.some(x => x.studentId === s.id)).sort(byName);
+  if (isNew && studs.length < 2){ toast('Do lekcji grupowej potrzebujesz co najmniej dwóch uczniów.'); return; }
+  const start = rep ? lStart(rep) : (preset.date && preset.time ? parseL(preset.date + 'T' + preset.time) : defaultStart(preset.date));
+  const n = rep ? rep.notes : {topic: '', homework: '', plan: ''};
+  const hasSeries = members.some(x => x.seriesId);
+  // stan wierszy: sid -> dane
+  const rows = new Map();
+  const addRow = (sid, x) => { const s = stu(sid); rows.set(sid, { sid, x: x || null, price: x ? x.price : s.price, att: x ? attOf(x) : '', paid: x ? !!x.paid : false, own: x && x.notes ? (x.notes.own || '') : '', by: x && x.cancel ? x.cancel.by : 'uczen' }); };
+  members.forEach(x => addRow(x.studentId, x));
+  if (isNew && preset.studentId && stu(preset.studentId)) addRow(preset.studentId);
+  const body = `<form class="form" id="gf">
+    <div class="box"><div class="small muted" style="margin-bottom:.35rem">Zaznacz uczniów, którzy są w tej grupie:</div><div class="gpick" id="gPick"></div></div>
+    <div id="gPrev"></div>
+    <div class="row4" id="whenRow">
+      <label>Data<input type="date" name="date" value="${dkey(start)}" required></label>
+      <label>Godzina<input type="time" name="time" value="${fmtTime(start)}" required></label>
+      <label>Czas (min)<input type="number" name="duration" min="5" step="5" value="${rep ? rep.duration : ((stu(preset.studentId) || {}).duration || 60)}" required></label>
+      <label>&nbsp;<span class="small muted" id="gSum"></span></label>
+    </div>
+    <p class="hint" id="dayHint"></p>
+    ${isNew ? `<div class="box"><label class="chk"><input type="checkbox" name="recurring"> Lekcja cykliczna (ta sama grupa w stałym terminie, np. co wtorek o 17:00)</label>
+      <div class="row2 rec" hidden style="margin-top:.5rem"><label>Powtarzaj<select name="interval"><option value="1">co tydzień</option><option value="2">co 2 tygodnie</option></select></label><label>Do dnia (puste = bez końca)<input type="date" name="until"></label></div>
+      <p class="hint rec" hidden>Każdy uczeń dostaje swój cykl, ale lekcje z tego samego dnia są połączone w jedną lekcję grupową. Cykl ucznia zakończysz w jego profilu.</p></div>` : ''}
+    ${hasSeries ? `<div class="box"><label class="chk"><input type="checkbox" name="applyFollowing"> Zmianę godziny i czasu trwania zastosuj też do kolejnych zaplanowanych lekcji z cyklu</label></div>` : ''}
+    <fieldset class="${isNew ? 'gnew' : ''}"><legend>Uczniowie, cena i obecność</legend>
+      <div class="btns" style="margin-bottom:.4rem">${isNew ? '' : `<button class="btn sm" type="button" id="gAllIn">✓ Wszyscy obecni</button><button class="btn sm" type="button" id="gAllPaid">✓ Wszyscy zapłacili</button>`}</div>
+      <div class="grow ghead"><span>Uczeń</span><span>Cena (zł)</span><span class="att">Obecność</span><span class="gpaid">Opłacona</span><span class="gdet"></span></div>
+      <div id="gRows"></div>
+      <p class="hint">Cena jest dla każdego ucznia osobno – domyślnie jego zwykła stawka, możesz ją zmienić na cenę za zajęcia grupowe. Pakiety rozliczają się jak zwykle, każdemu uczniowi osobno.</p>
+    </fieldset>
+    <fieldset><legend>Wspólne notatki dla całej grupy</legend>
+      <div class="row"><label>Co robiliśmy<textarea name="topic">${esc(n.topic)}</textarea></label></div>
+      <div class="row"><label>Praca domowa<textarea name="homework">${esc(n.homework)}</textarea></label></div>
+      <div class="row" style="margin-bottom:0"><label>Plan na następne zajęcia<textarea name="plan">${esc(n.plan)}</textarea></label></div>
+      <p class="hint">Uwagę tylko dla jednego ucznia wpiszesz w jego wierszu powyżej.</p>
+    </fieldset>
+    <div class="actions">
+      <div class="btns">${isNew ? '' : `<button class="btn" type="button" id="bMove">⇄ Przełóż</button><button class="btn" type="button" id="bCancelAll">✕ Odwołaj całą lekcję</button><button class="btn" type="button" id="bRem">✉ Przypomnienie</button><button class="btn" type="button" id="bHw">✉ Praca domowa</button><button class="btn danger" type="button" id="bDel">Usuń</button>`}</div>
+      <div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div>
+    </div></form>`;
+  const m = openModal(isNew ? 'Nowa lekcja grupowa' : 'Lekcja grupowa', body, {wide: true, noFocus: !isNew});
+  const f = $('#gf', m), E = f.elements;
+  const curStart = () => E.date.value + 'T' + (E.time.value || '00:00');
+  const fillPick = () => { $('#gPick', m).innerHTML = studs.map(s => `<label class="chk ${rows.has(s.id) ? 'on' : ''}"><input type="checkbox" data-sid="${s.id}" ${rows.has(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join(''); };
+  const fillSum = () => { const r = [...rows.values()]; const sum = r.filter(x => !['odw_f', 'nb_f'].includes(x.att)).reduce((t, x) => t + (parseNum(x.price) || 0), 0); $('#gSum', m).textContent = r.length ? `${r.length} os. · razem ${fmtMoney(sum)}` : ''; };
+  const fillRows = () => {
+    const list = [...rows.values()].sort((a, b) => stu(a.sid).name.localeCompare(stu(b.sid).name, 'pl'));
+    $('#gRows', m).innerHTML = list.length ? list.map(r => `<div class="grow" data-sid="${r.sid}">
+      <span class="nm">${esc(stu(r.sid).name)}</span>
+      <input name="gp" inputmode="decimal" value="${esc(typeof r.price === 'number' ? fmtNum(r.price) : r.price)}" aria-label="Cena">
+      <select name="ga" class="att" aria-label="Obecność">${ATT.map(([k, v]) => `<option value="${k}" ${r.att === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <label class="chk gpaid"><input type="checkbox" name="gpd" ${r.paid ? 'checked' : ''}> opłacona</label>
+      <span class="gdet">${r.x ? `<button class="btn sm" type="button" data-det="${r.x.id}" title="Szczegóły lekcji tego ucznia (pakiet, data płatności, e-mail)">⋯</button>` : ''}</span>
+      <input name="go" class="own" placeholder="Uwaga tylko dla tego ucznia (opcjonalnie)" value="${esc(r.own)}">
+    </div>`).join('') : '<div class="empty">Zaznacz uczniów powyżej.</div>';
+    fillSum();
+  };
+  const fillPrev = () => {
+    const seen = new Set(), out = [];
+    const pg = rep && rep.start === curStart() ? prevGroupLesson(rep) : null;
+    if (pg) out.push(pg);
+    else for (const r of rows.values()){ const p = prevLesson(r.sid, curStart(), r.x ? r.x.id : null); if (!p) continue; const k = p.groupId || p.id; if (seen.has(k)) continue; seen.add(k); out.push(p); }
+    $('#gPrev', m).innerHTML = out.slice(0, 3).map(p => `<div class="prev" style="margin:0 0 .6rem"><b>📝 Poprzednia lekcja – ${esc(whoLabel(p))} (${fmtDT(lStart(p))}):</b>${hasNotes(p) ? notesBlock(p.notes) : ' <span class="muted">brak notatek</span>'}</div>`).join('');
+  };
+  const dayHint = () => { const v = E.date.value; $('#dayHint', m).textContent = v ? cap(fmtDateLong(parseD(v))) : ''; };
+  const toggles = () => { if (isNew) $$('.rec', m).forEach(x => x.hidden = !E.recurring.checked); };
+  fillPick(); fillRows(); fillPrev(); dayHint(); toggles();
+  $('#gPick', m).onchange = e => { const sid = e.target.dataset.sid; if (!sid) return;
+    if (e.target.checked){ const old = members.find(x => x.studentId === sid); addRow(sid, old); } else rows.delete(sid);
+    e.target.parentElement.classList.toggle('on', e.target.checked); fillRows(); fillPrev(); };
+  $('#gRows', m).oninput = $('#gRows', m).onchange = e => { const row = e.target.closest('.grow'); if (!row) return; const r = rows.get(row.dataset.sid);
+    if (e.target.name === 'gp') r.price = e.target.value; else if (e.target.name === 'ga'){ r.att = e.target.value; if (r.att.startsWith('odw')) r.by = r.by || 'uczen'; } else if (e.target.name === 'gpd') r.paid = e.target.checked; else if (e.target.name === 'go') r.own = e.target.value;
+    fillSum(); };
+  $('#gRows', m).onclick = e => { const b = e.target.closest('[data-det]'); if (!b) return; closeModal(); openLessonDialog(b.dataset.det); };
+  if (isNew) E.recurring.onchange = toggles;
+  E.date.onchange = () => { fillPrev(); dayHint(); };
+  if (!isNew){
+    $('#gAllIn', m).onclick = () => { for (const r of rows.values()) if (!r.att.startsWith('odw')) r.att = 'obecny'; fillRows(); toast('Wszyscy oznaczeni jako obecni – kliknij Zapisz'); };
+    $('#gAllPaid', m).onclick = () => { for (const r of rows.values()) if (!['nb_f', 'odw_f'].includes(r.att)) r.paid = true; fillRows(); toast('Wszyscy oznaczeni jako opłaceni – kliknij Zapisz'); };
+    $('#bMove', m).onclick = () => { const r = $('#whenRow', m); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); E.date.focus(); toast('Ustaw nową datę i godzinę dla całej grupy, potem kliknij Zapisz'); };
+    $('#bCancelAll', m).onclick = async () => {
+      const ch = await choiceDialog('<p>Kto odwołuje lekcję?</p>', [{v: 'ja', label: 'Ja – lekcja bezpłatna dla wszystkich'}, {v: 'uczen', label: 'Uczniowie / rodzice – bezpłatna'}, {v: 'uczen_p', label: 'Uczniowie / rodzice – płatna (późne odwołanie)'}, {v: null, label: 'Anuluj'}], 'Odwołanie lekcji grupowej');
+      if (!ch) return;
+      for (const r of rows.values()){ r.att = ch === 'uczen_p' ? 'odw_p' : 'odw_f'; r.by = ch === 'ja' ? 'ja' : 'uczen'; }
+      fillRows(); toast('Oznaczono jako odwołaną – kliknij Zapisz');
+    };
+    $('#bRem', m).onclick = () => emailDialog('przypomnienie', rep.id, {group: true});
+    $('#bHw', m).onclick = () => emailDialog('praca', rep.id, {group: true, homework: E.homework.value});
+    $('#bDel', m).onclick = async () => {
+      let mode = 'one';
+      if (hasSeries){ mode = await choiceDialog('<p>Ta lekcja grupowa jest cykliczna. Co usunąć?</p><p class="hint">Jeśli lekcja się nie odbędzie, lepiej ją „Odwołać” – zostanie ślad w historii.</p>', [{v: 'one', label: 'Tylko tę lekcję'}, {v: 'next', label: 'Tę i wszystkie następne z cyklu (zakończ cykl całej grupy)', cls: 'danger'}, {v: null, label: 'Anuluj'}], 'Usuwanie lekcji'); if (!mode) return; }
+      else if (!await confirmDialog(`<p>Usunąć tę lekcję grupową (${members.length} uczniów) wraz z notatkami? Jeśli lekcja się nie odbędzie, możesz ją zamiast tego „Odwołać”.</p>`, {danger: true, ok: 'Usuń'})) return;
+      const ids = new Set(members.map(x => x.id));
+      if (mode === 'next') for (const x of members) if (x.seriesId){
+        const se2 = db.series.find(y => y.id === x.seriesId);
+        db.lessons.filter(y => y.seriesId === x.seriesId && y.start >= x.start && status(y) === 'zaplanowana' && !y.paid).forEach(y => ids.add(y.id));
+        if (se2){ se2.stopped = true; se2.endDate = x.start.slice(0, 10); }
+      }
+      unlinkDeleted(ids); db.lessons = db.lessons.filter(x => !ids.has(x.id));
+      new Set(members.map(x => x.studentId)).forEach(autoAssign); save(); closeModal(); render(); toast('Usunięto');
+    };
+  }
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const list = [...rows.values()], dur = parseInt(E.duration.value);
+    if (list.length < (isNew ? 2 : 1)){ alert(isNew ? 'Zaznacz co najmniej dwóch uczniów. Dla jednego ucznia dodaj zwykłą lekcję.' : 'Zaznacz co najmniej jednego ucznia.'); return; }
+    for (const r of list){ const p = parseNum(typeof r.price === 'number' ? String(r.price).replace('.', ',') : r.price); if (p == null || p < 0){ alert('Podaj prawidłową cenę dla: ' + stu(r.sid).name + ' (np. 60 lub 59,50).'); return; } r.pv = p; }
+    if (!(dur > 0)){ alert('Podaj czas trwania w minutach.'); return; }
+    if (!E.date.value || !E.time.value){ alert('Podaj datę i godzinę.'); return; }
+    const newStart = curStart(), allCancelled = list.every(r => r.att.startsWith('odw'));
+    if (!allCancelled){
+      let conf;
+      if (isNew && E.recurring.checked){
+        const tmp = { startDate: E.date.value, interval: +E.interval.value, endDate: E.until.value || null, lastDate: null };
+        conf = []; for (const k of seriesDates(tmp, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON))) conf.push(...overlapping(k + 'T' + E.time.value, dur, null));
+      } else conf = overlapping(newStart, dur, null, groupId);
+      if (conf.length && !await confirmDialog(`<p>⚠ <b>Uwaga: ta lekcja nakłada się na inne zajęcia:</b></p>${conflictList(conf)}<p>Zapisać mimo to?</p>`, {ok: 'Zapisz mimo to', cancel: 'Wróć i popraw', title: 'Nakładające się lekcje'})) return;
+    }
+    const removed = members.filter(x => !rows.has(x.studentId));
+    if (removed.length && !await confirmDialog(`<p>Z tej lekcji zostanie usunięty: <b>${removed.map(x => esc(stu(x.studentId).name)).join(', ')}</b> (razem z notatkami i płatnością za tę lekcję).</p>`, {danger: true, ok: 'Usuń z lekcji'})) return;
+    const notes = { topic: E.topic.value.trim(), homework: E.homework.value.trim(), plan: E.plan.value.trim() };
+    const method = db.settings.lastMethod || db.settings.payMethods[0] || '';
+    const fill = (x, r) => {
+      x.duration = dur; x.price = r.pv;
+      const a = r.att;
+      if (a === ''){ if (['odbyla', 'nieobecnosc', 'odwolana'].includes(x.statusManual)) x.statusManual = null; x.cancel = null; }
+      else if (a === 'obecny'){ x.statusManual = 'odbyla'; x.cancel = null; }
+      else if (a.startsWith('nb')){ x.statusManual = 'nieobecnosc'; x.absencePaid = a === 'nb_p'; x.cancel = null; }
+      else { const c = x.cancel || {}; x.statusManual = 'odwolana'; x.cancel = { by: r.by || c.by || 'uczen', reason: c.reason || '', paid: a === 'odw_p', at: c.at || lstr(new Date()) }; }
+      if (r.paid && !x.paid){ x.paid = true; x.paidDate = todayKey(); x.payMethod = method; }
+      else if (!r.paid){ x.paid = false; x.paidDate = null; x.payMethod = null; }
+      x.notes = Object.assign({}, notes, { own: r.own.trim() });
+    };
+    if (isNew && E.recurring.checked){
+      const G = uid(); let cnt = 0;
+      for (const r of list){
+        const se2 = { id: uid(), studentId: r.sid, startDate: E.date.value, time: E.time.value, duration: dur, price: r.pv, interval: +E.interval.value, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false, group: G };
+        db.series.push(se2);
+        const created = generateSeries(se2, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON));
+        if (created[0]) fill(created[0], r); if (!cnt) cnt = created.length;
+      }
+      toast(`Dodano ${lekcji(cnt)} grupowych (cyklicznie)`);
+    } else if (isNew){
+      const G = uid();
+      for (const r of list){ const x = newLesson({ studentId: r.sid, start: newStart, groupId: G }); fill(x, r); db.lessons.push(x); }
+      toast('Dodano lekcję grupową');
+    } else {
+      const before = rep.start;
+      for (const r of list){
+        let x = r.x;
+        if (!x){ x = newLesson({ studentId: r.sid, start: newStart, groupId }); db.lessons.push(x); }
+        else if (x.start !== newStart){ (x.history ||= []).push({ at: lstr(new Date()), from: x.start, to: newStart }); x.start = newStart; }
+        fill(x, r);
+        if (x.seriesId && E.applyFollowing && E.applyFollowing.checked){
+          const se = db.series.find(y => y.id === x.seriesId);
+          db.lessons.filter(y => y.seriesId === x.seriesId && y.id !== x.id && y.start > before && !y.statusManual && statusAuto(y) === 'zaplanowana')
+            .forEach(y => { y.start = y.start.slice(0, 10) + 'T' + E.time.value; y.duration = dur; });
+          if (se){ se.time = E.time.value; se.duration = dur; }
+        }
+      }
+      const rm = new Set(removed.map(x => x.id)); unlinkDeleted(rm); db.lessons = db.lessons.filter(x => !rm.has(x.id));
+      toast('Zapisano');
+    }
+    new Set(list.map(r => r.sid).concat(removed.map(x => x.studentId))).forEach(autoAssign);
+    if (list.some(r => r.paid)) db.settings.lastMethod = method;
+    save(); closeModal(); render();
   };
 }
 
@@ -1759,6 +2431,9 @@ function loadSample(){
     if (s === ju && last2){ last2.statusManual = 'odwolana'; last2.cancel = { by: 'uczen', reason: 'choroba', paid: false, at: last2.start }; last2.paid = false; last2.paidDate = null; last2.notes = {topic: '', homework: '', plan: ''}; }
     if (s === zu && past.length > 3){ const x = past[past.length - 3]; x.statusManual = 'nieobecnosc'; x.absencePaid = true; x.paid = false; x.paidDate = null; x.payMethod = null; x.notes = {topic: '', homework: '', plan: ''}; }
   }
+  // przykładowa lekcja grupowa: sobota w tym tygodniu, 2 osoby po 70 zł
+  const G = uid(), gs = dkey(addDays(ws, 5)) + 'T10:00';
+  for (const s of [zu, mi]) db.lessons.push(newLesson({ studentId: s.id, start: gs, duration: 90, price: 70, groupId: G, sample: true, notes: {topic: 'Powtórka: funkcja liniowa (zajęcia grupowe)', homework: '', plan: ''} }));
 }
 
 /* ================= START APLIKACJI ================= */
