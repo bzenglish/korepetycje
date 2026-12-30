@@ -179,6 +179,10 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .gnote{padding:.4rem .6rem}
 .grecent{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.5rem}
 .grecent:empty{display:none}
+.spick .slbl{font-size:.85rem;color:var(--muted);font-weight:600;margin-bottom:.2rem}
+.scur{display:flex;align-items:center;gap:.6rem;border:1px solid var(--line);border-radius:8px;padding:.45rem .6rem;background:#fff}
+.sdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.1rem}
+#sFind{margin-top:.35rem}
 .grow{display:grid;grid-template-columns:minmax(120px,1.3fr) 90px minmax(150px,1.5fr) auto auto;gap:.45rem;align-items:center;padding:.45rem 0;border-bottom:1px solid var(--line)}
 .grow .own{grid-column:1/-1}
 .grow .nm{font-weight:600}
@@ -1826,8 +1830,8 @@ function openLessonDialog(id, preset = {}){
   const isNew = !l;
   const studs = db.students.filter(s => !s.archived || (l && s.id === l.studentId)).sort(byName);
   if (!studs.length){ toast('Najpierw dodaj ucznia.'); location.hash = '#uczniowie'; return; }
-  const sid = l ? l.studentId : (preset.studentId && studs.some(s => s.id === preset.studentId) ? preset.studentId : studs[0].id);
-  const s0 = stu(sid);
+  const sid = l ? l.studentId : (preset.studentId && studs.some(s => s.id === preset.studentId) ? preset.studentId : ''); // bez ucznia z góry – wybór wyszukiwarką
+  const s0 = stu(sid) || { name: '', duration: 60, price: 0, prices: [] };
   const start = l ? lStart(l) : defaultStart(preset.date);
   const se = l && l.seriesId ? db.series.find(x => x.id === l.seriesId) : null;
   const sm = l ? (l.statusManual || '') : '';
@@ -1840,7 +1844,9 @@ function openLessonDialog(id, preset = {}){
     ${inGroup ? `<div class="box"><b>👥 To część lekcji grupowej</b> (${esc(whoLabel(l).replace('👥 ', ''))}).<div class="hint">Tu zmieniasz tylko lekcję tego ucznia. Jeśli zmienisz tu datę lub godzinę, uczeń zostanie przeniesiony osobno (wypadnie z grupy). <button class="btn sm" type="button" id="bOpenGroup">Otwórz całą grupę</button></div></div>` : ''}
     ${l && (linksFor(l).meet || linksFor(l).drive) ? `<div class="btns" style="margin-bottom:.7rem">${linkBtns(linksFor(l), true)}</div>` : ''}
     <div id="prevBox"></div>
-    <div class="row"><label>Uczeń<select name="studentId">${studs.map(x => `<option value="${x.id}" ${x.id === sid ? 'selected' : ''}>${esc(x.name)}${x.subject ? ' – ' + esc(x.subject) : ''}</option>`).join('')}</select></label></div>
+    <div class="row spick"><div class="slbl">Uczeń</div><input type="hidden" name="studentId" value="${sid}">
+      <div id="sCur"></div>
+      <div id="sFind" ${sid ? 'hidden' : ''}><input type="search" id="sQ" placeholder="🔍 Wpisz imię, nazwisko, przedmiot lub klasę ucznia…" autocomplete="off" aria-label="Szukaj ucznia"><div class="gres" id="sRes"></div><div class="grecent" id="sRecent"></div></div></div>
     ${isNew ? '<p style="margin:-.3rem 0 .7rem"><button class="btn sm" type="button" id="bGroup">👥 Lekcja grupowa – kilku uczniów naraz</button></p>' : ''}
     <div class="row4" id="whenRow">
       <label>Data<input type="date" name="date" value="${dkey(start)}" required></label>
@@ -1932,6 +1938,34 @@ function openLessonDialog(id, preset = {}){
   };
   E.duration.oninput = autoPrice;
   showPH();
+  // wybór ucznia: wyszukiwarka (wygodna przy setkach uczniów) + ostatnio prowadzeni
+  const sIdx = new Map(studs.map(x => [x.id, norm([x.name, x.subject, x.level].join(' '))]));
+  const recentS = (() => { const nowS = lstr(addDays(new Date(), 14)), seen = new Set(), out = []; for (const x of db.lessons.filter(y => y.start <= nowS).sort(byStartDesc)){ if (!seen.has(x.studentId) && sIdx.has(x.studentId)){ seen.add(x.studentId); out.push(x.studentId); if (out.length >= 8) break; } } return out; })();
+  let sFound = [];
+  const sOpt = (x, i) => `<button type="button" class="gopt ${i ? '' : 'on'}" data-pick="${x.id}"><span class="avatar" style="width:26px;height:26px;font-size:.7rem;${avStyle(x)}">${esc(initials(x.name))}</span><b>${esc(x.name)}</b> <span class="muted small">${esc([x.subject, x.level].filter(Boolean).join(' · '))}</span></button>`;
+  const fillSRes = () => {
+    const words = norm($('#sQ', m).value).split(/\s+/).filter(Boolean);
+    sFound = words.length ? studs.filter(x => words.every(w => sIdx.get(x.id).includes(w))) : [];
+    $('#sRes', m).innerHTML = !words.length ? '' : sFound.length ? sFound.slice(0, 8).map(sOpt).join('') + (sFound.length > 8 ? `<div class="small muted gnote">…i jeszcze ${sFound.length - 8} – wpisz dokładniej</div>` : '') : '<div class="small muted gnote">Nie znaleziono ucznia o takich danych.</div>';
+    const rc = recentS.filter(id => id !== E.studentId.value);
+    $('#sRecent', m).innerHTML = words.length || !rc.length ? '' : '<span class="small muted">Ostatnio:</span>' + rc.map(id => { const x = stu(id); return `<button type="button" class="btn sm" data-pick="${id}"><span class="sdot" style="background:${subjColor(x.subject)}"></span>${esc(x.name)}</button>`; }).join('');
+  };
+  const fillSCur = () => {
+    const x = stu(E.studentId.value);
+    $('#sCur', m).innerHTML = x ? `<div class="scur"><span class="avatar" style="width:34px;height:34px;font-size:.8rem;${avStyle(x)}">${esc(initials(x.name))}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="small muted">${esc([x.subject, x.level].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn sm" id="sChange">Zmień ucznia</button></div>` : '';
+    const b = $('#sChange', m); if (b) b.onclick = () => { $('#sFind', m).hidden = false; $('#sQ', m).value = ''; fillSRes(); $('#sQ', m).focus(); };
+  };
+  const pickS = id => { if (!stu(id)) return; E.studentId.value = id; $('#sFind', m).hidden = true; $('#sQ', m).value = ''; fillSCur(); E.studentId.onchange(); };
+  $('#sQ', m).oninput = fillSRes;
+  $('#sQ', m).onkeydown = e => {
+    if (e.key === 'Enter'){ e.preventDefault(); const on = $('#sRes .gopt.on', m); if (on) pickS(on.dataset.pick); return; }
+    if (e.key === 'Escape' && (e.target.value || E.studentId.value)){ e.preventDefault(); e.stopPropagation(); if (e.target.value){ e.target.value = ''; fillSRes(); } else { $('#sFind', m).hidden = true; } return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ const opts = $$('#sRes .gopt', m); if (!opts.length) return; e.preventDefault();
+      let i = opts.findIndex(o => o.classList.contains('on')); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
+      opts.forEach((o, j) => o.classList.toggle('on', j === i)); opts[i].scrollIntoView({block: 'nearest'}); }
+  };
+  $('#sFind', m).onclick = e => { const b = e.target.closest('[data-pick]'); if (b) pickS(b.dataset.pick); };
+  fillSCur(); fillSRes();
   E.studentId.onchange = () => { const s = stu(E.studentId.value); if (isNew){ E.duration.value = s.duration; priceTouched = false; autoPrice(); } fillPrev(); fillPkg(); fillMk(); };
   E.date.onchange = () => { fillPrev(); dayHint(); };
   E.status.onchange = () => { toggles(); lateCheck(); mkDefault(); };
@@ -1963,6 +1997,7 @@ function openLessonDialog(id, preset = {}){
     if (!(dur > 0)){ alert('Podaj czas trwania w minutach.'); return; }
     if (!E.date.value || !E.time.value){ alert('Podaj datę i godzinę.'); return; }
     const st = E.status.value || null, newStart = curStart(), studentId = E.studentId.value;
+    if (!stu(studentId)){ alert('Wybierz ucznia – wpisz kilka liter imienia lub nazwiska w polu „Uczeń”.'); $('#sFind', m).hidden = false; $('#sQ', m).focus(); return; }
     if (E.paid.checked && !E.paidDate.value) E.paidDate.value = todayKey();
     // sprawdzenie nakładania się
     if (st !== 'odwolana'){
