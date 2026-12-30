@@ -39,7 +39,7 @@ Dropbox bywa po polsku albo po angielsku, więc podaję obie nazwy: „polska”
    | sharing.read | ☑ **zaznacz** (j.w.) |
    | wszystkie pozostałe | ☐ puste |
 
-   Na samym dole strony kliknij **„Prześlij” / „Submit”**. Bez tego połączenie nie zadziała.
+   Kliknij **„Zapisz zmiany”** u góry strony (w starszym wyglądzie: **„Prześlij” / „Submit”** na samym dole). Bez tego połączenie nie zadziała.
 5. W menu po lewej kliknij **„Poświadczenia” / „Credentials”** (ikona klucza). Z kolumny **„Klucz”** skopiuj klucz aplikacji: ciąg ok. 15 małych liter i cyfr. Stan „Projektowanie” jest w porządku.
    - **„Klucz tajny” / „App secret” nie jest potrzebny.** Nigdzie go nie wpisuj i nikomu nie podawaj.
    - Zakładka „Ustawienia” (Domeny, Webhooki) nie jest potrzebna, nic tam nie wpisuj.
@@ -79,6 +79,7 @@ Na pierwszym urządzeniu wejdź w Ustawienia → **„🔗 Kopiuj link dla noweg
 - **Jeśli w międzyczasie zmieniono dane na innym urządzeniu**, aplikacja zapyta, którą wersję zachować. Druga nie przepada, tylko trafia do folderu `konflikty`.
 - **Lekcja grupowa:** „+ Dodaj lekcję” → **„👥 Lekcja grupowa – kilku uczniów naraz”**. Zaznaczasz uczniów i każdemu ustawiasz cenę. W kalendarzu grupa jest jedną pozycją. Po lekcji kliknij **„✓ Wszyscy obecni”** i zmień tylko tych, których nie było. Notatki są wspólne, a w wierszu ucznia możesz dopisać uwagę tylko dla niego. Płatności i pakiety liczą się każdemu osobno.
 - **Lekcja do odrobienia:** przy odwołaniu lekcji zostaw zaznaczone **„↺ Do odrobienia”**. Lekcja trafi na listę w profilu ucznia i na ekranie Start. Kliknij tam **„Zaplanuj odrobienie”**. Jeśli lekcja była opłacona z góry, płatność sama przejdzie na nowy termin.
+- **Google Meet i Google Drive:** w edycji ucznia wpisz link do spotkania (Google Meet) i do folderu z materiałami (Google Drive). Dla zajęć grupowych linki wpisuje się w oknie lekcji grupowej – w cyklu obowiązują dla wszystkich lekcji tej grupy. Przycisk **„▶ Google Meet”** pojawia się przy zaplanowanych lekcjach, link trafia też do e-maila z przypomnieniem i na stronę rodzica. Folder w Google Drive trzeba udostępnić uczniowi/rodzicowi w samym Google Drive (np. „Każdy, kto ma link”) – aplikacja tylko podaje adres.
 - **Zestawienie dla rodzica:** w profilu ucznia kliknij **„📄 Zestawienie”**. Wybierasz miesiąc i drukujesz (albo zapisujesz jako PDF), wysyłasz e-mailem lub kopiujesz tekst. To zestawienie, nie faktura.
 - **Regulamin zajęć:** w Ustawieniach wybierz **„Utwórz regulamin”**. Aplikacja przygotuje wzór z Twoich ustawień: płatności, odwoływanie i odrabianie lekcji, zajęcia grupowe, ochrona danych (RODO). Tekst możesz dowolnie zmienić. W profilu ucznia wyślesz go e-mailem albo wydrukujesz do podpisu i zaznaczysz **„✓ Zaakceptowany”**. Gdy zmienisz regulamin, przy uczniach pojawi się informacja, że trzeba wysłać nową wersję. To wzór, nie porada prawna.
 - **Limit działalności nierejestrowanej:** wybierz Podsumowanie → **„📒 Limit i ewidencja”**. Widzisz tam przychód w kwartale i ile zostało do limitu. Jest też ewidencja sprzedaży do druku lub CSV, z samymi datami i kwotami, bez danych uczniów. Gdy dojdziesz do 80% limitu, na ekranie Start pojawi się ostrzeżenie. Kwotę limitu każdy korepetytor wpisuje sam, raz w roku (225% płacy minimalnej, sprawdź na podatki.gov.pl). Gdy kwoty na bieżący rok brakuje, ekran Start o tym przypomina, a w grudniu przypomina o limicie na nowy rok. Sposób liczenia przychodu ustawisz w Ustawieniach.
@@ -90,7 +91,7 @@ Rodzic może w każdej chwili sprawdzić zajęcia swojego dziecka – bez logowa
 **Jednorazowe przygotowanie (dla każdego korepetytora):**
 
 1. Wejdź na [dropbox.com/developers/apps](https://www.dropbox.com/developers/apps) i wybierz swoją aplikację.
-2. Zakładka **„Uprawnienia” / „Permissions”** → zaznacz **sharing.write** i **sharing.read** → na dole strony **„Prześlij” / „Submit”**.
+2. Zakładka **„Uprawnienia” / „Permissions”** → zaznacz **sharing.write** (sharing.read zaznaczy się sam) → kliknij **„Zapisz zmiany”** u góry strony (w starszym wyglądzie: „Prześlij” / „Submit” na dole). Po zapisaniu przycisk robi się szary.
 3. W aplikacji Korepetycje: Ustawienia → **„Połącz ponownie z Dropbox”** i zaloguj się jeszcze raz. Zrób to na każdym urządzeniu, z którego chcesz tworzyć linki – nowe uprawnienie działa dopiero po ponownym połączeniu.
 
 Jeśli tego nie zrobisz, aplikacja przy próbie utworzenia linku sama pokaże tę instrukcję.
@@ -98,6 +99,8 @@ Jeśli tego nie zrobisz, aplikacja przy próbie utworzenia linku sama pokaże t�
 **Tworzenie linku:** profil ucznia → **„Utwórz link dla rodzica”**. Potem możesz go skopiować, wysłać e-mailem (do adresu ucznia/rodzica) albo otworzyć podgląd, żeby zobaczyć dokładnie to, co widzi rodzic.
 
 **Co widzi rodzic:**
+- u góry: jakie to korepetycje i kto je prowadzi,
+- linki do zajęć online (Google Meet) i materiałów (Google Drive) – osobno dla zajęć indywidualnych i dla każdej grupy,
 - najbliższe zajęcia (ok. 4 miesiące do przodu) i odwołane terminy,
 - odbyte zajęcia z poprzedniego i bieżącego miesiąca: temat, pracę domową i uwagę dla ucznia,
 - zaległe płatności, dane do przelewu, pakiety (ile lekcji zostało) i lekcje do odrobienia,

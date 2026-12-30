@@ -63,6 +63,7 @@ main{max-width:1200px;margin:0 auto;padding:1rem}
 .btn.danger{color:var(--danger);border-color:#fecaca}
 .btn.danger.solid{background:var(--danger);color:#fff}
 .btn.sm{padding:.3rem .6rem;font-size:.85rem}
+.btn.meetb{background:#e8f5e9;border-color:#a5d6a7;color:#1b5e20}
 .btns{display:flex;flex-wrap:wrap;gap:.5rem}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{border:0;background:#fff;padding:.45rem .8rem;cursor:pointer}
@@ -345,7 +346,7 @@ const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), show
 
 function emptyDb(){
   return { version: 1,
-    settings: { teacherName: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, parentTrash: [] },
+    settings: { teacherName: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, parentTrash: [], groupLinks: {} },
     students: [], lessons: [], series: [], packages: [] };
 }
 function migrate(o){
@@ -356,7 +357,7 @@ function migrate(o){
   for (const l of o.lessons){ if (!l.notes) l.notes = {topic:'', homework:'', plan:''}; if (!l.history) l.history = []; }
   return o;
 }
-function newStudent(o){ return Object.assign({ id: uid(), name: '', email: '', phone: '', subject: '', level: '', duration: 60, price: 0, notes: '', archived: false, createdAt: todayKey(), sample: false }, o); }
+function newStudent(o){ return Object.assign({ id: uid(), name: '', email: '', phone: '', meet: '', drive: '', subject: '', level: '', duration: 60, price: 0, notes: '', archived: false, createdAt: todayKey(), sample: false }, o); }
 function newLesson(o){ return Object.assign({ id: uid(), studentId: null, start: null, duration: 60, price: 0, statusManual: null, cancel: null, absencePaid: true, paid: false, paidDate: null, payMethod: null, packageId: null, pkgManual: false, notes: {topic:'', homework:'', plan:''}, seriesId: null, groupId: null, history: [], sample: false }, o); }
 
 const stu = id => db.students.find(s => s.id === id);
@@ -387,6 +388,12 @@ function groupOf(l){
   return db.lessons.filter(x => x.groupId === l.groupId).sort((a, b) => nm(a).localeCompare(nm(b), 'pl'));
 }
 const isGroup = l => !!l.groupId && db.lessons.some(x => x.groupId === l.groupId && x.id !== l.id);
+/* ---- linki do zajęć online (Google Meet) i materiałów (Google Drive): u ucznia i w grupie ---- */
+function normUrl(v){ v = (v || '').trim(); if (!v) return ''; if (!/^[a-z]+:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : null; } catch { return null; } }
+const groupKey = l => l && l.groupId ? l.groupId.split('_')[0] : null; // cykl grupy ma wspólny klucz (group z cyklu), lekcja jednorazowa – własny
+const groupLinksOf = l => (groupKey(l) && (db.settings.groupLinks || {})[groupKey(l)]) || {};
+function linksFor(l){ if (isGroup(l)){ const g = groupLinksOf(l); return { meet: g.meet || '', drive: g.drive || '' }; } const s = stu(l.studentId) || {}; return { meet: s.meet || '', drive: s.drive || '' }; }
+const linkBtns = (k, sm) => (k.meet ? `<a class="btn ${sm ? 'sm' : ''} meetb" href="${esc(k.meet)}" target="_blank" rel="noopener noreferrer">▶ Google Meet</a>` : '') + (k.drive ? `<a class="btn ${sm ? 'sm' : ''}" href="${esc(k.drive)}" target="_blank" rel="noopener noreferrer">📁 Materiały</a>` : '');
 // lista do wyświetlania: grupa = jedna pozycja (najlepiej nieodwołana)
 function collapse(list){
   const at = new Map(), out = [];
@@ -1165,6 +1172,7 @@ function lessonRow(l, o = {}){
     <div class="lt">${o.date ? `<small>${DAY_SHORT[wdIndex(a)]} ${fmtDate(a)}</small>` : ''}${fmtTime(a)}–${fmtTime(e)}<small>${l.duration} min</small></div>
     <div class="lm"><b class="who">${esc(grp ? whoLabel(l) : (s ? s.name : '(usunięty uczeń)'))}</b> <span class="muted small">${esc(grp ? [...new Set(g.map(x => (stu(x.studentId) || {}).subject).filter(Boolean))].join(', ') : (s ? [s.subject, s.level].filter(Boolean).join(' · ') : ''))}</span>
       <div class="pills">${stPill(l)} ${grp ? `<span class="pill">Lekcja grupowa · ${g.length} os.</span> <span class="pill">${fmtMoney(g.filter(x => status(x) !== 'odwolana' || (x.cancel && x.cancel.paid)).reduce((t, x) => t + x.price, 0))}</span>` : `${payPill(l)} <span class="pill">${fmtMoney(l.price)}</span>`}${o.ov && o.ov.has(l.id) ? ' <span class="pill ov">⚠ nakłada się</span>' : ''}${l.seriesId ? ' <span class="pill" title="Lekcja cykliczna">↻</span>' : ''}${mkPill(l)}${o.single && isGroup(l) ? ' <span class="pill" title="Lekcja grupowa">👥 grupa</span>' : ''}</div>
+      ${(st === 'zaplanowana' || st === 'trwa') && linksFor(l).meet ? `<div style="margin-top:.3rem"><a class="btn sm meetb" href="${esc(linksFor(l).meet)}" target="_blank" rel="noopener noreferrer">▶ Google Meet</a></div>` : ''}
       ${grp ? `<div class="gmem">${g.map(x => `<span>${esc(shortName((stu(x.studentId) || {name: '?'}).name))} ${status(x) !== status(l) ? stPill(x) : ''}${payPill(x)}</span>`).join('')}</div>` : ''}
       ${o.notes ? notesBlock(l.notes) : ''}
       ${o.prev ? prevBlock(l) : ''}
@@ -1293,7 +1301,7 @@ VIEWS.uczen = id => {
   return `<div class="card" style="margin-bottom:1rem">
     <div class="prof-head"><div style="display:flex;gap:1rem;align-items:center"><div class="avatar" style="width:56px;height:56px;font-size:1.2rem">${esc(initials(s.name))}</div><div><h1>${esc(s.name)} ${s.archived ? '<span class="pill">zarchiwizowany</span>' : ''}${s.sample ? ' <span class="pill">przykład</span>' : ''}</h1><div class="muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}</div></div></div>
     <div class="btns">${s.archived ? '' : `<button class="btn primary" data-act="newLesson" data-student="${s.id}">+ Lekcja</button><button class="btn" data-act="newPackage" data-id="${s.id}">+ Pakiet</button>`}<button class="btn" data-act="statement" data-id="${s.id}">📄 Zestawienie</button>${odSum ? `<button class="btn" data-act="email" data-kind="platnosc" data-id="${s.id}">✉ Przypomnij o płatności</button>` : ''}<button class="btn" data-act="editStudent" data-id="${s.id}">✎ Edytuj</button>${s.archived ? `<button class="btn" data-act="restoreStudent" data-id="${s.id}">Przywróć</button><button class="btn danger" data-act="deleteStudent" data-id="${s.id}">Usuń trwale</button>` : `<button class="btn" data-act="archiveStudent" data-id="${s.id}">Archiwizuj</button>`}</div></div>
-    <dl class="kv"><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd><dt>Telefon</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>` : '—'}</dd><dt>Domyślnie</dt><dd>${s.duration} min · ${fmtMoney(s.price)} za lekcję</dd></dl>
+    <dl class="kv"><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd><dt>Telefon</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>` : '—'}</dd><dt>Domyślnie</dt><dd>${s.duration} min · ${fmtMoney(s.price)} za lekcję</dd><dt>Zajęcia online</dt><dd>${s.meet || s.drive ? `<span class="btns">${linkBtns(s, true)}</span>` : `<span class="muted">brak linków</span> · <a href="#" data-act="editStudent" data-id="${s.id}">dodaj Meet / Drive</a>`}</dd></dl>
     ${s.notes ? `<div class="box notes-full"><b>Notatki:</b> ${esc(s.notes)}</div>` : ''}
     ${s.archived ? '' : termsStatus(s)}
     ${parentBox(s)}
@@ -1636,7 +1644,7 @@ function emailDialog(kind, id, extra = {}){
     if (extra.group){ const em = [...new Set(groupOf(l).filter(x => status(x) !== 'odwolana').map(x => (stu(x.studentId) || {}).email).filter(Boolean))]; s = Object.assign({}, s, {email: em.join(', ')}); }
     if (kind === 'przypomnienie'){
       subj = `Przypomnienie o lekcji – ${fmtDate(d)}, godz. ${fmtTime(d)}`;
-      body = `Dzień dobry,\n\nprzypominam o lekcji${s.subject ? ' (' + s.subject.toLowerCase() + ')' : ''}, która odbędzie się ${fmtDateLong(d)} o godz. ${fmtTime(d)} i potrwa ${l.duration} minut.\n\nGdyby termin był niedogodny, proszę o wiadomość z wyprzedzeniem.` + sig;
+      body = `Dzień dobry,\n\nprzypominam o lekcji${s.subject ? ' (' + s.subject.toLowerCase() + ')' : ''}, która odbędzie się ${fmtDateLong(d)} o godz. ${fmtTime(d)} i potrwa ${l.duration} minut.${linksFor(l).meet ? '\n\nLink do zajęć (Google Meet): ' + linksFor(l).meet : ''}${linksFor(l).drive ? '\nMateriały (Google Drive): ' + linksFor(l).drive : ''}\n\nGdyby termin był niedogodny, proszę o wiadomość z wyprzedzeniem.` + sig;
     } else {
       const hw = extra.homework != null ? extra.homework : l.notes.homework;
       subj = `Praca domowa po lekcji z dnia ${fmtDate(d)}`;
@@ -1682,6 +1690,8 @@ function openStudentDialog(id){
     <div class="row2"><label>Przedmiot<input name="subject" value="${esc(s.subject)}" list="subjects"></label><label>Poziom / klasa<input name="level" value="${esc(s.level)}" placeholder="np. kl. 8, matura rozszerzona"></label></div>
     <datalist id="subjects">${[...new Set(['Matematyka','Język angielski','Język polski','Fizyka','Chemia','Biologia','Język niemiecki', ...db.students.map(x => x.subject).filter(Boolean)])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <div class="row2"><label>Domyślny czas lekcji (min)<input type="number" name="duration" min="5" step="5" value="${s.duration}" required></label><label>Domyślna cena za lekcję (zł)<input name="price" inputmode="decimal" value="${fmtNum(s.price)}" required></label></div>
+    <div class="row2"><label>Link do zajęć online (Google Meet)<input name="meet" inputmode="url" value="${esc(s.meet || '')}" placeholder="np. https://meet.google.com/abc-defg-hij"></label><label>Folder z materiałami (Google Drive)<input name="drive" inputmode="url" value="${esc(s.drive || '')}" placeholder="https://drive.google.com/drive/folders/…"></label></div>
+    <p class="hint" style="margin-top:-.4rem">Linki zobaczy też rodzic (w linku dla rodzica). Folder w Google Drive udostępnij uczniowi/rodzicowi w samym Google Drive – aplikacja tylko podaje link. Dla zajęć grupowych linki wpisuje się w oknie lekcji grupowej.</p>
     <div class="row"><label>Notatki<textarea name="notes" placeholder="cele, mocne i słabe strony, ustalenia z rodzicami…">${esc(s.notes)}</textarea></label></div>
     <p class="hint">🔒 RODO: wpisuj tylko dane potrzebne do zajęć. Nie zapisuj PESEL-u, adresu ani informacji o zdrowiu. U niepełnoletnich podaj kontakt do rodzica.</p>
     <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div></div></form>`);
@@ -1691,8 +1701,10 @@ function openStudentDialog(id){
     const price = parseNum(E.price.value), dur = parseInt(E.duration.value);
     if (price == null || price < 0){ alert('Podaj prawidłową cenę, np. 100 lub 99,50.'); return; }
     if (!(dur > 0)){ alert('Podaj czas lekcji w minutach.'); return; }
+    const meet = normUrl(E.meet.value), drive = normUrl(E.drive.value);
+    if (meet === null || drive === null){ alert('Link wygląda na nieprawidłowy. Skopiuj go w całości z paska adresu, np. https://meet.google.com/abc-defg-hij'); return; }
     const oldPrice = s.price;
-    Object.assign(s, { name: E.name.value.trim(), email: E.email.value.trim(), phone: E.phone.value.trim(), subject: E.subject.value.trim(), level: E.level.value.trim(), duration: dur, price, notes: E.notes.value.trim() });
+    Object.assign(s, { name: E.name.value.trim(), email: E.email.value.trim(), phone: E.phone.value.trim(), meet, drive, subject: E.subject.value.trim(), level: E.level.value.trim(), duration: dur, price, notes: E.notes.value.trim() });
     if (!id) db.students.push(s);
     closeModal();
     if (id && oldPrice !== price){
@@ -1755,6 +1767,7 @@ function openLessonDialog(id, preset = {}){
   const inGroup = l && isGroup(l);
   const body = `<form class="form" id="lf">
     ${inGroup ? `<div class="box"><b>👥 To część lekcji grupowej</b> (${esc(whoLabel(l).replace('👥 ', ''))}).<div class="hint">Tu zmieniasz tylko lekcję tego ucznia. Jeśli zmienisz tu datę lub godzinę, uczeń zostanie przeniesiony osobno (wypadnie z grupy). <button class="btn sm" type="button" id="bOpenGroup">Otwórz całą grupę</button></div></div>` : ''}
+    ${l && (linksFor(l).meet || linksFor(l).drive) ? `<div class="btns" style="margin-bottom:.7rem">${linkBtns(linksFor(l), true)}</div>` : ''}
     <div id="prevBox"></div>
     <div class="row"><label>Uczeń<select name="studentId">${studs.map(x => `<option value="${x.id}" ${x.id === sid ? 'selected' : ''}>${esc(x.name)}${x.subject ? ' – ' + esc(x.subject) : ''}</option>`).join('')}</select></label></div>
     ${isNew ? '<p style="margin:-.3rem 0 .7rem"><button class="btn sm" type="button" id="bGroup">👥 Lekcja grupowa – kilku uczniów naraz</button></p>' : ''}
@@ -2107,8 +2120,11 @@ function parentPayload(s, live){
   const ls = db.lessons.filter(l => l.studentId === s.id && ((l.start.slice(0, 10) >= from && l.start.slice(0, 10) < to) || isOverdue(l) || makeupOpen(l))).sort(byStart);
   const pk = db.packages.filter(p => p.studentId === s.id && (pkgStats(p).left > 0 || ls.some(l => l.packageId === p.id)));
   const idx = new Map(pk.map((p, i) => [p.id, i + 1]));
-  return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, subj: s.subject || '', lvl: s.level || '' },
-    ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
+  // linki grup: tylko grup z lekcji w tym zakresie (bez nazwisk innych uczniów)
+  const gl = [], gIdx = new Map();
+  for (const l of ls) if (isGroup(l)){ const k = groupKey(l), g = groupLinksOf(l); if ((g.meet || g.drive) && !gIdx.has(k)){ gIdx.set(k, gl.length + 1); gl.push({ meet: g.meet || '', drive: g.drive || '' }); } }
+  return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, subj: s.subject || '', lvl: s.level || '', meet: s.meet || '', drive: s.drive || '' }, gl,
+    ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
     pk: pk.map(p => ({ i: idx.get(p.id), n: p.name, c: p.count, pd: p.paidDate || '', pu: db.lessons.filter(l => l.packageId === p.id && status(l) === 'odbyla' && !ls.includes(l)).length })),
     bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '' };
 }
@@ -2169,9 +2185,9 @@ async function parentCreate(s){
 function scopeHelp(){
   return `<p><b>Aplikacja Dropbox nie ma jeszcze uprawnienia do udostępniania plików.</b> Zrób to raz:</p>
     <ol><li>Otwórz <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">konsolę Dropbox</a> i wybierz swoją aplikację.</li>
-    <li>Zakładka <b>Uprawnienia</b> (Permissions) → zaznacz <b>sharing.write</b> (i <b>sharing.read</b>) → <b>Prześlij</b> (Submit) na dole strony.</li>
-    <li>Wróć tutaj: <b>Ustawienia → „Połącz ponownie z Dropbox”</b> i zaloguj się jeszcze raz – dopiero nowe połączenie dostaje nowe uprawnienie.</li></ol>
-    <p class="hint">Szczegóły są w instrukcji (README) w części „Link dla rodzica”.</p>`;
+    <li>Zakładka <b>Uprawnienia</b> (Permissions) → zaznacz <b>sharing.write</b> (sharing.read zaznaczy się sam) → kliknij <b>„Zapisz zmiany”</b> (u góry strony; w starszym wyglądzie „Prześlij” na dole). Po zapisaniu przycisk robi się szary.</li>
+    <li><b>Połącz aplikację ponownie z Dropbox</b> (przycisk poniżej) i zaloguj się jeszcze raz. To konieczne: dotychczasowe połączenie ma stare uprawnienia i Dropbox ich sam nie zmienia. Dane nie znikną.</li></ol>
+    <div class="actions"><span class="hint">Szczegóły: README, część „Link dla rodzica”.</span><button class="btn primary" type="button" id="scRe">Połącz ponownie z Dropbox</button></div>`;
 }
 async function snapshotLink(s){
   const k = crypto.getRandomValues(new Uint8Array(32)), key = await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt']);
@@ -2212,7 +2228,7 @@ async function plCreateFlow(s, renew){
     await parentCreate(s); render(); parentLinkDialog(s, parentUrl(s.parentLink), false);
   } catch (e) {
     console.error(e); render();
-    if (e.scope) openModal('Potrzebne uprawnienie w Dropbox', scopeHelp());
+    if (e.scope){ const m = openModal('Potrzebne uprawnienie w Dropbox', scopeHelp()); $('#scRe', m).onclick = () => { closeModal(); A.dbxReconnect(); }; }
     else alert('Nie udało się utworzyć linku: ' + (e.message || e));
   }
 }
@@ -2235,6 +2251,7 @@ function openGroupDialog(groupId, preset = {}){
   const start = rep ? lStart(rep) : (preset.date && preset.time ? parseL(preset.date + 'T' + preset.time) : defaultStart(preset.date));
   const n = rep ? rep.notes : {topic: '', homework: '', plan: ''};
   const hasSeries = members.some(x => x.seriesId);
+  const gL = rep ? groupLinksOf(rep) : {};
   // stan wierszy: sid -> dane
   const rows = new Map();
   const addRow = (sid, x) => { const s = stu(sid); rows.set(sid, { sid, x: x || null, price: x ? x.price : s.price, att: x ? attOf(x) : '', paid: x ? !!x.paid : false, own: x && x.notes ? (x.notes.own || '') : '', by: x && x.cancel ? x.cancel.by : 'uczen' }); };
@@ -2259,6 +2276,11 @@ function openGroupDialog(groupId, preset = {}){
       <div class="grow ghead"><span>Uczeń</span><span>Cena (zł)</span><span class="att">Obecność</span><span class="gpaid">Opłacona</span><span class="gdet"></span></div>
       <div id="gRows"></div>
       <p class="hint">Cena jest dla każdego ucznia osobno – domyślnie jego zwykła stawka, możesz ją zmienić na cenę za zajęcia grupowe. Pakiety rozliczają się jak zwykle, każdemu uczniowi osobno.</p>
+    </fieldset>
+    <fieldset><legend>Linki dla grupy</legend>
+      ${rep && (gL.meet || gL.drive) ? `<div class="btns" style="margin-bottom:.5rem">${linkBtns(gL, true)}</div>` : ''}
+      <div class="row2" style="margin-bottom:0"><label>Spotkanie online (Google Meet)<input name="gmeet" inputmode="url" value="${esc(gL.meet || '')}" placeholder="https://meet.google.com/…"></label><label>Materiały (Google Drive)<input name="gdrive" inputmode="url" value="${esc(gL.drive || '')}" placeholder="https://drive.google.com/drive/folders/…"></label></div>
+      <p class="hint">${hasSeries || isNew ? 'Linki obowiązują dla wszystkich lekcji tej grupy w cyklu. ' : ''}Rodzice uczniów z grupy zobaczą je w swoim linku dla rodzica. Lekcje indywidualne używają linków z profilu ucznia.</p>
     </fieldset>
     <fieldset><legend>Wspólne notatki dla całej grupy</legend>
       <div class="row"><label>Co robiliśmy<textarea name="topic">${esc(n.topic)}</textarea></label></div>
@@ -2348,6 +2370,9 @@ function openGroupDialog(groupId, preset = {}){
       } else conf = overlapping(newStart, dur, null, groupId);
       if (conf.length && !await confirmDialog(`<p>⚠ <b>Uwaga: ta lekcja nakłada się na inne zajęcia:</b></p>${conflictList(conf)}<p>Zapisać mimo to?</p>`, {ok: 'Zapisz mimo to', cancel: 'Wróć i popraw', title: 'Nakładające się lekcje'})) return;
     }
+    const gmeet = normUrl(E.gmeet.value), gdrive = normUrl(E.gdrive.value);
+    if (gmeet === null || gdrive === null){ alert('Link dla grupy wygląda na nieprawidłowy. Skopiuj go w całości z paska adresu, np. https://meet.google.com/abc-defg-hij'); return; }
+    const setGL = gid => { const k = groupKey({groupId: gid}), all = db.settings.groupLinks || (db.settings.groupLinks = {}); if (gmeet || gdrive) all[k] = {meet: gmeet, drive: gdrive}; else delete all[k]; };
     const removed = members.filter(x => !rows.has(x.studentId));
     if (removed.length && !await confirmDialog(`<p>Z tej lekcji zostanie usunięty: <b>${removed.map(x => esc(stu(x.studentId).name)).join(', ')}</b> (razem z notatkami i płatnością za tę lekcję).</p>`, {danger: true, ok: 'Usuń z lekcji'})) return;
     const notes = { topic: E.topic.value.trim(), homework: E.homework.value.trim(), plan: E.plan.value.trim() };
@@ -2364,7 +2389,7 @@ function openGroupDialog(groupId, preset = {}){
       x.notes = Object.assign({}, notes, { own: r.own.trim() });
     };
     if (isNew && E.recurring.checked){
-      const G = uid(); let cnt = 0;
+      const G = uid(); let cnt = 0; setGL(G);
       for (const r of list){
         const se2 = { id: uid(), studentId: r.sid, startDate: E.date.value, time: E.time.value, duration: dur, price: r.pv, interval: +E.interval.value, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false, group: G };
         db.series.push(se2);
@@ -2373,11 +2398,11 @@ function openGroupDialog(groupId, preset = {}){
       }
       toast(`Dodano ${lekcji(cnt)} grupowych (cyklicznie)`);
     } else if (isNew){
-      const G = uid();
+      const G = uid(); setGL(G);
       for (const r of list){ const x = newLesson({ studentId: r.sid, start: newStart, groupId: G }); fill(x, r); db.lessons.push(x); }
       toast('Dodano lekcję grupową');
     } else {
-      const before = rep.start;
+      const before = rep.start; setGL(groupId);
       for (const r of list){
         let x = r.x;
         if (!x){ x = newLesson({ studentId: r.sid, start: newStart, groupId }); db.lessons.push(x); }
@@ -2405,7 +2430,7 @@ function loadSample(){
   const mk = o => { const s = newStudent(Object.assign(o, {sample: true})); db.students.push(s); return s; };
   const zu = mk({name: 'Zuzanna Kowalczyk', email: 'rodzic.zuzanny@example.com', phone: '500 100 200 (mama)', subject: 'Matematyka', level: 'Szkoła podstawowa, kl. 8', duration: 60, price: 100, notes: 'Przygotowanie do egzaminu ósmoklasisty. Dobrze radzi sobie z geometrią, słabiej z zadaniami tekstowymi.'});
   const mi = mk({name: 'Michał Wiśniewski', email: 'michal.w@example.com', phone: '600 200 300', subject: 'Matematyka', level: 'Matura rozszerzona', duration: 90, price: 150, notes: 'Cel: min. 80% na maturze rozszerzonej. Pracujemy na arkuszach CKE.'});
-  const ju = mk({name: 'Julia Zielińska', email: 'julia.z@example.com', phone: '700 300 400', subject: 'Język angielski', level: 'Liceum, kl. 2', duration: 60, price: 110, notes: 'Ćwiczyć mówienie. Do powtórki czasy przeszłe.'});
+  const ju = mk({name: 'Julia Zielińska', email: 'julia.z@example.com', phone: '700 300 400', subject: 'Język angielski', level: 'Liceum, kl. 2', meet: 'https://meet.google.com/abc-defg-hij', duration: 60, price: 110, notes: 'Ćwiczyć mówienie. Do powtórki czasy przeszłe.'});
   const ka = mk({name: 'Kacper Lewandowski', email: 'rodzic.kacpra@example.com', phone: '800 400 500 (tata)', subject: 'Fizyka', level: 'Liceum, kl. 1', duration: 45, price: 80, notes: 'Rodzice opłacają z góry pakietami po 5 lekcji.'});
   const mkSeries = (s, wd, time, weeksBack) => { const se = { id: uid(), studentId: s.id, startDate: dkey(addDays(ws, wd - 7*weeksBack)), time, duration: s.duration, price: s.price, interval: 1, endDate: null, lastDate: null, stopped: false, sample: true }; db.series.push(se); generateSeries(se, addDays(now, HORIZON)); };
   mkSeries(zu, 1, '17:00', 6); mkSeries(mi, 3, '18:00', 6); mkSeries(ju, 0, '16:00', 6);
