@@ -120,6 +120,8 @@ main{max-width:1200px;margin:0 auto;padding:1rem}
 .whead b{display:block}
 .whead small{color:var(--muted)}
 .wl{border-left:5px solid var(--sc,var(--c));background:var(--bg2);border-radius:6px;padding:4px 6px;margin-bottom:5px;cursor:pointer;font-size:.82rem}
+.wl[style*="--sc"],.chip[style*="--sc"]{background:color-mix(in srgb,var(--sc) 13%,#fff);color:var(--ink)} /* tło w kolorze przedmiotu; status pokazuje etykieta */
+.wl.st-odwolana[style*="--sc"],.chip.st-odwolana[style*="--sc"]{background:#f3f4f6;color:var(--muted)}
 .wl b{display:block}
 .wl .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wl.st-odwolana .nm,.wl.st-odwolana b{text-decoration:line-through}
@@ -1286,7 +1288,7 @@ VIEWS.kalendarz = () => {
     for (let i = 0; i < 7; i++){
       const day = addDays(a, i), k = dkey(day), ls = collapse(all.filter(l => l.start.startsWith(k))), t = totals(ls);
       body += `<div class="wcol ${k === tk ? 'today' : ''}"><div class="whead" data-act="calDay" data-date="${k}"><b>${DAY_SHORT[i]} ${fmtShort(day)}</b><small>${t.count ? lekcji(t.count) + ' · ' + fmtHours(t.min) : 'wolne'}</small></div>
-        ${ls.map(l => { const grp = isGroup(l); return `<div class="wl st-${status(l)}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(whoLabel(l, grp))}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${grp ? '<span class="pill">grupowa</span>' : payPill(l)}</div></div>`; }).join('')}
+        ${ls.map(l => { const grp = isGroup(l); return `<div class="wl st-${status(l)}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(whoLabel(l, grp))}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${status(l) !== 'zaplanowana' ? stPill(l) + ' ' : ''}${grp ? '<span class="pill">grupowa</span>' : payPill(l)}</div></div>`; }).join('')}
         <button class="addmini" data-act="newLesson" data-date="${k}">+ Dodaj</button></div>`;
     }
     body += '</div>';
