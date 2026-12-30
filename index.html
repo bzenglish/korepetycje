@@ -165,9 +165,18 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .row4{grid-template-columns:1.3fr 1fr 1fr 1fr}
 .row2>label:not(.chk),.row3>label:not(.chk),.row4>label:not(.chk){justify-content:space-between} /* pola w jednym wierszu równo, nawet gdy podpis ma 2 linijki */
 .box{background:#f9fafb;border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;margin-bottom:.7rem}
-.gpick{display:flex;flex-wrap:wrap;gap:.35rem;max-height:160px;overflow:auto}
-.gpick label.chk{border:1px solid var(--line);border-radius:999px;padding:.2rem .65rem;background:#fff;font-size:.9rem;cursor:pointer}
-.gpick label.chk.on{background:var(--brand2);border-color:var(--brand)}
+.gsel{display:flex;flex-wrap:wrap;gap:.35rem;margin:.35rem 0 .55rem;max-height:150px;overflow:auto}
+.gchip{display:inline-flex;align-items:center;gap:.15rem;padding:.2rem .2rem .2rem .7rem;border-radius:999px;font-size:.9rem;font-weight:600}
+.gchip button{border:0;background:none;cursor:pointer;font-size:1.15rem;line-height:1;color:inherit;padding:0 .35rem;border-radius:50%}
+.gchip button:hover{background:#0000001a}
+.gres{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;margin-top:.3rem;max-height:280px;overflow:auto;background:#fff}
+.gres:empty{display:none}
+.gopt{display:flex;align-items:center;gap:.5rem;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:.4rem .6rem;cursor:pointer;font:inherit;color:var(--ink)}
+.gopt:hover,.gopt.on{background:var(--brand2)}
+.gopt.all{color:var(--brand);font-weight:600}
+.gnote{padding:.4rem .6rem}
+.grecent{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.5rem}
+.grecent:empty{display:none}
 .grow{display:grid;grid-template-columns:minmax(120px,1.3fr) 90px minmax(150px,1.5fr) auto auto;gap:.45rem;align-items:center;padding:.45rem 0;border-bottom:1px solid var(--line)}
 .grow .own{grid-column:1/-1}
 .grow .nm{font-weight:600}
@@ -2278,7 +2287,11 @@ function openGroupDialog(groupId, preset = {}){
   members.forEach(x => addRow(x.studentId, x));
   if (isNew && preset.studentId && stu(preset.studentId)) addRow(preset.studentId);
   const body = `<form class="form" id="gf">
-    <div class="box"><div class="small muted" style="margin-bottom:.35rem">Zaznacz uczniów, którzy są w tej grupie:</div><div class="gpick" id="gPick"></div></div>
+    <div class="box"><div class="small muted">Uczniowie w tej grupie:</div>
+      <div class="gsel" id="gSel"></div>
+      <input type="search" id="gQ" placeholder="🔍 Dodaj ucznia – wpisz imię, nazwisko, przedmiot lub klasę…" autocomplete="off" aria-label="Szukaj ucznia do dodania">
+      <div class="gres" id="gRes"></div>
+      <div class="grecent" id="gRecent"></div></div>
     <div id="gPrev"></div>
     <div class="row4" id="whenRow">
       <label>Data<input type="date" name="date" value="${dkey(start)}" required></label>
@@ -2315,7 +2328,38 @@ function openGroupDialog(groupId, preset = {}){
   const m = openModal(isNew ? 'Nowa lekcja grupowa' : 'Lekcja grupowa', body, {wide: true, noFocus: !isNew});
   const f = $('#gf', m), E = f.elements;
   const curStart = () => E.date.value + 'T' + (E.time.value || '00:00');
-  const fillPick = () => { $('#gPick', m).innerHTML = studs.map(s => `<label class="chk ${rows.has(s.id) ? 'on' : ''}"><input type="checkbox" data-sid="${s.id}" ${rows.has(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join(''); };
+  // wybór uczniów: wyszukiwarka (wygodna także przy setkach uczniów) + skład ostatnich grup
+  const sIdx = new Map(studs.map(s => [s.id, norm([s.name, s.subject, s.level].join(' '))]));
+  const recent = (() => {
+    const ids = new Map(), last = new Map();
+    for (const l of db.lessons) if (l.groupId && l.groupId !== groupId){ const k = groupKey(l); (ids.get(k) || ids.set(k, new Set()).get(k)).add(l.studentId); if (!last.has(k) || l.start > last.get(k)) last.set(k, l.start); }
+    const seen = new Set(), out = [];
+    for (const k of [...last.keys()].sort((a, b) => last.get(b).localeCompare(last.get(a)))){
+      const list = [...ids.get(k)].filter(id => sIdx.has(id)).sort(); const sig = list.join(',');
+      if (list.length < 2 || seen.has(sig)) continue; seen.add(sig); out.push(list); if (out.length >= 6) break;
+    }
+    return out;
+  })();
+  let found = [];
+  const addS = sid => { if (sid && !rows.has(sid) && sIdx.has(sid)) addRow(sid, members.find(x => x.studentId === sid)); };
+  const fillRes = () => {
+    const words = norm($('#gQ', m).value).split(/\s+/).filter(Boolean);
+    found = words.length ? studs.filter(s => !rows.has(s.id) && words.every(w => sIdx.get(s.id).includes(w))) : [];
+    $('#gRes', m).innerHTML = !words.length ? '' : found.length
+      ? found.slice(0, 8).map((s, i) => `<button type="button" class="gopt ${i ? '' : 'on'}" data-add="${s.id}"><span class="avatar" style="width:26px;height:26px;font-size:.7rem;${avStyle(s)}">${esc(initials(s.name))}</span><b>${esc(s.name)}</b> <span class="muted small">${esc([s.subject, s.level].filter(Boolean).join(' · '))}</span></button>`).join('')
+        + (found.length > 8 ? `<div class="small muted gnote">…i jeszcze ${found.length - 8} – wpisz dokładniej, np. imię i nazwisko</div>` : '')
+        + (found.length > 1 && found.length <= 40 ? `<button type="button" class="gopt all" data-addall="1">+ Dodaj wszystkich znalezionych (${found.length})</button>` : '')
+      : '<div class="small muted gnote">Nie znaleziono ucznia o takich danych.</div>';
+  };
+  const fillRecent = () => {
+    const rc = recent.filter(list => list.some(id => !rows.has(id)));
+    $('#gRecent', m).innerHTML = rc.length ? `<span class="small muted">Skład z ostatnich grup:</span>${rc.map((list, i) => `<button type="button" class="btn sm" data-rc="${recent.indexOf(list)}" title="${esc(list.map(id => stu(id).name).join(', '))}">👥 ${esc(list.slice(0, 4).map(id => shortName(stu(id).name)).join(', '))}${list.length > 4 ? ' +' + (list.length - 4) : ''}</button>`).join('')}` : '';
+  };
+  const fillPick = () => {
+    const sel = [...rows.keys()].map(stu).filter(Boolean).sort(byName);
+    $('#gSel', m).innerHTML = sel.length ? sel.map(s => `<span class="gchip" style="${avStyle(s)}">${esc(s.name)}<button type="button" data-rm="${s.id}" title="Usuń z grupy" aria-label="Usuń z grupy: ${esc(s.name)}">×</button></span>`).join('') : '<span class="small muted">Nikogo jeszcze nie dodano – wyszukaj ucznia poniżej.</span>';
+    fillRes(); fillRecent();
+  };
   const fillSum = () => { const r = [...rows.values()]; const sum = r.filter(x => !['odw_f', 'nb_f'].includes(x.att)).reduce((t, x) => t + (parseNum(x.price) || 0), 0); $('#gSum', m).textContent = r.length ? `${r.length} os. · razem ${fmtMoney(sum)}` : ''; };
   const fillRows = () => {
     const list = [...rows.values()].sort((a, b) => stu(a.sid).name.localeCompare(stu(b.sid).name, 'pl'));
@@ -2339,9 +2383,18 @@ function openGroupDialog(groupId, preset = {}){
   const dayHint = () => { const v = E.date.value; $('#dayHint', m).textContent = v ? cap(fmtDateLong(parseD(v))) : ''; };
   const toggles = () => { if (isNew) $$('.rec', m).forEach(x => x.hidden = !E.recurring.checked); };
   fillPick(); fillRows(); fillPrev(); dayHint(); toggles();
-  $('#gPick', m).onchange = e => { const sid = e.target.dataset.sid; if (!sid) return;
-    if (e.target.checked){ const old = members.find(x => x.studentId === sid); addRow(sid, old); } else rows.delete(sid);
-    e.target.parentElement.classList.toggle('on', e.target.checked); fillRows(); fillPrev(); };
+  const picked = keepQ => { if (!keepQ) $('#gQ', m).value = ''; fillPick(); fillRows(); fillPrev(); $('#gQ', m).focus(); };
+  $('#gQ', m).oninput = fillRes;
+  $('#gQ', m).onkeydown = e => {
+    if (e.key === 'Enter'){ e.preventDefault(); const on = $('#gRes .gopt.on', m); if (on && on.dataset.add){ addS(on.dataset.add); picked(); } return; }
+    if (e.key === 'Escape' && e.target.value){ e.preventDefault(); e.stopPropagation(); e.target.value = ''; fillRes(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ const opts = $$('#gRes .gopt[data-add]', m); if (!opts.length) return; e.preventDefault();
+      let i = opts.findIndex(o => o.classList.contains('on')); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
+      opts.forEach((o, j) => o.classList.toggle('on', j === i)); opts[i].scrollIntoView({block: 'nearest'}); }
+  };
+  $('#gRes', m).onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.addall) found.forEach(s => addS(s.id)); else addS(b.dataset.add); picked(); };
+  $('#gSel', m).onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; rows.delete(b.dataset.rm); picked(true); };
+  $('#gRecent', m).onclick = e => { const b = e.target.closest('[data-rc]'); if (!b) return; recent[+b.dataset.rc].forEach(addS); picked(true); };
   $('#gRows', m).oninput = $('#gRows', m).onchange = e => { const row = e.target.closest('.grow'); if (!row) return; const r = rows.get(row.dataset.sid);
     if (e.target.name === 'gp') r.price = e.target.value; else if (e.target.name === 'ga'){ r.att = e.target.value; if (r.att.startsWith('odw')) r.by = r.by || 'uczen'; } else if (e.target.name === 'gpd') r.paid = e.target.checked; else if (e.target.name === 'go') r.own = e.target.value;
     fillSum(); };
