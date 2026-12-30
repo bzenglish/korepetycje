@@ -39,52 +39,6 @@ html[data-theme=grafitowy]{--bg:#f1f3f5;--brand:#334155;--brand2:#f1f5f9;--brand
   html[data-theme=ciemny] .modal-bg{background:rgba(0,0,0,.6)}
 }
 /* ===== STYLE (Ustawienia → Wygląd → Styl): kształty, czcionki, cienie, odstępy; niezależne od kolorów ===== */
-/* Przyjazny – duże zaokrąglenia, miękkie cienie, okrągła czcionka */
-html[data-style=przyjazny]{--radius:20px}
-html[data-style=przyjazny] body{font-family:ui-rounded,"Nunito","Arial Rounded MT Bold","Trebuchet MS","Segoe UI",sans-serif}
-html[data-style=przyjazny] :is(h1,h2,.logo){font-weight:800}
-html[data-style=przyjazny] :is(.card,.tile,.totals,.wcol,.mcell,.banner){border-color:transparent;box-shadow:0 3px 14px rgba(15,23,42,.08)}
-html[data-style=przyjazny] .lesson{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;box-shadow:0 3px 14px rgba(15,23,42,.08)}
-html[data-style=przyjazny] :is(.wcol,.lesson,.box,.prev,.gres,.scur){border-radius:16px}
-html[data-style=przyjazny] .mcell{border-radius:14px}
-html[data-style=przyjazny] :is(.wl,.chip){border-radius:10px}
-html[data-style=przyjazny] :is(.btn,.seg,nav.main a,.form input,.form select,.toolbar input[type=search],.addmini){border-radius:999px}
-html[data-style=przyjazny] .form textarea{border-radius:16px}
-html[data-style=przyjazny] .btn{padding:.55rem 1.1rem}
-html[data-style=przyjazny] .modal{border-radius:26px}
-html[data-style=przyjazny] :is(.wcol.today,.mcell.today){border-color:var(--brand)}
-/* Elegancki – czcionka szeryfowa, ostre rogi, cienkie linie */
-html[data-style=elegancki]{--radius:3px}
-html[data-style=elegancki] body{font-family:Cambria,Georgia,"Times New Roman",serif;font-size:16px}
-html[data-style=elegancki] :is(h1,h2,h3,.logo,.caltool .label,.tile b){font-family:Georgia,Cambria,serif;font-weight:600;letter-spacing:.01em}
-html[data-style=elegancki] .tile b{font-weight:400;font-size:1.6rem}
-html[data-style=elegancki] .card > h2{border-bottom:1px solid var(--line);padding-bottom:.5rem}
-html[data-style=elegancki] .top{border-bottom:3px double var(--brand)}
-html[data-style=elegancki] :is(.btn,.seg,nav.main a,.form input,.form select,.form textarea,.search input,.toolbar input[type=search],.wcol,.mcell,.lesson,.box,.prev,.wl,.chip,.gres,.scur,.pill,.addmini,.banner){border-radius:2px}
-html[data-style=elegancki] .modal{border-radius:3px}
-html[data-style=elegancki] .lesson{border-left-width:3px}
-html[data-style=elegancki] .btn{letter-spacing:.02em}
-@media (min-width:901px){
-  html[data-style=elegancki] nav.main a{text-transform:uppercase;font-size:.78rem;letter-spacing:.09em}
-  html[data-style=elegancki] nav.main a.on{background:none;box-shadow:inset 0 -2px 0 var(--brand)}
-}
-/* Minimalistyczny – bez ramek i tła kart, dużo powietrza, cienkie nagłówki */
-html[data-style=minimal]{--radius:0;--bg:var(--card)}
-html[data-style=minimal] body{font-family:"Segoe UI Variable Text","Segoe UI",Helvetica,Arial,sans-serif}
-html[data-style=minimal] h1{font-weight:300;font-size:2rem}
-html[data-style=minimal] :is(.card > h2,.sec > h2){font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:700}
-html[data-style=minimal] :is(.card,.totals){border:0;border-top:1px solid var(--line);border-radius:0;padding:1.2rem 0}
-html[data-style=minimal] .tile{border:0;padding:.3rem 0}
-html[data-style=minimal] .tile b{font-size:1.9rem;font-weight:300}
-html[data-style=minimal] :is(.btn,.seg,nav.main a,.wcol,.mcell,.box,.prev,.wl,.chip,.gres,.scur,.addmini,.banner,.modal){border-radius:0}
-html[data-style=minimal] .btn{border-color:var(--ink)}
-html[data-style=minimal] nav.main a.on{background:none;color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
-html[data-style=minimal] .lesson{border:0;border-bottom:1px solid var(--line);border-left:3px solid var(--sc,var(--c));border-radius:0;margin:0}
-html[data-style=minimal] .box{background:none}
-html[data-style=minimal] :is(.form input:not([type=checkbox]):not([type=radio]):not([type=color]),.form select,.form textarea){border:0;border-bottom:1px solid var(--line2);border-radius:0;background:transparent;padding-left:.1rem}
-html[data-style=minimal] .banner{border-width:0 0 0 3px}
-html[data-style=minimal] .wcol{border-width:0 0 0 1px}
-html[data-style=minimal] .wcol.today{border-width:0 0 0 3px}
 /* Zeszyt – papier w kratkę, „odręczne” nagłówki, przyciski jak naklejki */
 html[data-style=zeszyt]{--radius:4px;--grid:color-mix(in srgb,var(--brand) 11%,transparent)}
 html[data-style=zeszyt] body{background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
@@ -97,41 +51,226 @@ html[data-style=zeszyt] .btn:active{transform:translate(2px,2px);box-shadow:none
 html[data-style=zeszyt] .btn.primary{border-color:var(--ink)}
 html[data-style=zeszyt] .seg{border:1.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
 html[data-style=zeszyt] .lesson{border-top-color:var(--line2);border-right-color:var(--line2);border-bottom-color:var(--line2);box-shadow:2px 2px 0 rgba(0,0,0,.06)}
-/* Wyrazisty – pasek w kolorze motywu, karty z cieniem, mocne nagłówki */
-html[data-style=wyrazisty] .top{background:var(--brand);border-bottom:0;box-shadow:0 2px 10px rgba(0,0,0,.18)}
-html[data-style=wyrazisty] .top .logo{color:#fff}
-html[data-style=wyrazisty] .top .search input{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
-html[data-style=wyrazisty] .top .search input::placeholder{color:rgba(255,255,255,.8)}
+/* Panel boczny – menu w ciemnym panelu po lewej (na komputerze), duże nagłówki, karty z cieniem */
+html[data-style=panel]{--radius:16px;--bg:#eef1f6;--side:color-mix(in srgb,var(--brand) 25%,#0b1020)}
+html[data-style=panel] h1{font-size:2rem;font-weight:800;letter-spacing:-.02em}
+html[data-style=panel] h2{font-weight:800}
+html[data-style=panel] :is(.card,.tile,.totals,.wcol,.mcell){border-color:transparent;box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.07)}
+html[data-style=panel] .lesson{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;box-shadow:0 1px 3px rgba(15,23,42,.1)}
+html[data-style=panel] :is(.wcol.today,.mcell.today){border-color:var(--brand)}
+html[data-style=panel] .tile{border-left:5px solid var(--brand)}
+html[data-style=panel] .tile b{font-size:1.7rem;font-weight:800}
+html[data-style=panel] .top{background:var(--side);border-bottom:0;color:#e2e8f0}
+html[data-style=panel] .top .logo{color:#fff}
+html[data-style=panel] .top .search input{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:#fff}
+html[data-style=panel] .top .search input::placeholder{color:rgba(255,255,255,.55)}
+html[data-style=panel] nav.main{background:var(--side)!important;border-top-color:transparent!important}
+html[data-style=panel] nav.main a{color:#cbd5e1}
+html[data-style=panel] nav.main a.on{background:var(--brand);color:#fff}
 @media (min-width:901px){
-  html[data-style=wyrazisty] .top nav.main a{color:#fff}
-  html[data-style=wyrazisty] .top nav.main a.on{background:rgba(255,255,255,.22);color:#fff}
+  html[data-style=panel] body{padding-left:250px}
+  html[data-style=panel] .top{position:fixed;left:0;top:0;bottom:0;width:250px;flex-direction:column;align-items:stretch;gap:1.3rem;padding:1.6rem 1rem;z-index:40}
+  html[data-style=panel] .top .logo{font-size:1.35rem;padding:0 .4rem}
+  html[data-style=panel] .top .search{max-width:none;flex:none}
+  html[data-style=panel] nav.main{flex-direction:column;gap:.25rem}
+  html[data-style=panel] nav.main a{padding:.75rem .9rem;border-radius:12px;font-size:1rem}
+  html[data-style=panel] nav.main a .ic{margin-right:.75rem}
+  html[data-style=panel] main{max-width:1400px;padding:1.8rem 2.2rem}
+  html[data-style=panel] #srvbar{max-width:1400px!important;padding:1.4rem 2.2rem 0!important}
 }
-html[data-style=wyrazisty] :is(h1,h2){font-weight:800}
-html[data-style=wyrazisty] h1{font-size:1.75rem}
-html[data-style=wyrazisty] :is(.card,.tile,.totals,.wcol,.mcell){border-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 16px rgba(0,0,0,.06)}
-html[data-style=wyrazisty] .lesson{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 16px rgba(0,0,0,.06)}
-html[data-style=wyrazisty] .tile{border-top:4px solid var(--brand)}
-html[data-style=wyrazisty] :is(.wcol.today,.mcell.today){border-color:var(--brand)}
-html[data-style=wyrazisty] .btn{font-weight:600;border-radius:10px}
-html[data-style=wyrazisty] .btn.primary{box-shadow:0 4px 12px color-mix(in srgb,var(--brand) 40%,transparent)}
-/* Kompaktowy – mniejsze odstępy i czcionka, więcej lekcji na ekranie */
-html[data-style=kompakt]{--radius:8px}
-html[data-style=kompakt] body{font-size:13.5px;line-height:1.35}
-html[data-style=kompakt] main{padding:.6rem}
-html[data-style=kompakt] h1{font-size:1.25rem}
-html[data-style=kompakt] h2{font-size:1rem;margin-bottom:.4rem}
-html[data-style=kompakt] .card{padding:.65rem .8rem}
-html[data-style=kompakt] .tile{padding:.45rem .7rem}
-html[data-style=kompakt] .tile b{font-size:1.1rem}
-html[data-style=kompakt] .tiles,html[data-style=kompakt] .page-head{margin-bottom:.6rem}
-html[data-style=kompakt] .btn{padding:.3rem .65rem}
-html[data-style=kompakt] .btn.sm{padding:.18rem .45rem}
-html[data-style=kompakt] .lesson{padding:.35rem .55rem;margin-bottom:.3rem;gap:.5rem}
-html[data-style=kompakt] .lesson .lt{min-width:78px}
-html[data-style=kompakt] :is(.form input,.form select,.form textarea){padding:.32rem .5rem;font-size:.9rem}
-html[data-style=kompakt] .mcell{min-height:80px}
-html[data-style=kompakt] .wcol{min-height:150px}
-html[data-style=kompakt] .top{padding:.35rem .8rem}
+/* Szkło – kolorowe tło, półprzezroczyste „szklane” karty, gradienty */
+html[data-style=szklo]{--radius:22px}
+html[data-style=szklo] body{background:radial-gradient(at 12% 8%,color-mix(in srgb,var(--brand) 45%,transparent) 0,transparent 45%),radial-gradient(at 88% 18%,rgba(240,171,252,.55) 0,transparent 42%),radial-gradient(at 55% 95%,rgba(103,232,249,.5) 0,transparent 50%),var(--bg);background-attachment:fixed}
+html[data-style=szklo] :is(.card,.tile,.totals,.banner,.modal){background:color-mix(in srgb,var(--card) 55%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid color-mix(in srgb,var(--card) 80%,transparent);box-shadow:0 8px 32px rgba(31,38,135,.12)}
+html[data-style=szklo] :is(.wcol,.mcell){background:color-mix(in srgb,var(--card) 45%,transparent);border-color:color-mix(in srgb,var(--card) 70%,transparent);border-radius:16px}
+html[data-style=szklo] .lesson{background:color-mix(in srgb,var(--card) 60%,transparent);border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;border-radius:16px}
+html[data-style=szklo] :is(.wcol.today,.mcell.today){border-color:var(--brand)}
+html[data-style=szklo] .top{background:color-mix(in srgb,var(--card) 82%,transparent);/* bez backdrop-filter – inaczej menu (dok) nie przykleja się do dołu ekranu */border-bottom-color:color-mix(in srgb,var(--card) 70%,transparent)}
+html[data-style=szklo] nav.main{-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+@media (max-width:900px){ html[data-style=szklo] nav.main{background:color-mix(in srgb,var(--card) 70%,transparent)!important} }
+html[data-style=szklo] h1{font-size:2.1rem;font-weight:800;background:linear-gradient(90deg,var(--brand),#db2777);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+html[data-style=szklo] :is(.btn,.seg,nav.main a,.form input,.form select,.toolbar input[type=search]){border-radius:999px}
+html[data-style=szklo] .form textarea{border-radius:16px}
+html[data-style=szklo] .btn{background:color-mix(in srgb,var(--card) 60%,transparent);border-color:color-mix(in srgb,var(--card) 85%,transparent)}
+html[data-style=szklo] .btn.primary{background:linear-gradient(135deg,var(--brand),#db2777);border-color:transparent;box-shadow:0 6px 18px color-mix(in srgb,var(--brand) 35%,transparent)}
+html[data-style=szklo] .seg button.on{background:linear-gradient(135deg,var(--brand),#db2777)}
+html[data-style=szklo] .modal-bg{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+/* Plakat – grube czarne ramki, twarde cienie, krzykliwe kolory, wielkie litery */
+html[data-style=plakat]{--radius:0;--bg:#fff4cc;--card:#fff;--ink:#000;--muted:#3f3f46;--line:#000;--line2:#000;--soft:#fffbea;--soft2:#f4f4f5;--brand:#ff4d00;--brand2:#ffde59;--brand3:#000;--brandInk:#000}
+html[data-style=plakat] body{font-family:"Segoe UI",Arial,sans-serif;font-weight:500}
+html[data-style=plakat] :is(h1,h2,.logo,.caltool .label,.tile b){font-family:"Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;letter-spacing:-.01em;font-weight:900}
+html[data-style=plakat] h1{font-size:2.5rem;line-height:1.05}
+html[data-style=plakat] :is(.card,.tile,.totals,.modal,.banner){border:3px solid #000;border-radius:0;box-shadow:6px 6px 0 #000}
+html[data-style=plakat] :is(.wcol,.mcell,.box,.gres,.scur,.prev){border:2px solid #000;border-radius:0}
+html[data-style=plakat] :is(.wcol.today,.mcell.today){border-width:4px;box-shadow:4px 4px 0 var(--brand)}
+html[data-style=plakat] .lesson{border:2.5px solid #000;border-left:12px solid var(--sc,var(--c));border-radius:0;box-shadow:4px 4px 0 #000}
+html[data-style=plakat] :is(.wl,.chip){border-radius:0}
+html[data-style=plakat] .tiles .tile:nth-child(4n+1){background:#ffde59}
+html[data-style=plakat] .tiles .tile:nth-child(4n+2){background:#a7f3d0}
+html[data-style=plakat] .tiles .tile:nth-child(4n+3){background:#fda4af}
+html[data-style=plakat] .tiles .tile:nth-child(4n+4){background:#93c5fd}
+html[data-style=plakat] .tile span{color:#000}
+html[data-style=plakat] .btn{border:2.5px solid #000;border-radius:0;box-shadow:3px 3px 0 #000;font-weight:800;text-transform:uppercase;font-size:.82rem;letter-spacing:.02em}
+html[data-style=plakat] .btn:active{transform:translate(3px,3px);box-shadow:none}
+html[data-style=plakat] .btn.primary{color:#000}
+html[data-style=plakat] .seg{border:2.5px solid #000;border-radius:0;box-shadow:3px 3px 0 #000}
+html[data-style=plakat] .seg button.on{color:#000;font-weight:800}
+html[data-style=plakat] .top{background:#ffde59;border-bottom:4px solid #000}
+html[data-style=plakat] .top .logo{color:#000}
+html[data-style=plakat] .search input{border:2.5px solid #000;border-radius:0;background:#fff}
+html[data-style=plakat] nav.main a{border-radius:0;font-weight:800;text-transform:uppercase;font-size:.85rem}
+html[data-style=plakat] nav.main a.on{background:#000;color:#fff}
+@media (max-width:900px){ html[data-style=plakat] nav.main{border-top:4px solid #000!important;background:#ffde59!important} html[data-style=plakat] nav.main a{font-size:.62rem} }
+html[data-style=plakat] .pill{border:2px solid #000;border-radius:0;color:#000}
+html[data-style=plakat] :is(.form input:not([type=checkbox]):not([type=radio]):not([type=color]),.form select,.form textarea,.toolbar input[type=search]){border:2.5px solid #000;border-radius:0}
+html[data-style=plakat] .modal-bg{background:rgba(255,222,89,.55)}
+html[data-style=plakat] a{color:#000;text-decoration-thickness:2px}
+/* Tablica – zielona tablica szkolna, kreda, drewniana rama */
+html[data-style=tablica]{color-scheme:dark;--radius:6px;--bg:#22352b;--card:#2a4033;--ink:#f1f5ee;--muted:#b7c6ba;--line:rgba(255,255,255,.22);--line2:rgba(255,255,255,.35);--soft:#2f4739;--soft2:#365140;--brand:#f6d365;--brand2:rgba(246,211,101,.16);--brand3:rgba(246,211,101,.45);--brandInk:#f6d365;--danger:#ff8a80;--ok:#a5d6a7}
+html[data-style=tablica] body{background-color:var(--bg);background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1.5px),radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.05),transparent 60%);background-size:5px 5px,100% 100%;background-attachment:fixed}
+html[data-style=tablica] :is(h1,h2,h3,.logo,.caltool .label,.tile b){font-family:"Segoe Print","Chalkboard SE","Bradley Hand","Comic Sans MS",cursive;font-weight:700;letter-spacing:.02em;text-shadow:0 0 1px rgba(255,255,255,.4)}
+html[data-style=tablica] h1{font-size:2.1rem}
+html[data-style=tablica] .top{background:linear-gradient(#7a5230,#5b3a1e);border-bottom:6px solid #3e2611;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+html[data-style=tablica] .top .logo{color:#fff3d6}
+html[data-style=tablica] .top .search input{background:rgba(0,0,0,.25);border-color:rgba(255,255,255,.25);color:#fff}
+html[data-style=tablica] :is(.card,.tile,.totals,.wcol,.mcell,.banner){background:rgba(255,255,255,.035);border:2px dashed rgba(255,255,255,.32)}
+html[data-style=tablica] :is(.wcol.today,.mcell.today){border:2px solid var(--brand)}
+html[data-style=tablica] .lesson{background:rgba(255,255,255,.05);border-top:1.5px dashed rgba(255,255,255,.3);border-right:1.5px dashed rgba(255,255,255,.3);border-bottom:1.5px dashed rgba(255,255,255,.3)}
+html[data-style=tablica] .modal{background:#2a4033;border:6px solid #5b3a1e}
+html[data-style=tablica] .btn{background:transparent;border:2px solid rgba(255,255,255,.65);color:#fff}
+html[data-style=tablica] .btn:hover{background:rgba(255,255,255,.08)}
+html[data-style=tablica] .btn.primary{background:#f6d365;border-color:#f6d365;color:#1f3127;font-weight:700}
+html[data-style=tablica] .seg button{background:transparent}
+html[data-style=tablica] .seg button.on{background:#f6d365;color:#1f3127}
+html[data-style=tablica] a{color:#f6d365}
+html[data-style=tablica] :is(.form input:not([type=checkbox]):not([type=radio]):not([type=color]),.form select,.form textarea){background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.35);color:var(--ink)}
+html[data-style=tablica] .warn{color:#fcd34d}
+html[data-style=tablica] .banner.warnb{background:rgba(246,211,101,.1);border-color:rgba(246,211,101,.5)}
+html[data-style=tablica] .modal-bg{background:rgba(0,0,0,.55)}
+/* Terminal – czarny ekran, zielona czcionka maszynowa, jak stary komputer */
+html[data-style=terminal]{color-scheme:dark;--radius:0;--bg:#060a07;--card:#0b120c;--ink:#b6f7c1;--muted:#5fae73;--line:#1d3a25;--line2:#2b5234;--soft:#0f1a11;--soft2:#132116;--brand:#39ff88;--brand2:#0f2a16;--brand3:#1f5a2c;--brandInk:#39ff88;--danger:#ff6b6b;--ok:#39ff88}
+html[data-style=terminal] body{font-family:Consolas,"Cascadia Mono","Courier New",monospace;font-size:14px;text-shadow:0 0 5px rgba(57,255,136,.28)}
+html[data-style=terminal] body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:500;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px)}
+html[data-style=terminal] :is(h1,h2,.logo){font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+html[data-style=terminal] h1::before{content:"> ";color:var(--muted)}
+html[data-style=terminal] .card > h2::before{content:"# ";color:var(--muted)}
+html[data-style=terminal] h1::after{content:"_";animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+html[data-style=terminal] :is(.card,.tile,.totals,.wcol,.mcell,.box,.prev,.gres,.scur,.banner,.modal,.wl,.chip,.addmini,nav.main a,.seg,.search input,.toolbar input[type=search]){border-radius:0}
+html[data-style=terminal] :is(.card,.tile,.totals,.wcol,.mcell,.banner,.modal){border:1px solid var(--line2)}
+html[data-style=terminal] .lesson{border-radius:0;border-color:var(--line2);border-left:4px solid var(--sc,var(--c))}
+
+html[data-style=terminal] .btn{background:transparent;color:var(--brand);border-radius:0;text-transform:lowercase}
+html[data-style=terminal] .btn:hover{background:var(--brand);color:#000;text-shadow:none}
+html[data-style=terminal] .btn.primary{background:var(--brand);color:#000;text-shadow:none}
+html[data-style=terminal] .btn.danger{border-color:var(--danger);color:var(--danger)}
+html[data-style=terminal] .seg button{background:transparent;color:var(--brand)}
+html[data-style=terminal] :is(.seg button.on,nav.main a.on){background:var(--brand);color:#000;text-shadow:none}
+html[data-style=terminal] a{color:var(--brand)}
+html[data-style=terminal] .top{border-bottom-color:var(--line2)}
+html[data-style=terminal] :is(.form input:not([type=checkbox]):not([type=radio]):not([type=color]),.form select,.form textarea){background:#000;border-color:var(--line2);border-radius:0;color:var(--ink);caret-color:var(--brand)}
+html[data-style=terminal] .pill{background:transparent;border:1px solid currentColor;border-radius:0}
+html[data-style=terminal] .st-zaplanowana{--c:#7dd3fc}
+html[data-style=terminal] .st-trwa,html[data-style=terminal] .pill.ov{--c:#fcd34d}
+html[data-style=terminal] .st-odbyla,html[data-style=terminal] .pay-paid{--c:#86efac}
+html[data-style=terminal] :is(.st-odwolana,.pay-free,.pay-soon){--c:#9ca3af}
+html[data-style=terminal] :is(.st-nieobecnosc,.pay-unpaid){--c:#fca5a5}
+html[data-style=terminal] .pay-pakiet{--c:#c4b5fd}
+html[data-style=terminal] .pill.mk{color:#fcd34d}
+html[data-style=terminal] .warn{color:#fcd34d}
+html[data-style=terminal] .banner.warnb{background:#1a1705;border-color:#5c4d0b}
+html[data-style=terminal] .avatar{border-radius:0}
+html[data-style=terminal] .modal-bg{background:rgba(0,0,0,.7)}
+@media print{ html[data-style=terminal] body::after{display:none} }
+/* ===== UKŁAD: menu, okna i przyciski różne w każdym stylu ===== */
+@keyframes kSlideL{from{transform:translateX(70px);opacity:0}}
+@keyframes kSlideU{from{transform:translateY(80px);opacity:0}}
+@keyframes kPop{from{transform:scale(.9);opacity:0}}
+@keyframes kPin{from{transform:rotate(-4deg) translateY(-30px);opacity:0}}
+/* Panel boczny: okna wysuwają się z prawej jak szuflada */
+html[data-style=panel] .modal-bg{justify-content:flex-end;align-items:stretch;padding:0}
+html[data-style=panel] .modal{border-radius:0;min-height:100vh;max-width:580px;animation:kSlideL .22s ease-out;box-shadow:-24px 0 60px rgba(0,0,0,.25)}
+html[data-style=panel] .modal.wide{max-width:860px}
+html[data-style=panel] .mhd{background:var(--side);border-bottom:0;padding:1.1rem 1.3rem}
+html[data-style=panel] .mhd h2{color:#fff}
+html[data-style=panel] .mhd .x{color:#cbd5e1}
+html[data-style=panel] .mbd{padding:1.3rem}
+html[data-style=panel] .btn{border-radius:10px;padding:.55rem 1rem}
+html[data-style=panel] .btn.primary{box-shadow:0 4px 14px color-mix(in srgb,var(--brand) 35%,transparent)}
+/* Szkło: pływający pasek u góry, menu jako „dok” na dole, okna na środku */
+html[data-style=szklo] .top{position:sticky;top:10px;margin:10px auto 0;max-width:1180px;border-radius:999px;border:1px solid color-mix(in srgb,var(--card) 85%,transparent);box-shadow:0 8px 30px rgba(31,38,135,.12)}
+html[data-style=szklo] nav.main{position:fixed;left:50%;right:auto;bottom:18px;transform:translateX(-50%);z-index:50;display:flex;gap:.25rem;padding:.4rem;border-radius:999px;background:color-mix(in srgb,var(--card) 62%,transparent)!important;border:1px solid color-mix(in srgb,var(--card) 90%,transparent)!important;box-shadow:0 12px 40px rgba(31,38,135,.22)}
+html[data-style=szklo] nav.main a{display:flex;flex-direction:column;align-items:center;gap:.1rem;font-size:.75rem;padding:.45rem 1rem;border-radius:999px}
+html[data-style=szklo] nav.main a .ic{margin:0;font-size:1.4rem;transition:transform .15s}
+html[data-style=szklo] nav.main a:hover .ic{transform:scale(1.25) translateY(-3px)}
+html[data-style=szklo] nav.main a.on{background:linear-gradient(135deg,var(--brand),#db2777);color:#fff}
+html[data-style=szklo] body{padding-bottom:110px}
+@media (max-width:900px){
+  html[data-style=szklo] .top{margin:8px 8px 0;top:8px}
+  html[data-style=szklo] nav.main{left:8px;right:8px;bottom:8px;transform:none;justify-content:space-around}
+  html[data-style=szklo] nav.main a{padding:.35rem .4rem;font-size:.66rem}
+}
+html[data-style=szklo] .modal{margin:auto 0}
+html[data-style=szklo] .modal{border-radius:28px;animation:kPop .2s ease-out}
+html[data-style=szklo] .mhd{border-bottom:0}
+/* Plakat: menu jako duże zakładki pod paskiem, okna wysuwane od dołu */
+@media (min-width:901px){
+  html[data-style=plakat] .top{flex-wrap:wrap;padding-bottom:0;row-gap:.6rem}
+  html[data-style=plakat] nav.main{order:3;flex-basis:calc(100% + 2rem);margin:0 -1rem;gap:0;border-top:3px solid #000}
+  html[data-style=plakat] nav.main a{flex:1;text-align:center;padding:.85rem .5rem;border-right:3px solid #000;font-size:1rem;background:#fff}
+  html[data-style=plakat] nav.main a:last-child{border-right:0}
+  html[data-style=plakat] nav.main a:hover{background:#ffde59}
+  html[data-style=plakat] nav.main a.on{background:#000;color:#ffde59}
+}
+html[data-style=plakat] .modal-bg{padding:0}
+html[data-style=plakat] .modal{margin-top:auto;max-width:900px;border:4px solid #000;border-bottom:0;box-shadow:0 -8px 0 #000;animation:kSlideU .22s ease-out}
+html[data-style=plakat] .modal.wide{max-width:1000px}
+html[data-style=plakat] .mhd{background:#ffde59;border-bottom:3px solid #000}
+html[data-style=plakat] .mhd .x{color:#000;font-weight:900}
+/* Tablica: menu jak półka na kredę na dole, przyciski „rysowane”, okna jak kartka przypięta pinezką */
+html[data-style=tablica] nav.main{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;gap:.7rem;padding:.6rem 1rem .75rem;background:linear-gradient(#8a5d36,#5b3a1e)!important;border-top:5px solid #3e2611!important;box-shadow:0 -4px 14px rgba(0,0,0,.35)}
+html[data-style=tablica] nav.main a,html[data-style=tablica] .top nav.main a{background:#f8f5ec;color:#2a2a2a;border-radius:5px 12px 7px 14px;padding:.45rem 1.1rem;box-shadow:0 3px 0 rgba(0,0,0,.4);font-weight:600;transform:rotate(-1.2deg)}
+html[data-style=tablica] nav.main a:nth-child(even){transform:rotate(1.2deg)}
+html[data-style=tablica] nav.main a:hover{transform:translateY(-3px)}
+html[data-style=tablica] nav.main a.on,html[data-style=tablica] .top nav.main a.on{background:#f6d365;color:#2a2a2a}
+html[data-style=tablica] body{padding-bottom:86px}
+@media (max-width:900px){
+  html[data-style=tablica] nav.main{justify-content:space-around;gap:.25rem;padding:.45rem .3rem .55rem}
+  html[data-style=tablica] nav.main a,html[data-style=tablica] .top nav.main a{padding:.3rem .35rem;font-size:.64rem}
+}
+html[data-style=tablica] :is(.btn,.seg){border-radius:255px 15px 225px 15px/15px 225px 15px 255px}
+html[data-style=tablica] .modal-bg{padding-top:5vh}
+html[data-style=tablica] .modal{margin:auto 0}
+html[data-style=tablica] .modal{position:relative;color-scheme:light;--ink:#1f2937;--muted:#57534e;--line:#d9d3bf;--line2:#bdb59c;--card:#fdfbf3;--soft:#f6f1e1;--soft2:#ece5cf;--brand:#1d4ed8;--brand2:#e0e7ff;--brand3:#a5b4fc;--brandInk:#1e3a8a;color:var(--ink);background:#fdfbf3 repeating-linear-gradient(transparent 0 27px,#e8e1cb 27px 28px);border:0;border-radius:2px;box-shadow:0 22px 50px rgba(0,0,0,.55);transform:rotate(-.5deg);animation:kPin .25s ease-out}
+html[data-style=tablica] .modal::before{content:"📌";position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:1.7rem;z-index:2}
+html[data-style=tablica] .modal :is(h1,h2,h3){text-shadow:none;color:#1e3a8a}
+html[data-style=tablica] .modal .btn{background:#fff;color:var(--ink);border-color:#78716c}
+html[data-style=tablica] .modal .btn.primary{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+html[data-style=tablica] .modal .seg button.on{background:#1d4ed8;color:#fff}
+html[data-style=tablica] .modal a{color:#1d4ed8}
+html[data-style=tablica] .modal :is(.form input:not([type=checkbox]):not([type=radio]):not([type=color]),.form select,.form textarea){background:#fff;border-color:var(--line2);color:var(--ink)}
+html[data-style=tablica] .modal :is(.banner,.card,.tile){background:var(--soft);border:1px solid var(--line)}
+/* Terminal: pasek klawiszy na dole, przyciski [ w nawiasach ], okna na cały ekran */
+html[data-style=terminal] nav.main{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;gap:0;padding:0;background:#000!important;border-top:1px solid var(--line2)!important;counter-reset:fk}
+html[data-style=terminal] nav.main a,html[data-style=terminal] .top nav.main a{flex:1;display:block;text-align:left;border-radius:0;padding:.35rem .5rem .35rem 0;color:#000;background:#1fbf62;text-shadow:none;counter-increment:fk;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:.6rem}
+html[data-style=terminal] nav.main a::before{content:"F" counter(fk);display:inline-block;padding:0 .5ch;margin-right:.6ch;background:#000;color:var(--ink)}
+html[data-style=terminal] nav.main a .ic{display:none}
+html[data-style=terminal] nav.main a.on,html[data-style=terminal] .top nav.main a.on{background:var(--brand);color:#000}
+html[data-style=terminal] body{padding-bottom:44px}
+@media (max-width:900px){ html[data-style=terminal] nav.main a,html[data-style=terminal] .top nav.main a{font-size:.68rem;margin-left:.3rem;padding-right:.2rem} html[data-style=terminal] nav.main a::before{content:counter(fk);font-size:.72rem} html[data-style=terminal] nav.main a,html[data-style=terminal] .top nav.main a{font-size:0;text-align:center;padding:.3rem 0} html[data-style=terminal] nav.main a .ic{display:inline;font-size:1.15rem;margin:0} }
+html[data-style=terminal] .btn{border:1px solid transparent;padding:.3rem .35rem}
+html[data-style=terminal] .btn::before{content:"[ ";opacity:.8}
+html[data-style=terminal] .btn::after{content:" ]";opacity:.8}
+html[data-style=terminal] .btn.primary::before{content:"[> "}
+html[data-style=terminal] .seg{border:1px solid var(--line2)}
+html[data-style=terminal] .modal-bg{padding:0;align-items:stretch;background:#000}
+html[data-style=terminal] .modal,html[data-style=terminal] .modal.wide{max-width:none;min-height:100vh;border:0;border-radius:0;box-shadow:none;background:var(--bg)}
+html[data-style=terminal] .mhd{background:var(--brand);border:0;padding:.35rem 1rem}
+html[data-style=terminal] .mhd h2{color:#000;text-shadow:none;font-size:1rem}
+html[data-style=terminal] .mhd h2::before{content:"══[ "}
+html[data-style=terminal] .mhd h2::after{content:" ]══"}
+html[data-style=terminal] .mhd .x{color:#000}
+html[data-style=terminal] .mbd{max-width:900px;margin:0 auto;padding:1.2rem 1rem}
 /* podglądy w Ustawieniach */
 .spv{display:block;width:96px;height:58px;border-radius:8px;background:#f5f6f8;padding:7px;border:1px solid rgba(0,0,0,.08);overflow:hidden;text-align:left}
 .spv .c{display:block;background:#fff;height:100%;padding:4px 6px;color:#1f2937;font-size:15px;line-height:1.1}
@@ -1572,10 +1711,11 @@ VIEWS.ustawienia = () => {
       </form></div>
     <div class="card sec"><h2>Wygląd</h2>
       <h3 style="margin-top:0">Styl</h3>
-      <div class="themes">${STYLES.map(t => `<button type="button" class="thm ${(S.style || 'nowoczesny') === t.id ? 'on' : ''}" data-act="setStyle" data-t="${t.id}" aria-pressed="${(S.style || 'nowoczesny') === t.id}" title="${esc(t.desc)}"><span class="spv" style="${sq(t.pv.wrap)}"><span class="c" style="font-family:${sq(t.pv.font)};border-radius:${t.pv.r};${sq(t.pv.card)}">Aa<span class="b" style="border-radius:${t.pv.br};${sq(t.pv.btn)}"></span></span></span><span class="small">${t.name}</span></button>`).join('')}</div>
-      <p class="hint">Styl zmienia kształty, czcionki, cienie i odstępy. ${esc((STYLES.find(t => t.id === (S.style || 'nowoczesny')) || STYLES[0]).desc)}</p>
+      <div class="themes">${STYLES.map(t => `<button type="button" class="thm ${(S.style || 'nowoczesny') === t.id ? 'on' : ''}" data-act="setStyle" data-t="${t.id}" aria-pressed="${(S.style || 'nowoczesny') === t.id}" title="${esc(t.desc)}"><span class="spv" style="${sq(t.pv.wrap)}"><span class="c" style="font-family:${sq(t.pv.font)};border-radius:${t.pv.r};${sq(t.pv.card)}">${esc(t.txt || 'Aa')}<span class="b" style="border-radius:${t.pv.br};${sq(t.pv.btn)}"></span></span></span><span class="small">${t.name}</span></button>`).join('')}</div>
+      <p class="hint">Styl zmienia cały wygląd: układ, czcionki, kształty i tło. ${esc((STYLES.find(t => t.id === (S.style || 'nowoczesny')) || STYLES[0]).desc)}</p>
       <h3>Kolory</h3>
-      <div class="themes">${THEMES.map(t => `<button type="button" class="thm ${(S.theme || 'indygo') === t.id ? 'on' : ''}" data-act="setTheme" data-t="${t.id}" aria-pressed="${(S.theme || 'indygo') === t.id}"><span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span><span class="small">${t.name}</span></button>`).join('')}</div>
+      ${(STYLES.find(t => t.id === S.style) || {}).own ? '<p class="hint">🎨 Wybrany styl ma własne kolory – wybór poniżej zadziała po zmianie stylu na Nowoczesny, Zeszyt, Panel boczny lub Szkło.</p>' : ''}
+      <div class="themes" ${(STYLES.find(t => t.id === S.style) || {}).own ? 'style="opacity:.45"' : ''}>${THEMES.map(t => `<button type="button" class="thm ${(S.theme || 'indygo') === t.id ? 'on' : ''}" data-act="setTheme" data-t="${t.id}" aria-pressed="${(S.theme || 'indygo') === t.id}"><span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span><span class="small">${t.name}</span></button>`).join('')}</div>
       <p class="hint">Styl i kolory możesz dowolnie łączyć. Kolory przedmiotów zostają bez zmian. Wybór zapisuje się w Twoich danych, więc działa na każdym Twoim urządzeniu. Wydruki są zawsze jasne.</p></div>
     <div class="card sec"><h2>Logo i zdjęcie</h2>
       <div class="brandset">
@@ -1658,8 +1798,8 @@ function route(){
 }
 function render(){
   if (!db) return;
-  if ((document.documentElement.dataset.theme || 'indygo') !== (db.settings.theme || 'indygo')) applyTheme(db.settings.theme || 'indygo');
-  if ((document.documentElement.dataset.style || 'nowoczesny') !== (db.settings.style || 'nowoczesny')) applyStyle(db.settings.style || 'nowoczesny');
+  if ((document.documentElement.dataset.style || 'nowoczesny') !== (db.settings.style || 'nowoczesny')){ applyStyle(db.settings.style || 'nowoczesny'); applyTheme(db.settings.theme || 'indygo'); }
+  else if ((document.documentElement.dataset.theme || 'indygo') !== (db.settings.theme || 'indygo') && !(STYLES.find(x => x.id === db.settings.style) || {}).own) applyTheme(db.settings.theme || 'indygo');
   const lg = $('header .logo'); if (lg){ const L = isImgData(db.settings.logo) ? db.settings.logo : ''; if (lg.dataset.src !== L){ lg.dataset.src = L; lg.innerHTML = L ? `<img src="${L}" alt="" class="hlogo"> Korepetycje` : '📚 Korepetycje'; } }
   const active = ui.view === 'uczen' ? 'uczniowie' : ui.view === 'ewidencja' ? 'podsumowanie' : ui.view;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === active));
@@ -1733,6 +1873,8 @@ const THEMES = [
   {id: 'ciemny', name: 'Ciemny', c: '#111418', sw: ['#111418', '#1b1f26', '#6366f1']},
 ];
 function applyTheme(id){
+  const stl = STYLES.find(x => x.id === (document.documentElement.dataset.style || 'nowoczesny'));
+  if (stl && stl.own) id = 'indygo'; // style z własnymi kolorami ignorują wybór kolorów
   const t = THEMES.find(x => x.id === id) || THEMES[0];
   const h = document.documentElement;
   if (t.id === 'indygo') delete h.dataset.theme; else h.dataset.theme = t.id;
@@ -1740,13 +1882,13 @@ function applyTheme(id){
   try { if (t.id === 'indygo') localStorage.removeItem('kor.theme'); else localStorage.setItem('kor.theme', t.id); } catch (e) {}
 }
 const STYLES = [
-  {id: 'nowoczesny', name: 'Nowoczesny', desc: 'Nowoczesny – domyślny: lekko zaokrąglone karty z cienką ramką.', pv: {font: '"Segoe UI",sans-serif', r: '6px', br: '4px', card: 'border:1px solid #e5e7eb'}},
-  {id: 'przyjazny', name: 'Przyjazny', desc: 'Przyjazny – duże zaokrąglenia, okrągłe przyciski, miękkie cienie i okrągła czcionka.', pv: {font: 'ui-rounded,"Arial Rounded MT Bold","Trebuchet MS",sans-serif', r: '14px', br: '99px', card: 'box-shadow:0 2px 8px rgba(0,0,0,.12);font-weight:800'}},
-  {id: 'elegancki', name: 'Elegancki', desc: 'Elegancki – czcionka szeryfowa jak w książce, ostre rogi i cienkie linie.', pv: {font: 'Georgia,Cambria,serif', r: '1px', br: '1px', card: 'border:1px solid #d1d5db;border-top:3px double var(--brand)'}},
-  {id: 'minimal', name: 'Minimalistyczny', desc: 'Minimalistyczny – bez ramek i tła kart, dużo wolnej przestrzeni, cienkie nagłówki.', pv: {font: '"Segoe UI",Helvetica,sans-serif;font-weight:300', r: '0', br: '0', wrap: 'background:#fff', card: 'border-top:1px solid #e5e7eb;padding-left:0', btn: 'background:none;border:1px solid #1f2937'}},
+  {id: 'nowoczesny', name: 'Nowoczesny', desc: 'Nowoczesny – domyślny: jasne karty z cienką ramką.', pv: {font: '"Segoe UI",sans-serif', r: '6px', br: '4px', card: 'border:1px solid #e5e7eb'}},
   {id: 'zeszyt', name: 'Zeszyt', desc: 'Zeszyt – tło w kratkę, nagłówki pisane „odręcznie”, przyciski jak naklejki.', pv: {font: '"Segoe Print","Bradley Hand","Comic Sans MS",cursive', r: '3px', br: '4px', wrap: 'background-color:#fff;background-image:linear-gradient(#e0e7ff 1px,transparent 1px),linear-gradient(90deg,#e0e7ff 1px,transparent 1px);background-size:8px 8px', card: 'border:1px solid #d1d5db;border-left:3px double #f87171;box-shadow:2px 2px 0 rgba(0,0,0,.12)', btn: 'border:1.5px solid #1f2937;box-shadow:2px 2px 0 #1f2937'}},
-  {id: 'wyrazisty', name: 'Wyrazisty', desc: 'Wyrazisty – górny pasek w kolorze motywu, karty z wyraźnym cieniem, mocne nagłówki.', pv: {font: '"Segoe UI",sans-serif;font-weight:800', r: '6px', br: '6px', wrap: 'border-top:9px solid var(--brand)', card: 'box-shadow:0 2px 6px rgba(0,0,0,.2)'}},
-  {id: 'kompakt', name: 'Kompaktowy', desc: 'Kompaktowy – mniejsza czcionka i odstępy, więcej lekcji mieści się na ekranie.', pv: {font: '"Segoe UI",sans-serif;font-size:11px', r: '4px', br: '3px', card: 'border:1px solid #e5e7eb;padding:2px 4px', btn: 'height:8px;margin-top:3px'}},
+  {id: 'panel', name: 'Panel boczny', desc: 'Panel boczny – menu w ciemnym panelu po lewej stronie (na komputerze), duże nagłówki i karty z cieniem, jak w programach biurowych.', pv: {font: '"Segoe UI",sans-serif;font-weight:800', r: '8px', br: '5px', wrap: 'background:linear-gradient(90deg,#1e1b4b 0 24px,#eef1f6 24px);padding-left:31px', card: 'box-shadow:0 2px 6px rgba(0,0,0,.15)'}},
+  {id: 'szklo', name: 'Szkło', desc: 'Szkło – kolorowe tło i półprzezroczyste, „szklane” karty, przyciski z gradientem.', pv: {font: '"Segoe UI",sans-serif;font-weight:700', r: '12px', br: '99px', wrap: 'background:radial-gradient(at 15% 15%,#a5b4fc,transparent 60%),radial-gradient(at 85% 25%,#f0abfc,transparent 55%),radial-gradient(at 50% 100%,#67e8f9,transparent 60%),#eef2ff', card: 'background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.85)', btn: 'background:linear-gradient(90deg,#6366f1,#db2777)'}},
+  {id: 'plakat', name: 'Plakat', own: true, desc: 'Plakat – grube czarne ramki, twarde cienie, żółty pasek i kolorowe kafelki, nagłówki wielkimi literami. Ma własne kolory.', pv: {font: '"Arial Black",Impact,sans-serif;font-weight:900', r: '0', br: '0', wrap: 'background:#ffde59', card: 'border:2.5px solid #000;box-shadow:4px 4px 0 #000', btn: 'background:#ff4d00;border:2px solid #000'}},
+  {id: 'tablica', name: 'Tablica', own: true, desc: 'Tablica – zielona tablica szkolna z drewnianą ramą, napisy jak kredą. Ma własne kolory.', pv: {font: '"Segoe Print","Chalkboard SE","Comic Sans MS",cursive', r: '4px', br: '3px', wrap: 'background:#22352b;border:3px solid #6b4423', card: 'background:transparent;border:1.5px dashed rgba(255,255,255,.55);color:#f1f5ee', btn: 'background:#f6d365'}},
+  {id: 'terminal', name: 'Terminal', own: true, txt: '>_', desc: 'Terminal – czarny ekran i zielona czcionka maszynowa, jak w starym komputerze. Ma własne kolory.', pv: {font: 'Consolas,"Courier New",monospace;font-weight:700', r: '0', br: '0', wrap: 'background:#060a07', card: 'background:#060a07;border:1px solid #2b5234;color:#39ff88', btn: 'background:#39ff88'}},
 ];
 const sq = v => (v || '').replace(/"/g, "'"); // cudzysłowy w atrybucie style
 function applyStyle(id){
@@ -1754,7 +1896,7 @@ function applyStyle(id){
   if (t.id === 'nowoczesny') delete h.dataset.style; else h.dataset.style = t.id;
   try { if (t.id === 'nowoczesny') localStorage.removeItem('kor.style'); else localStorage.setItem('kor.style', t.id); } catch (e) {}
 }
-A.setStyle = d => { db.settings.style = d.t === 'nowoczesny' ? '' : d.t; applyStyle(d.t); save(); render(); };
+A.setStyle = d => { db.settings.style = d.t === 'nowoczesny' ? '' : d.t; applyStyle(d.t); applyTheme(db.settings.theme || 'indygo'); save(); render(); };
 A.setTheme = d => { db.settings.theme = d.t === 'indygo' ? '' : d.t; applyTheme(d.t); save(); render(); };
 const isImgData = v => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v || '');
 A.pickImg = d => {
