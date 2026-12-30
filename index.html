@@ -163,6 +163,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .row2{grid-template-columns:1fr 1fr}
 .row3{grid-template-columns:1fr 1fr 1fr}
 .row4{grid-template-columns:1.3fr 1fr 1fr 1fr}
+.row2>label:not(.chk),.row3>label:not(.chk),.row4>label:not(.chk){justify-content:space-between} /* pola w jednym wierszu równo, nawet gdy podpis ma 2 linijki */
 .box{background:#f9fafb;border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;margin-bottom:.7rem}
 .gpick{display:flex;flex-wrap:wrap;gap:.35rem;max-height:160px;overflow:auto}
 .gpick label.chk{border:1px solid var(--line);border-radius:999px;padding:.2rem .65rem;background:#fff;font-size:.9rem;cursor:pointer}
