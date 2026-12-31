@@ -272,6 +272,8 @@ html[data-style=terminal] .mhd h2::after{content:" ]══"}
 html[data-style=terminal] .mhd .x{color:#000}
 html[data-style=terminal] .mbd{max-width:900px;margin:0 auto;padding:1.2rem 1rem}
 /* przerwy w zajęciach i godziny dostępności */
+.addmini.awaymini{cursor:default;color:var(--muted);text-align:center;opacity:.85}
+.addmini.awaymini:hover{background:transparent;color:var(--muted)}
 html :is(.mcell,.wcol).away{background-image:repeating-linear-gradient(135deg,transparent 0 9px,rgba(234,179,8,.13) 9px 18px)!important}
 .avdays{display:flex;flex-direction:column;gap:.35rem;margin:.6rem 0}
 .avday{display:grid;grid-template-columns:110px 1fr;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px solid var(--line)}
@@ -1650,12 +1652,12 @@ VIEWS.kalendarz = () => {
       const awd = awayOn(k);
       body += `<div class="wcol ${k === tk ? 'today' : ''} ${awd ? 'away' : ''}"><div class="whead" data-act="calDay" data-date="${k}"><b>${DAY_SHORT[i]} ${fmtShort(day)}</b><small>${awd ? '🏖 ' + esc((AWAY_R[awd.reason] || 'Przerwa').split(' (')[0].toLowerCase()) : t.count ? lekcji(t.count) + ' · ' + fmtHours(t.min) : 'wolne'}</small></div>
         ${ls.map(l => { const grp = isGroup(l); return `<div class="wl st-${status(l)}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(whoLabel(l, grp))}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${status(l) !== 'zaplanowana' ? stPill(l) + ' ' : ''}${grp ? '<span class="pill">grupowa</span>' : payPill(l)}</div></div>`; }).join('')}
-        <button class="addmini" data-act="newLesson" data-date="${k}">+ Dodaj</button></div>`;
+        ${awd ? `<div class="addmini awaymini">🏖 przerwa</div>` : `<button class="addmini" data-act="newLesson" data-date="${k}">+ Dodaj</button>`}</div>`;
     }
     body += '</div>';
   } else {
     const ls = lessonsBetween(a, b), ov = overlapSet(ls), awd = awayOn(dkey(a));
-    body = `${awd ? `<div class="banner info"><span>🏖 <b>${esc(AWAY_R[awd.reason] || 'Przerwa')}</b> – ${awayRange(awd)}${awd.note ? ' · ' + esc(awd.note) : ''}</span><button class="btn sm" data-act="awayEdit" data-id="${awd.id}">✎ Zmień</button></div>` : ''}<div class="card">${ls.length ? collapse(ls).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Brak lekcji tego dnia.</div>'}<button class="btn" data-act="newLesson" data-date="${dkey(a)}">+ Dodaj lekcję tego dnia</button></div>`;
+    body = `${awd ? `<div class="banner info"><span>🏖 <b>${esc(AWAY_R[awd.reason] || 'Przerwa')}</b> – ${awayRange(awd)}${awd.note ? ' · ' + esc(awd.note) : ''}</span><button class="btn sm" data-act="awayEdit" data-id="${awd.id}">✎ Zmień</button></div>` : ''}<div class="card">${ls.length ? collapse(ls).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Brak lekcji tego dnia.</div>'}${awd ? "" : `<button class="btn" data-act="newLesson" data-date="${dkey(a)}">+ Dodaj lekcję tego dnia</button>`}</div>`;
   }
   const per = mode === 'miesiac' ? 'W tym miesiącu' : mode === 'tydzien' ? 'W tym tygodniu' : 'Tego dnia';
   return `<div class="caltool">
