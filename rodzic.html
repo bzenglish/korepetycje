@@ -242,7 +242,7 @@ function show(d, snap){
 function bindSlots(d){
   const card = $('#freeCard'), pick = $('#fPick'), more = $('#fMore');
   if (more) more.onclick = () => { card.querySelectorAll('[data-more]').forEach(x => x.hidden = false); more.remove(); };
-  card.querySelectorAll('.slot').forEach(b => b.onclick = () => {
+  card.querySelectorAll('button.slot[data-t]').forEach(b => b.onclick = () => {
     card.querySelectorAll('.slot.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
     const t = new Date(+b.dataset.t), e = new Date(t.getTime() + (+d.fd || 60) * 60000);
     const when = cap(fLong(t)) + ' (' + fDate(t) + '), ' + fTime(t) + '–' + fTime(e);
