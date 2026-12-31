@@ -2136,6 +2136,32 @@ function awayMail(a){
     const x = document.createElement('a'); x.href = href; document.body.appendChild(x); x.click(); x.remove(); };
   $('#amCopy', m).onclick = async () => toast(await copyText('UDW: ' + E.bcc.value + '\nTemat: ' + E.subj.value + '\n\n' + E.body.value) ? 'Skopiowano do schowka' : 'Nie udało się skopiować – zaznacz tekst ręcznie');
 }
+/* ---- Powiadomienie o odwołaniu pojedynczej lekcji (także grupowej) ---- */
+function cancelMail(ls, o = {}){
+  ls = ls.filter(Boolean); if (!ls.length) return;
+  const S = db.settings, sig = '\n\nPozdrawiam serdecznie' + (S.teacherName ? '\n' + S.teacherName : '');
+  const l0 = ls[0], st = lStart(l0), reason = (o.reason != null ? o.reason : (l0.cancel && l0.cancel.reason) || '').trim();
+  const makeup = o.makeup != null ? o.makeup : !!l0.makeup, grp = ls.length > 1;
+  const studs = [...new Set(ls.map(l => l.studentId))].map(stu).filter(Boolean).sort(byName);
+  const em = [...new Set(studs.map(s => (s.email || '').trim()).filter(Boolean))], noMail = studs.filter(s => !(s.email || '').trim());
+  const sjs = [...new Set(ls.map(l => lessonSubj(l).subject || ''))], sj = sjs.length === 1 ? sjs[0] : '', bcc = grp || em.length > 1;
+  const subj = 'Odwołane zajęcia – ' + fmtDate(st) + ', godz. ' + fmtTime(st);
+  const body = `Dzień dobry,\n\nuprzejmie informuję, że ${grp ? 'zajęcia grupowe' : 'zajęcia'}${[sj, !grp && studs[0] ? studs[0].name : ''].filter(Boolean).length ? ' (' + [sj, !grp && studs[0] ? studs[0].name : ''].filter(Boolean).join(' – ') + ')' : ''} zaplanowane na ${fmtDateLong(st)}, godz. ${fmtTime(st)} nie odbędą się${reason ? '. Powód: ' + reason : ''}.\n\nOdwołana lekcja jest bezpłatna${makeup ? ' – odrobimy ją w terminie, który wspólnie ustalimy' : ''}.${studs.some(s => s.parentLink) ? '\n\nAktualny harmonogram jest jak zwykle widoczny pod linkiem dla rodzica.' : ''}\n\nPrzepraszam za utrudnienia.` + sig;
+  const m = openModal('Powiadom o odwołaniu', `<form class="form" id="cmf">
+    ${bcc ? `<p>Wiadomość pójdzie do wszystkich naraz jako <b>UDW (ukryta kopia)</b> – nikt nie zobaczy adresów innych rodziców.</p>` : ''}
+    ${noMail.length ? `<p class="warn small">⚠ Bez adresu e-mail: ${noMail.map(s => esc(s.name)).join(', ')} – powiadom ${noMail.length > 1 ? 'ich' : 'tę osobę'} inaczej (SMS, telefon) albo dopisz adres w profilu ucznia.</p>` : ''}
+    <div class="row"><label>${bcc ? 'UDW (ukryta kopia)' : 'Do'}<input name="to" value="${esc(em.join(', '))}"></label></div>
+    <div class="row"><label>Temat<input name="subj" value="${esc(subj)}"></label></div>
+    <div class="row"><label>Treść (możesz ją zmienić)<textarea name="body" style="min-height:200px">${esc(body)}</textarea></label></div>
+    <div class="actions"><button class="btn" type="button" id="cmCopy">📋 Kopiuj treść</button><div class="btns"><button class="btn" type="button" data-act="closeModal">Zamknij</button><button class="btn primary">✉ Otwórz w programie pocztowym</button></div></div></form>`, {noFocus: true});
+  const f = $('#cmf', m), E = f.elements, enc = x => encodeURIComponent(x).replace(/%40/g, '@');
+  f.onsubmit = e => { e.preventDefault();
+    const adr = E.to.value.split(/[,;\s]+/).filter(Boolean).map(enc).join(',');
+    const q = '&subject=' + encodeURIComponent(E.subj.value) + '&body=' + encodeURIComponent(E.body.value.replace(/\r\n?/g, '\n'));
+    const href = bcc ? 'mailto:' + enc(S.teacherEmail || '') + '?bcc=' + adr + q : 'mailto:' + adr + '?' + q.slice(1);
+    const x = document.createElement('a'); x.href = href; document.body.appendChild(x); x.click(); x.remove(); };
+  $('#cmCopy', m).onclick = async () => toast(await copyText((bcc ? 'UDW: ' : 'Do: ') + E.to.value + '\nTemat: ' + E.subj.value + '\n\n' + E.body.value) ? 'Skopiowano do schowka' : 'Nie udało się skopiować – zaznacz tekst ręcznie');
+}
 /* ---- Godziny dostępności (wolne terminy w linku dla rodzica) ---- */
 let availDraft = null;
 function availCard(){
@@ -2528,7 +2554,7 @@ function openLessonDialog(id, preset = {}){
     <div class="box cancelBox" hidden>
       <div class="row2"><label>Kto odwołał<select name="cancelBy"><option value="uczen" ${c.by !== 'ja' ? 'selected' : ''}>Uczeń / rodzic</option><option value="ja" ${c.by === 'ja' ? 'selected' : ''}>Ja</option></select></label><label>Powód (opcjonalnie)<input name="cancelReason" value="${esc(c.reason || '')}"></label></div>
       <label class="chk"><input type="checkbox" name="cancelPaid" ${c.paid ? 'checked' : ''}> Lekcja płatna mimo odwołania</label><p class="hint" id="lateHint"></p>
-      <label class="chk"><input type="checkbox" name="makeup" ${l && l.makeup ? 'checked' : ''}> ↺ Do odrobienia – termin ustalę później</label>${l && l.makeupBy && getLesson(l.makeupBy) ? `<p class="hint">Odrobiona: ${fmtDT(lStart(getLesson(l.makeupBy)))}</p>` : '<p class="hint">Lekcja trafi na listę „Do odrobienia” w profilu ucznia i na ekranie Start. Jeśli była opłacona z góry, płatność przejdzie na lekcję odrabianą.</p>'}</div>
+      <label class="chk"><input type="checkbox" name="makeup" ${l && l.makeup ? 'checked' : ''}> ↺ Do odrobienia – termin ustalę później</label><p class="notifyRow" hidden style="margin:.5rem 0 .3rem"><button class="btn sm" type="button" id="bNotify">✉ Powiadom o odwołaniu</button> <span class="hint">Po zapisaniu odwołania okno wiadomości otworzy się samo.</span></p>${l && l.makeupBy && getLesson(l.makeupBy) ? `<p class="hint">Odrobiona: ${fmtDT(lStart(getLesson(l.makeupBy)))}</p>` : '<p class="hint">Lekcja trafi na listę „Do odrobienia” w profilu ucznia i na ekranie Start. Jeśli była opłacona z góry, płatność przejdzie na lekcję odrabianą.</p>'}</div>
     <div class="box absentBox" hidden><label class="chk"><input type="checkbox" name="absencePaid" ${!l || l.absencePaid !== false ? 'checked' : ''}> Nieobecność płatna (uczeń nie przyszedł bez odwołania)</label></div>
     <fieldset><legend>Płatność</legend>
       <label class="chk"><input type="checkbox" name="free" ${l && !(l.price > 0) && !l.paid ? 'checked' : ''}> 🎁 Lekcja bezpłatna (np. lekcja próbna) – cena 0 zł</label>
@@ -2580,6 +2606,7 @@ function openLessonDialog(id, preset = {}){
   };
   const toggles = () => {
     $('.cancelBox', m).hidden = E.status.value !== 'odwolana';
+    $('.notifyRow', m).hidden = !(E.status.value === 'odwolana' && E.cancelBy.value === 'ja');
     $('.absentBox', m).hidden = E.status.value !== 'nieobecnosc';
     $('.payRow', m).hidden = !E.paid.checked || E.free.checked;
     $('.paidChk', m).hidden = E.free.checked;
@@ -2639,7 +2666,9 @@ function openLessonDialog(id, preset = {}){
   if (isNew && sid && E.subjId.value){ E.duration.value = curSubj().duration; autoPrice(); fillPrev(); }
   E.date.onchange = () => { fillPrev(); dayHint(); };
   E.status.onchange = () => { toggles(); lateCheck(); mkDefault(); };
-  E.cancelBy.onchange = () => { lateCheck(); mkDefault(); };
+  E.cancelBy.onchange = () => { lateCheck(); mkDefault(); toggles(); };
+  $('#bNotify', m).onclick = () => { if (!stu(E.studentId.value) || !E.date.value) { toast('Najpierw wybierz ucznia i datę'); return; }
+    cancelMail([Object.assign({}, l || {}, { studentId: E.studentId.value, subjId: E.subjId.value || null, start: curStart() })], { reason: E.cancelReason.value, makeup: E.makeup.checked }); };
   E.paid.onchange = () => { if (E.paid.checked && !E.paidDate.value) E.paidDate.value = todayKey(); toggles(); };
   if (isNew) E.recurring.onchange = toggles;
   if (isNew) $('#bGroup', m).onclick = () => { const p = {date: E.date.value, time: E.time.value, studentId: E.studentId.value}; closeModal(); openGroupDialog(null, p); };
@@ -2682,6 +2711,7 @@ function openLessonDialog(id, preset = {}){
     if (st !== 'odwolana'){ const aw = awayOn(E.date.value);
       if (aw && !await confirmDialog(`<p>🏖 W tym dniu masz zaplanowaną przerwę w zajęciach (<b>${esc(AWAY_R[aw.reason] || 'Przerwa')}</b>, ${awayRange(aw)}).</p><p>Zapisać lekcję mimo to?</p>`, {ok: 'Zapisz mimo to', cancel: 'Wróć', title: 'Przerwa w zajęciach'})) return; }
     const pkgSel = E.pkg ? E.pkg.value : 'auto';
+    const notifyAfter = st === 'odwolana' && E.cancelBy.value === 'ja' && !(l && l.statusManual === 'odwolana' && l.cancel && l.cancel.by === 'ja') && !(isNew && E.recurring.checked);
     const fill = x => {
       x.studentId = studentId; x.subjId = E.subjId.value || null; x.duration = dur; x.price = price; x.statusManual = st;
       x.cancel = st === 'odwolana' ? { by: E.cancelBy.value, reason: E.cancelReason.value.trim(), paid: E.cancelPaid.checked, at: (l && l.cancel && l.cancel.at) || lstr(new Date()) } : null;
@@ -2716,6 +2746,7 @@ function openLessonDialog(id, preset = {}){
       toast('Zapisano');
     }
     autoAssign(studentId); save(); closeModal(); render();
+    if (notifyAfter){ const nl = isNew ? db.lessons.filter(x => x.studentId === studentId && x.start === newStart).pop() : l; if (nl) cancelMail([nl]); }
   };
 }
 
@@ -3186,6 +3217,7 @@ function openGroupDialog(groupId, preset = {}){
       const ch = await choiceDialog('<p>Kto odwołuje lekcję?</p>', [{v: 'ja', label: 'Ja – lekcja bezpłatna dla wszystkich'}, {v: 'uczen', label: 'Uczniowie / rodzice – bezpłatna'}, {v: 'uczen_p', label: 'Uczniowie / rodzice – płatna (późne odwołanie)'}, {v: null, label: 'Anuluj'}], 'Odwołanie lekcji grupowej');
       if (!ch) return;
       for (const r of rows.values()){ r.att = ch === 'uczen_p' ? 'odw_p' : 'odw_f'; r.by = ch === 'ja' ? 'ja' : 'uczen'; }
+      if (ch === 'ja'){ fillRows(); toast('Oznaczono jako odwołaną – kliknij Zapisz, potem otworzy się wiadomość do rodziców'); return; }
       fillRows(); toast('Oznaczono jako odwołaną – kliknij Zapisz');
     };
     $('#bRem', m).onclick = () => emailDialog('przypomnienie', rep.id, {group: true});
@@ -3212,6 +3244,7 @@ function openGroupDialog(groupId, preset = {}){
     if (!(dur > 0)){ alert('Podaj czas trwania w minutach.'); return; }
     if (!E.date.value || !E.time.value){ alert('Podaj datę i godzinę.'); return; }
     const newStart = curStart(), allCancelled = list.every(r => r.att.startsWith('odw'));
+    const wasJa = new Set(members.filter(x => x.statusManual === 'odwolana' && x.cancel && x.cancel.by === 'ja').map(x => x.studentId));
     if (!allCancelled){
       let conf;
       if (isNew && E.recurring.checked){
@@ -3271,6 +3304,7 @@ function openGroupDialog(groupId, preset = {}){
     new Set(list.map(r => r.sid).concat(removed.map(x => x.studentId))).forEach(autoAssign);
     if (list.some(r => r.paid)) db.settings.lastMethod = method;
     save(); closeModal(); render();
+    if (!isNew){ const nj = db.lessons.filter(x => x.groupId === groupId && x.start === newStart && x.statusManual === 'odwolana' && x.cancel && x.cancel.by === 'ja' && !wasJa.has(x.studentId)); if (nj.length) cancelMail(nj); }
   };
 }
 
