@@ -13,7 +13,14 @@
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
 header{background:var(--brand);color:#fff;padding:1rem}
 header h1{margin:0;font-size:1.6rem;line-height:1.25}
-header div{opacity:.95;font-size:1.2rem;margin-top:.2rem}
+.hwrap{max-width:760px;margin:0 auto;display:flex;gap:1rem;align-items:center}
+.hlogo[hidden]{display:none}
+.hlogo{flex:none;background:#fff;border-radius:12px;padding:6px;display:flex;align-items:center;justify-content:center}
+.hlogo img{max-height:64px;max-width:120px;object-fit:contain;display:block}
+#who,#sub{opacity:.95;font-size:1.2rem;margin-top:.2rem}
+#sub{display:flex;align-items:center;gap:.5rem}
+#tph{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #fff;flex:none}
+@media (max-width:480px){ .hlogo img{max-height:48px;max-width:80px} }
 header #who{opacity:1;font-weight:700;font-size:1.3rem}
 .links{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.35rem}
 .lb{display:inline-block;padding:.55rem .9rem;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:600}
@@ -44,11 +51,23 @@ details summary{cursor:pointer;font-weight:600}
 .tform .chk input{margin-top:.25rem;width:18px;height:18px;flex:none}
 .tform button{cursor:pointer;font:inherit;font-weight:600;align-self:flex-start}
 .terms{white-space:pre-line;font-size:.88rem;margin-top:.6rem}
+.away{background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:.7rem .9rem;margin-bottom:1rem}
+.away b{font-size:1.05rem}
+.fday{padding:.5rem 0;border-bottom:1px solid var(--line)}.fday:last-of-type{border-bottom:0}
+.fday .d{font-weight:700;font-size:.92rem;margin-bottom:.3rem}
+.slots{display:flex;flex-wrap:wrap;gap:.35rem}
+.slot{font:inherit;font-size:.9rem;padding:.35rem .65rem;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.slot:hover{border-color:var(--brand)}
+.slot.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.pick{margin-top:.8rem;padding:.8rem;border-radius:10px;background:#f5f3ff;border:1px solid #c7d2fe}
+.pick label{display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0;font-size:.9rem}
+.pick input[type=checkbox]{width:18px;height:18px;margin-top:.1rem;flex:none}
+.linkbtn{background:none;border:0;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;padding:.4rem 0}
 footer{max-width:760px;margin:0 auto;padding:0 1rem 2rem;font-size:.8rem;color:var(--muted)}
 </style>
 </head>
 <body>
-<header><h1 id="ttl">Zajęcia</h1><div id="who"></div><div id="sub">Podgląd dla rodzica</div></header>
+<header><div class="hwrap"><div class="hlogo" id="hlogo" hidden></div><div><h1 id="ttl">Zajęcia</h1><div id="who"></div><div id="sub"><img id="tph" alt="" hidden><span id="subt">Podgląd dla rodzica</span></div></div></div></header>
 <main id="app"><div class="msg">Wczytywanie…</div></main>
 <footer>Strona tylko do odczytu. Dane są zaszyfrowane, a klucz do nich jest tylko w tym linku – nie przekazuj go innym osobom. Zmiany terminów i płatności ustalaj bezpośrednio z osobą prowadzącą zajęcia.</footer>
 <script>
@@ -145,7 +164,10 @@ function show(d, snap){
   document.title = what + (d.st.name ? ' – ' + d.st.name : '');
   $('#who').textContent = d.st.name || '';
   $('#ttl').textContent = what + (d.st.lvl ? ' (' + d.st.lvl + ')' : '');
-  $('#sub').textContent = d.teacher ? 'Prowadzi: ' + d.teacher : '';
+  $('#subt').textContent = d.teacher ? 'Prowadzi: ' + d.teacher : '';
+  const okImg = v => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v || '') ? v : '';
+  $('#hlogo').hidden = !okImg(d.logo); $('#hlogo').innerHTML = okImg(d.logo) ? `<img src="${d.logo}" alt="Logo">` : '';
+  $('#tph').hidden = !okImg(d.photo); if (okImg(d.photo)) $('#tph').src = d.photo; else $('#tph').removeAttribute('src');
   if (/^#[0-9a-f]{6}$/i.test(d.st.col || '')){ document.documentElement.style.setProperty('--brand', d.st.col); document.querySelector('meta[name=theme-color]').content = d.st.col; }
   const acc = getAcc(), accOk = acc && acc.td === (d.td || '');
   if (!snap && d.terms && !d.ta && !accOk) return termsGate(d, snap, acc);
@@ -165,7 +187,7 @@ function show(d, snap){
   const extra = l => (l.g ? '<span class="pill">zajęcia grupowe</span>' : '') + (l.mo ? `<span class="pill p-info">↺ odrabiana za ${esc(fDate(parseL(l.mo)))}</span>` : '') + (l.mk ? '<span class="pill p-warn">↺ do odrobienia</span>' : '');
   const row = (l, notes) => `<div class="row"><div class="when">${esc(fTime(l.at))}<small>${esc(fDate(l.at))}</small><small>${l.d} min</small></div><div style="flex:1">
       <div class="${l.st === 'odwolana' ? 'strike' : ''}"><b>${esc(cap(fLong(l.at)))}</b></div>
-      <div><span class="pill ${l.st === 'odwolana' || l.st === 'nieobecnosc' ? 'p-warn' : ''}">${STATUS[l.st]}${l.st === 'odwolana' && l.cb ? ' przez osobę prowadzącą' : ''}</span>${payPill(l)}${l.pay !== 'free' && l.pay !== 'pakiet' ? `<span class="pill">${money(l.p)}</span>` : ''}${extra(l)}</div>
+      <div><span class="pill ${l.st === 'odwolana' || l.st === 'nieobecnosc' ? 'p-warn' : ''}">${STATUS[l.st]}${l.st === 'odwolana' && l.cb ? (l.cr ? ' – ' + esc(l.cr) : ' przez osobę prowadzącą') : ''}</span>${payPill(l)}${l.pay !== 'free' && l.pay !== 'pakiet' ? `<span class="pill">${money(l.p)}</span>` : ''}${extra(l)}</div>
       ${!notes && (l.st === 'zaplanowana' || l.st === 'trwa') && okUrl(lessonLinks(l).meet) ? `<div style="margin-top:.35rem">${lnk({meet: lessonLinks(l).meet}, true)}</div>` : ''}
       ${notes && l.t ? `<div class="note"><b>Co robiliśmy:</b> ${esc(l.t)}</div>` : ''}${notes && l.h ? `<div class="note"><b>Praca domowa:</b> ${esc(l.h)}</div>` : ''}${notes && l.o ? `<div class="note"><b>Uwaga:</b> ${esc(l.o)}</div>` : ''}
     </div></div>`;
@@ -174,6 +196,13 @@ function show(d, snap){
   let h = '';
   if (snap) h += `<div class="banner">📸 To migawka z dnia ${esc(fDate(parseL(d.gen)))}, godz. ${esc(fTime(parseL(d.gen)))}. Późniejszych zmian tu nie widać – po zmianie terminu osoba prowadząca wyśle nowy link.</div>`;
   if (!snap) h += accBanner(d, accOk ? acc : null);
+  const todayK = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  const okD = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+  const AWR = {urlop: 'urlop osoby prowadzącej', choroba: 'choroba osoby prowadzącej'};
+  for (const a of (d.aw || []).filter(a => okD(a.f) && okD(a.t) && a.t >= todayK)){
+    const rng = a.f === a.t ? fDate(parseD(a.f)) : fDate(parseD(a.f)) + ' – ' + fDate(parseD(a.t));
+    h += `<div class="away">🏖 <b>${a.f <= todayK ? 'Trwa przerwa w zajęciach' : 'Przerwa w zajęciach'}: ${esc(rng)}</b>${AWR[a.r] ? ` <span class="small">(${esc(AWR[a.r])})</span>` : ''}<div class="small" style="margin-top:.25rem">Zajęcia w tym czasie się nie odbędą – odwołane lekcje są bezpłatne.</div>${a.n ? `<div style="margin-top:.35rem">${esc(a.n)}</div>` : ''}</div>`;
+  }
   const own = okUrl(d.st.meet) || okUrl(d.st.drive), grpL = gl.filter(k => okUrl(k.meet) || okUrl(k.drive));
   const grpWhen = i => { const n = ls.find(l => l.gl === i && (l.st === 'zaplanowana' || l.st === 'trwa')) || ls.find(l => l.gl === i); return n ? ' – ' + n.at.toLocaleDateString('pl-PL', {weekday: 'long'}) + ', ' + fTime(n.at) : ''; };
   if (own || grpL.length) h += `<div class="card"><h2>🔗 Zajęcia online i materiały</h2>
@@ -182,6 +211,15 @@ function show(d, snap){
     ${okUrl(d.st.drive) || grpL.some(k => okUrl(k.drive)) ? '<p class="small muted" style="margin:.6rem 0 0">Jeśli folder się nie otwiera, poproś osobę prowadzącą o udostępnienie go w Google Drive.</p>' : ''}</div>`;
   h += `<div class="card"><h2>📅 Najbliższe zajęcia</h2>${upcoming.length ? upcoming.slice(0, 8).map(l => row(l, false)).join('') : '<p class="muted">Brak zaplanowanych zajęć.</p>'}
     ${cancelledFuture.length ? `<p class="small muted" style="margin-top:.6rem">Odwołane: ${cancelledFuture.map(l => esc(fDate(l.at) + ' ' + fTime(l.at))).join(', ')}</p>` : ''}</div>`;
+  const fsl = snap || !d.te ? [] : (d.fs || []).filter(s => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)).map(parseL).filter(t => t > now);
+  if (fsl.length){
+    const byDay = new Map(); for (const t of fsl){ const k = fDate(t); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(t); }
+    const days = [...byDay.values()];
+    h += `<div class="card" id="freeCard"><h2>🗓 Wolne terminy</h2><p class="small muted" style="margin-top:0">Wybierz godzinę, która Wam pasuje (lekcja ${+d.fd || 60} min), i wyślij prośbę. Termin jest zarezerwowany dopiero wtedy, gdy osoba prowadząca go potwierdzi.</p>
+      ${days.map((ts, i) => `<div class="fday"${i >= 5 ? ' data-more hidden' : ''}><div class="d">${esc(cap(fLong(ts[0])))}</div><div class="slots">${ts.map(t => `<button type="button" class="slot" data-t="${t.getTime()}">${esc(fTime(t))}</button>`).join('')}</div></div>`).join('')}
+      ${days.length > 5 ? `<button type="button" class="linkbtn" id="fMore">Pokaż więcej dni (${days.length - 5}) ▾</button>` : ''}
+      <div class="pick" id="fPick" hidden></div></div>`;
+  }
   if (lastHw) h += `<div class="card"><h2>📝 Ostatnia praca domowa</h2><div class="small muted">po lekcji ${esc(fDate(lastHw.at))}</div><div style="white-space:pre-line;margin-top:.3rem">${esc(lastHw.h)}</div></div>`;
   h += `<div class="card"><h2>💳 Płatności</h2>${odSum ? `<div>Do zapłaty: <span class="big" style="color:var(--bad)">${money(odSum)}</span></div><div class="small">${overdue.map(l => esc(fDate(l.at)) + ' – ' + money(l.p)).join(', ')}</div>${d.bank ? `<p class="small" style="white-space:pre-line"><b>Dane do przelewu:</b>\n${esc(d.bank)}</p>` : ''}` : '<div>✓ Wszystkie odbyte zajęcia są rozliczone.</div>'}
     ${pk.length ? pk.map(p => `<div style="margin-top:.7rem"><b>${esc(p.n)}</b>${p.pd ? ` <span class="small muted">(wpłata ${esc(fDate(parseD(p.pd)))})</span>` : ''}<div class="bar"><i style="width:${Math.min(100, Math.max(0, p.used / p.c * 100))}%"></i></div><div class="small">Wykorzystano ${p.used} z ${p.c}, zostało <b>${Math.max(0, p.left)}</b></div></div>`).join('') : ''}
@@ -190,6 +228,28 @@ function show(d, snap){
   if (d.terms) h += `<div class="card"><details><summary>📜 Regulamin zajęć${d.td ? ' (wersja z ' + esc(fDate(parseD(d.td))) + ')' : ''}</summary><div class="terms">${esc(d.terms)}</div></details></div>`;
   if (!snap) h += `<p class="small muted">Dane z dnia ${esc(fDate(parseL(d.gen)))}, ${esc(fTime(parseL(d.gen)))}. Strona pokazuje zawsze najnowszą wersję – odśwież ją, aby zobaczyć zmiany.</p>`;
   $('#app').innerHTML = h;
+  if (fsl.length) bindSlots(d);
+}
+function bindSlots(d){
+  const card = $('#freeCard'), pick = $('#fPick'), more = $('#fMore');
+  if (more) more.onclick = () => { card.querySelectorAll('[data-more]').forEach(x => x.hidden = false); more.remove(); };
+  card.querySelectorAll('.slot').forEach(b => b.onclick = () => {
+    card.querySelectorAll('.slot.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
+    const t = new Date(+b.dataset.t), e = new Date(t.getTime() + (+d.fd || 60) * 60000);
+    const when = cap(fLong(t)) + ' (' + fDate(t) + '), ' + fTime(t) + '–' + fTime(e);
+    pick.hidden = false;
+    pick.innerHTML = `<div>Wybrany termin: <b>${esc(when)}</b></div>
+      <label><input type="checkbox" id="fWeekly"> Na stałe – co tydzień ${esc(t.toLocaleDateString('pl-PL', {weekday: 'long'}))} o ${esc(fTime(t))}</label>
+      <a class="lb meet" id="fSend" href="#">✉ Poproś o ten termin</a>
+      <div class="small muted" style="margin-top:.5rem">Otworzy się gotowy e-mail do osoby prowadzącej. Jeśli nic się nie otworzy, napisz na adres: <b>${esc(d.te)}</b>.</div>`;
+    const mk = () => {
+      const weekly = $('#fWeekly').checked;
+      const body = `Dzień dobry,\n\nproszę o ${weekly ? 'stały termin zajęć – co tydzień' : 'lekcję w terminie'}:\n${when}${weekly ? '\n(od ' + fDate(t) + ')' : ''}\n\nUczeń: ${d.st.name}\n\nProszę o potwierdzenie, czy ten termin jest możliwy.\n\nPozdrawiam`;
+      $('#fSend').href = 'mailto:' + encodeURIComponent(d.te).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Prośba o termin zajęć – ' + d.st.name + ', ' + fDate(t) + ' ' + fTime(t)) + '&body=' + encodeURIComponent(body);
+    };
+    $('#fWeekly').onchange = mk; mk();
+    pick.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  });
 }
 addEventListener('hashchange', load);
 load();

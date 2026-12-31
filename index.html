@@ -271,6 +271,14 @@ html[data-style=terminal] .mhd h2::before{content:"══[ "}
 html[data-style=terminal] .mhd h2::after{content:" ]══"}
 html[data-style=terminal] .mhd .x{color:#000}
 html[data-style=terminal] .mbd{max-width:900px;margin:0 auto;padding:1.2rem 1rem}
+/* przerwy w zajęciach i godziny dostępności */
+html :is(.mcell,.wcol).away{background-image:repeating-linear-gradient(135deg,transparent 0 9px,rgba(234,179,8,.13) 9px 18px)!important}
+.avdays{display:flex;flex-direction:column;gap:.35rem;margin:.6rem 0}
+.avday{display:grid;grid-template-columns:110px 1fr;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px solid var(--line)}
+.avw{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.avwin{display:inline-flex;gap:.25rem;align-items:center;white-space:nowrap}
+.avwin input[type=time]{width:auto;padding:.3rem .4rem}
+@media (max-width:520px){ .avday{grid-template-columns:1fr} }
 /* podglądy w Ustawieniach */
 .spv{display:block;width:96px;height:58px;border-radius:8px;background:#f5f6f8;padding:7px;border:1px solid rgba(0,0,0,.08);overflow:hidden;text-align:left}
 .spv .c{display:block;background:#fff;height:100%;padding:4px 6px;color:#1f2937;font-size:15px;line-height:1.1}
@@ -635,13 +643,15 @@ const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), show
 
 function emptyDb(){
   return { version: 1,
-    settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, logo: '', photo: '', theme: '', style: '', parentTrash: [], groupLinks: {}, subjectColors: {} },
+    settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, logo: '', photo: '', theme: '', style: '', parentTrash: [], groupLinks: {}, subjectColors: {}, avail: { on: false, days: {}, weeks: 3, notice: 24, step: 30, gap: 0 }, away: [] },
     students: [], lessons: [], series: [], packages: [] };
 }
 function migrate(o){
   const e = emptyDb();
   o = Object.assign(e, o || {});
   o.settings = Object.assign(emptyDb().settings, o.settings || {});
+  o.settings.avail = Object.assign(emptyDb().settings.avail, o.settings.avail || {});
+  if (!Array.isArray(o.settings.away)) o.settings.away = [];
   for (const k of ['students','lessons','series','packages']) if (!Array.isArray(o[k])) o[k] = [];
   for (const l of o.lessons){ if (!l.notes) l.notes = {topic:'', homework:'', plan:''}; if (!l.history) l.history = []; }
   return o;
@@ -796,6 +806,47 @@ function quarterInfo(d){
   const plan = r2(db.lessons.filter(l => l.start >= now && l.start.slice(0, 10) >= fk && l.start.slice(0, 10) < tk && ['zaplanowana', 'trwa'].includes(status(l)) && payState(l) !== 'free' && !(kas && l.paid))
     .reduce((x, l) => { const p = payState(l) === 'pakiet' && getPkg(l.packageId); return x + (p ? (kas ? 0 : p.price / p.count) : l.price); }, 0));
   return {a, b, days, sum: run, plan, limit: limitFor(a.getFullYear())};
+}
+/* ---- Przerwy w zajęciach (urlop, choroba osoby prowadzącej) ---- */
+const AWAY_R = { urlop: 'Urlop', choroba: 'Choroba', przerwa: 'Przerwa (bez podawania powodu)' };
+const awayReason = r => r === 'urlop' ? 'urlop osoby prowadzącej' : r === 'choroba' ? 'choroba osoby prowadzącej' : 'przerwa w zajęciach';
+const awayAll = () => (db.settings.away || []).slice().sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
+const awayOn = k => (db.settings.away || []).find(a => k >= a.from && k <= a.to);
+const awayRange = a => a.from === a.to ? fmtDate(parseD(a.from)) : fmtDate(parseD(a.from)) + ' – ' + fmtDate(parseD(a.to));
+// lekcje, które przerwa odwołuje: w jej dniach, bez ręcznie ustawionego statusu
+const awayHits = (from, to) => db.lessons.filter(l => { const k = l.start.slice(0, 10); return k >= from && k <= to && !l.statusManual && stu(l.studentId); }).sort(byStart);
+// przywraca lekcje odwołane przez przerwę (poza już odrobionymi)
+function awayRestore(id){
+  const back = db.lessons.filter(l => l.cancel && l.cancel.away === id && l.statusManual === 'odwolana' && !(l.makeupBy && getLesson(l.makeupBy)));
+  for (const l of back){ l.statusManual = null; l.cancel = null; l.makeup = false; }
+  return back;
+}
+function awayApply(a){
+  const ls = a.mode === 'zostaw' ? [] : awayHits(a.from, a.to), at = lstr(new Date());
+  for (const l of ls){ l.statusManual = 'odwolana'; l.cancel = { by: 'ja', reason: awayReason(a.reason), paid: false, at, away: a.id }; l.makeup = a.mode === 'odrob'; }
+  return ls;
+}
+/* ---- Wolne terminy dla rodziców (wg godzin dostępności) ---- */
+const hm = v => { const [h, m] = (v || '').split(':').map(Number); return h * 60 + (m || 0); };
+function freeSlots(dur){
+  const V = db.settings.avail || {}; if (!V.on) return [];
+  dur = +dur || 60;
+  const now = new Date(), min = now.getTime() + (+V.notice || 0) * 36e5, gap = (+V.gap || 0) * 6e4, step = Math.max(5, +V.step || 30);
+  const d0 = startOfDay(now), end = addDays(d0, 7 * (+V.weeks || 3) + 1), as = lstr(addDays(d0, -1)), bs = lstr(end);
+  const busy = db.lessons.filter(l => l.start >= as && l.start < bs && status(l) !== 'odwolana').map(l => [lStart(l).getTime() - gap, lEnd(l).getTime() + gap]);
+  const out = [];
+  for (let d = d0; d < end && out.length < 400; d = addDays(d, 1)){
+    if (awayOn(dkey(d))) continue;
+    for (const [a, b] of ((V.days || {})[wdIndex(d)] || [])){
+      const e = hm(b);
+      for (let t = hm(a); t + dur <= e; t += step){
+        const s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, t).getTime(), f = s + dur * 6e4;
+        if (s < min || busy.some(([x, y]) => s < y && f > x)) continue;
+        out.push(lstr(new Date(s)));
+      }
+    }
+  }
+  return [...new Set(out)].sort();
 }
 /* ---- Lekcje do odrobienia ---- */
 const makeupOpen = l => !!l.makeup && status(l) === 'odwolana' && !(l.makeupBy && getLesson(l.makeupBy));
@@ -1534,8 +1585,10 @@ VIEWS.start = () => {
   const od = overdueGroups(), odSum = od.reduce((a, g) => a + g.sum, 0);
   const noNotes = collapse(db.lessons.filter(l => status(l) === 'odbyla' && !hasNotes(l) && stu(l.studentId)).sort(byStartDesc));
   const name = db.settings.teacherName ? ', ' + esc(firstName(db.settings.teacherName)) : '';
-  return `<div class="page-head"><div><h1>Dzień dobry${name}!</h1><div class="muted">${cap(fmtDateLong(now))}</div></div><button class="btn primary" data-act="newLesson">+ Dodaj lekcję</button></div>
+  const aw = awayAll().filter(a => a.to >= dkey(now));
+  return `<div class="page-head"><div><h1>Dzień dobry${name}!</h1><div class="muted">${cap(fmtDateLong(now))}</div></div><div class="btns"><button class="btn" data-act="awayNew">🏖 Przerwa / urlop</button><button class="btn primary" data-act="newLesson">+ Dodaj lekcję</button></div></div>
   ${banners()}
+  ${aw.length ? `<div class="card awaycard" style="margin-bottom:1rem"><h2>🏖 Przerwy w zajęciach</h2>${aw.map(a => `<div class="list-row"><div><b>${awayRange(a)}</b> <span class="pill">${esc(AWAY_R[a.reason] || 'Przerwa')}</span>${a.from <= dkey(now) ? ' <span class="pill pay-unpaid">trwa</span>' : ''}<div class="small muted">Odwołane lekcje: ${db.lessons.filter(l => l.cancel && l.cancel.away === a.id).length}${a.note ? ' · ' + esc(a.note) : ''}</div></div><div class="btns"><button class="btn sm" data-act="awayMail" data-id="${a.id}">✉ Powiadom</button><button class="btn sm" data-act="awayEdit" data-id="${a.id}">✎ Zmień</button><button class="btn sm danger" data-act="awayDel" data-id="${a.id}">Usuń</button></div></div>`).join('')}<p class="hint">Rodzice z linkiem widzą informację o przerwie automatycznie.</p></div>` : ''}
   <div class="grid2">
     <div class="card"><h2>Dzisiejsze lekcje <span class="muted small">${lekcji(tot.count)} · ${fmtHours(tot.min)}</span></h2>
       ${today.length ? collapse(today).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Dziś nie masz lekcji.</div>'}
@@ -1568,8 +1621,9 @@ VIEWS.kalendarz = () => {
     body = `<div class="month">${DAY_SHORT.map(x => `<div class="mdn">${x}</div>`).join('')}`;
     for (let i = 0; i < weeks*7; i++){
       const day = addDays(g0, i), k = dkey(day), ls = map[k] || [], t = totals(ls);
-      body += `<div class="mcell ${day.getMonth() !== a.getMonth() ? 'other' : ''} ${k === tk ? 'today' : ''}" data-act="calDay" data-date="${k}">
-        <div class="mhead"><span class="dnum">${day.getDate()}</span>${t.count ? `<span class="dsum">${t.count} · ${fmtHours(t.min)}</span>` : ''}</div>
+      const awd = awayOn(k);
+      body += `<div class="mcell ${day.getMonth() !== a.getMonth() ? 'other' : ''} ${k === tk ? 'today' : ''} ${awd ? 'away' : ''}" data-act="calDay" data-date="${k}"${awd ? ` title="${esc(AWAY_R[awd.reason] || 'Przerwa')}"` : ''}>
+        <div class="mhead"><span class="dnum">${day.getDate()}${awd ? ' 🏖' : ''}</span>${t.count ? `<span class="dsum">${t.count} · ${fmtHours(t.min)}</span>` : ''}</div>
         ${ls.slice(0, 5).map(l => `<div class="chip st-${status(l)}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}" title="${esc(fmtTime(lStart(l)) + '–' + fmtTime(lEnd(l)) + ' ' + whoLabel(l) + ' (' + l.duration + ' min)')}">${ov.has(l.id) ? '⚠' : ''}${fmtTime(lStart(l))}<span class="n">–${fmtTime(lEnd(l))} ${esc(whoLabel(l, true))}</span></div>`).join('')}
         ${ls.length > 5 ? `<div class="small muted">+${ls.length - 5} więcej</div>` : ''}</div>`;
     }
@@ -1579,19 +1633,20 @@ VIEWS.kalendarz = () => {
     body = '<div class="week">';
     for (let i = 0; i < 7; i++){
       const day = addDays(a, i), k = dkey(day), ls = collapse(all.filter(l => l.start.startsWith(k))), t = totals(ls);
-      body += `<div class="wcol ${k === tk ? 'today' : ''}"><div class="whead" data-act="calDay" data-date="${k}"><b>${DAY_SHORT[i]} ${fmtShort(day)}</b><small>${t.count ? lekcji(t.count) + ' · ' + fmtHours(t.min) : 'wolne'}</small></div>
+      const awd = awayOn(k);
+      body += `<div class="wcol ${k === tk ? 'today' : ''} ${awd ? 'away' : ''}"><div class="whead" data-act="calDay" data-date="${k}"><b>${DAY_SHORT[i]} ${fmtShort(day)}</b><small>${awd ? '🏖 ' + esc((AWAY_R[awd.reason] || 'Przerwa').split(' (')[0].toLowerCase()) : t.count ? lekcji(t.count) + ' · ' + fmtHours(t.min) : 'wolne'}</small></div>
         ${ls.map(l => { const grp = isGroup(l); return `<div class="wl st-${status(l)}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(whoLabel(l, grp))}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${status(l) !== 'zaplanowana' ? stPill(l) + ' ' : ''}${grp ? '<span class="pill">grupowa</span>' : payPill(l)}</div></div>`; }).join('')}
         <button class="addmini" data-act="newLesson" data-date="${k}">+ Dodaj</button></div>`;
     }
     body += '</div>';
   } else {
-    const ls = lessonsBetween(a, b), ov = overlapSet(ls);
-    body = `<div class="card">${ls.length ? collapse(ls).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Brak lekcji tego dnia.</div>'}<button class="btn" data-act="newLesson" data-date="${dkey(a)}">+ Dodaj lekcję tego dnia</button></div>`;
+    const ls = lessonsBetween(a, b), ov = overlapSet(ls), awd = awayOn(dkey(a));
+    body = `${awd ? `<div class="banner info"><span>🏖 <b>${esc(AWAY_R[awd.reason] || 'Przerwa')}</b> – ${awayRange(awd)}${awd.note ? ' · ' + esc(awd.note) : ''}</span><button class="btn sm" data-act="awayEdit" data-id="${awd.id}">✎ Zmień</button></div>` : ''}<div class="card">${ls.length ? collapse(ls).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Brak lekcji tego dnia.</div>'}<button class="btn" data-act="newLesson" data-date="${dkey(a)}">+ Dodaj lekcję tego dnia</button></div>`;
   }
   const per = mode === 'miesiac' ? 'W tym miesiącu' : mode === 'tydzien' ? 'W tym tygodniu' : 'Tego dnia';
   return `<div class="caltool">
     <div class="nav"><button class="btn" data-act="calNav" data-dir="-1" aria-label="Wstecz">‹</button><button class="btn" data-act="calToday">Dziś</button><button class="btn" data-act="calNav" data-dir="1" aria-label="Dalej">›</button><span class="label">${esc(label)}</span></div>
-    <div class="btns"><div class="seg">${[['miesiac','Miesiąc'],['tydzien','Tydzień'],['dzien','Dzień']].map(([k, v]) => `<button class="${mode === k ? 'on' : ''}" data-act="calMode" data-mode="${k}">${v}</button>`).join('')}</div><button class="btn primary" data-act="newLesson" data-date="${mode === 'dzien' ? dkey(a) : ''}">+ Dodaj lekcję</button></div>
+    <div class="btns"><div class="seg">${[['miesiac','Miesiąc'],['tydzien','Tydzień'],['dzien','Dzień']].map(([k, v]) => `<button class="${mode === k ? 'on' : ''}" data-act="calMode" data-mode="${k}">${v}</button>`).join('')}</div><button class="btn" data-act="awayNew" title="Urlop, choroba – odwołanie lekcji w wybranych dniach">🏖 Przerwa</button><button class="btn primary" data-act="newLesson" data-date="${mode === 'dzien' ? dkey(a) : ''}">+ Dodaj lekcję</button></div>
   </div>
   <div class="totals">${per}: <b>${lekcji(tot.count)}</b> · <b>${fmtHours(tot.min)}</b>${tot.cancelled ? ` <span class="muted">(+ odwołane: ${tot.cancelled}, nieliczone)</span>` : ''}</div>
   ${body}${legend()}${subjLegend()}`;
@@ -1709,6 +1764,7 @@ VIEWS.ustawienia = () => {
           <p class="hint">Limit to 225% płacy minimalnej na kwartał (np. 11 137,50 zł w 2027 r.). Kwotę wpisuje się raz w roku – gdy jej zabraknie, aplikacja przypomni o tym na ekranie Start. Sposób liczenia przychodu potwierdź z księgową lub na podatki.gov.pl. Ewidencję sprzedaży znajdziesz w Podsumowaniu → „Limit i ewidencja”.</p></div>
         <button class="btn primary">Zapisz ustawienia</button>
       </form></div>
+    ${availCard()}
     <div class="card sec"><h2>Wygląd</h2>
       <h3 style="margin-top:0">Styl</h3>
       <div class="themes">${STYLES.map(t => `<button type="button" class="thm ${(S.style || 'nowoczesny') === t.id ? 'on' : ''}" data-act="setStyle" data-t="${t.id}" aria-pressed="${(S.style || 'nowoczesny') === t.id}" title="${esc(t.desc)}"><span class="spv" style="${sq(t.pv.wrap)}"><span class="c" style="font-family:${sq(t.pv.font)};border-radius:${t.pv.r};${sq(t.pv.card)}">${esc(t.txt || 'Aa')}<span class="b" style="border-radius:${t.pv.br};${sq(t.pv.btn)}"></span></span></span><span class="small">${t.name}</span></button>`).join('')}</div>
@@ -1716,6 +1772,7 @@ VIEWS.ustawienia = () => {
       <h3>Kolory</h3>
       ${(STYLES.find(t => t.id === S.style) || {}).own ? '<p class="hint">🎨 Wybrany styl ma własne kolory – wybór poniżej zadziała po zmianie stylu na Nowoczesny, Zeszyt, Panel boczny lub Szkło.</p>' : ''}
       <div class="themes" ${(STYLES.find(t => t.id === S.style) || {}).own ? 'style="opacity:.45"' : ''}>${THEMES.map(t => `<button type="button" class="thm ${(S.theme || 'indygo') === t.id ? 'on' : ''}" data-act="setTheme" data-t="${t.id}" aria-pressed="${(S.theme || 'indygo') === t.id}"><span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span><span class="small">${t.name}</span></button>`).join('')}</div>
+      <div class="btns" style="margin-top:.8rem"><button class="btn" data-act="lookExport">⤓ Eksportuj wygląd do pliku</button><button class="btn" data-act="lookImport">⤒ Importuj wygląd z pliku</button></div>
       <p class="hint">Styl i kolory możesz dowolnie łączyć. Kolory przedmiotów zostają bez zmian. Wybór zapisuje się w Twoich danych, więc działa na każdym Twoim urządzeniu. Wydruki są zawsze jasne.</p></div>
     <div class="card sec"><h2>Logo i zdjęcie</h2>
       <div class="brandset">
@@ -1817,6 +1874,8 @@ function afterRender(){
     S.limitOn = E.limitOn.checked; S.incomeMode = E.incomeMode.value; const L = Object.assign({}, S.qLimits), y0 = new Date().getFullYear();
     [[E.qLimit0, y0], [E.qLimit1, y0 + 1]].forEach(([inp, y]) => { const v = parseNum(inp.value); if (inp.value.trim() === '') delete L[y]; else if (v != null && v > 0) L[y] = v; }); S.qLimits = L;
     save(); toast('Zapisano ustawienia'); render(); };
+  if (ui.view !== 'ustawienia') availDraft = null;
+  availBind();
   const ls = $('#lockSet');
   if (ls) ls.elements.m.onchange = () => { db.settings.autoLockMin = Math.max(0, parseInt(ls.elements.m.value) || 0); save(); toast('Zapisano'); };
 }
@@ -1896,6 +1955,75 @@ function applyStyle(id){
   if (t.id === 'nowoczesny') delete h.dataset.style; else h.dataset.style = t.id;
   try { if (t.id === 'nowoczesny') localStorage.removeItem('kor.style'); else localStorage.setItem('kor.style', t.id); } catch (e) {}
 }
+/* ---- eksport / import wyglądu (plik .json – tylko wygląd, bez danych uczniów) ---- */
+const LOOK_TYPE = 'korepetycje-wyglad';
+A.lookExport = () => {
+  const S = db.settings, hasLogo = isImgData(S.logo), hasPhoto = isImgData(S.photo), sc = Object.keys(S.subjectColors || {}).length;
+  const st = STYLES.find(t => t.id === (S.style || 'nowoczesny')) || STYLES[0], th = THEMES.find(t => t.id === (S.theme || 'indygo')) || THEMES[0];
+  const m = openModal('Eksport wyglądu', `<form class="form" id="lxf">
+    <p>Zapiszesz plik z wyglądem: styl <b>${esc(st.name)}</b>${st.own ? '' : `, kolory <b>${esc(th.name)}</b>`}. Możesz go potem wczytać na innym urządzeniu albo przekazać innej osobie prowadzącej. <b>Plik nie zawiera żadnych danych uczniów ani lekcji.</b></p>
+    <label>Nazwa wyglądu (opcjonalnie)<input name="nm" maxlength="60" placeholder="np. Mój styl – tablica"></label>
+    <label class="chk"><input type="checkbox" name="sc" ${sc ? 'checked' : 'disabled'}> Kolory przedmiotów ${sc ? `(${sc})` : '<span class="muted">– nie zmieniano</span>'}</label>
+    <label class="chk"><input type="checkbox" name="lg" ${hasLogo ? 'checked' : 'disabled'}> Logo ${hasLogo ? '' : '<span class="muted">– brak</span>'}</label>
+    <label class="chk"><input type="checkbox" name="ph" ${hasPhoto ? '' : 'disabled'}> Twoje zdjęcie ${hasPhoto ? '<span class="muted">– zaznacz tylko, jeśli plik zostaje u Ciebie</span>' : '<span class="muted">– brak</span>'}</label>
+    <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">⤓ Zapisz plik</button></div></div></form>`);
+  const f = $('#lxf', m);
+  f.onsubmit = e => {
+    e.preventDefault(); const E = f.elements, nm = E.nm.value.trim();
+    const out = {typ: LOOK_TYPE, wersja: 1, nazwa: nm, utworzono: new Date().toISOString(), styl: st.id, kolory: th.id};
+    if (E.sc.checked) out.koloryPrzedmiotow = {...S.subjectColors};
+    if (E.lg.checked && hasLogo) out.logo = S.logo;
+    if (E.ph.checked && hasPhoto) out.zdjecie = S.photo;
+    const slug = norm(nm || st.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'wyglad';
+    download(`wyglad-${slug}.json`, JSON.stringify(out, null, 1), 'application/json');
+    closeModal(); toast('Zapisano plik z wyglądem');
+  };
+};
+function parseLook(text){
+  let o; try { o = JSON.parse(text); } catch (e) { throw new Error('To nie jest plik wyglądu (nieprawidłowy format).'); }
+  if (!o || typeof o !== 'object' || o.typ !== LOOK_TYPE) {
+    if (o && (o.students || o.lessons)) throw new Error('To jest kopia zapasowa danych, a nie plik wyglądu. Kopię wczytasz w części „Kopia zapasowa”.');
+    throw new Error('To nie jest plik wyglądu z tej aplikacji.');
+  }
+  const r = {nazwa: typeof o.nazwa === 'string' ? o.nazwa.slice(0, 60) : ''};
+  r.styl = STYLES.some(t => t.id === o.styl) ? o.styl : 'nowoczesny';
+  r.kolory = THEMES.some(t => t.id === o.kolory) ? o.kolory : 'indygo';
+  if (o.koloryPrzedmiotow && typeof o.koloryPrzedmiotow === 'object'){
+    r.koloryPrzedmiotow = {};
+    for (const [k, v] of Object.entries(o.koloryPrzedmiotow).slice(0, 100)) if (typeof k === 'string' && k.length <= 60 && isHex(v)) r.koloryPrzedmiotow[k.toLowerCase()] = v;
+  }
+  if (isImgData(o.logo) && o.logo.length < 700000) r.logo = o.logo;
+  if (isImgData(o.zdjecie) && o.zdjecie.length < 700000) r.zdjecie = o.zdjecie;
+  return r;
+}
+A.lookImport = () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const file = inp.files[0]; if (!file) return;
+    if (file.size > 3 * 1024 * 1024) return alert('Plik jest za duży jak na plik wyglądu.');
+    let L; try { L = parseLook(await file.text()); } catch (e) { return alert(e.message); }
+    const st = STYLES.find(t => t.id === L.styl), th = THEMES.find(t => t.id === L.kolory), nsc = L.koloryPrzedmiotow ? Object.keys(L.koloryPrzedmiotow).length : 0;
+    const m = openModal('Import wyglądu', `<form class="form" id="lif">
+      <p>${L.nazwa ? `Plik: <b>${esc(L.nazwa)}</b><br>` : ''}Styl <b>${esc(st.name)}</b>${st.own ? '' : `, kolory <b>${esc(th.name)}</b>`}.</p>
+      <p class="small muted">Zaznacz, co wczytać. Obecne ustawienia wyglądu zostaną zastąpione – jeśli chcesz je zachować, najpierw zrób ich eksport. Dane uczniów i lekcji się nie zmieniają.</p>
+      <label class="chk"><input type="checkbox" name="st" checked> Styl i kolory</label>
+      ${nsc ? `<label class="chk"><input type="checkbox" name="sc" checked> Kolory przedmiotów (${nsc})</label>` : ''}
+      ${L.logo ? `<label class="chk"><input type="checkbox" name="lg" checked> Logo <img src="${L.logo}" alt="" style="height:26px;max-width:90px;object-fit:contain;vertical-align:middle;margin-left:.3rem"></label>` : ''}
+      ${L.zdjecie ? `<label class="chk"><input type="checkbox" name="ph"> Zdjęcie osoby prowadzącej <img src="${L.zdjecie}" alt="" style="height:28px;width:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-left:.3rem"></label>` : ''}
+      <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Wczytaj wygląd</button></div></div></form>`);
+    const f = $('#lif', m);
+    f.onsubmit = e => {
+      e.preventDefault(); const E = f.elements, S = db.settings; let n = 0;
+      if (E.st && E.st.checked){ S.style = L.styl === 'nowoczesny' ? '' : L.styl; S.theme = L.kolory === 'indygo' ? '' : L.kolory; n++; }
+      if (E.sc && E.sc.checked){ S.subjectColors = {...L.koloryPrzedmiotow}; n++; }
+      if (E.lg && E.lg.checked){ S.logo = L.logo; n++; }
+      if (E.ph && E.ph.checked){ S.photo = L.zdjecie; n++; }
+      closeModal(); if (!n) return;
+      applyStyle(S.style || 'nowoczesny'); applyTheme(S.theme || 'indygo'); save(); render(); toast('Wczytano wygląd');
+    };
+  };
+  inp.click();
+};
 A.setStyle = d => { db.settings.style = d.t === 'nowoczesny' ? '' : d.t; applyStyle(d.t); applyTheme(db.settings.theme || 'indygo'); save(); render(); };
 A.setTheme = d => { db.settings.theme = d.t === 'indygo' ? '' : d.t; applyTheme(d.t); save(); render(); };
 const isImgData = v => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v || '');
@@ -1915,6 +2043,121 @@ A.acceptTerms = async d => { const s = stu(d.id); if (!s) return; if (!await con
 A.unacceptTerms = async d => { const s = stu(d.id); if (!s) return; if (!await confirmDialog('<p>Cofnąć zapis o akceptacji regulaminu?</p>', {ok: 'Cofnij'})) return; s.termsAccepted = null; save(); render(); };
 A.setLimit = d => limitDialog(+d.year);
 A.limitOff = async () => { if (!await confirmDialog('<p>Wyłączyć pilnowanie limitu działalności nierejestrowanej? Włączysz je z powrotem w Ustawieniach.</p>', {ok: 'Wyłącz'})) return; db.settings.limitOn = false; save(); render(); };
+A.awayNew = () => awayDialog(null);
+A.awayEdit = d => awayDialog(d.id);
+A.awayMail = d => { const a = (db.settings.away || []).find(x => x.id === d.id); if (a) awayMail(a); };
+A.awayDel = async d => {
+  const a = (db.settings.away || []).find(x => x.id === d.id); if (!a) return;
+  const n = db.lessons.filter(l => l.cancel && l.cancel.away === a.id && l.statusManual === 'odwolana' && !(l.makeupBy && getLesson(l.makeupBy))).length;
+  if (!await confirmDialog(`<p>Usunąć przerwę <b>${awayRange(a)}</b>?</p>${n ? `<p>Odwołane przez nią lekcje (${n}) <b>wrócą jako zaplanowane</b>. Lekcje już odrobione zostaną odwołane.</p>` : ''}`, {ok: 'Usuń przerwę', danger: true})) return;
+  const back = awayRestore(a.id); db.settings.away = db.settings.away.filter(x => x !== a);
+  new Set(back.map(l => l.studentId)).forEach(autoAssign);
+  save(); render(); toast(back.length ? 'Usunięto przerwę – przywrócono ' + lekcji(back.length) : 'Usunięto przerwę');
+};
+function awayDialog(id){
+  const old = id ? (db.settings.away || []).find(x => x.id === id) : null; if (id && !old) return;
+  const t = todayKey(), a0 = old || { from: t, to: t, reason: 'urlop', note: '', mode: 'odrob' };
+  const m = openModal(old ? 'Przerwa w zajęciach' : 'Nowa przerwa w zajęciach', `<form class="form" id="awf">
+    <p class="hint" style="margin-top:0">Urlop, choroba albo inny powód, dla którego nie prowadzisz zajęć. Lekcje w tych dniach zostaną odwołane <b>bezpłatnie, z Twojej strony</b>, a rodzice z linkiem zobaczą informację o przerwie.</p>
+    <div class="row2"><label>Od (dzień)<input type="date" name="from" value="${a0.from}" required></label><label>Do (dzień, włącznie)<input type="date" name="to" value="${a0.to}" required></label></div>
+    <div class="row"><label>Powód (widoczny dla rodziców)<select name="reason">${Object.entries(AWAY_R).map(([k, v]) => `<option value="${k}" ${a0.reason === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    <div class="row"><label>Informacja dla rodziców (opcjonalnie)<input name="note" maxlength="200" value="${esc(a0.note || '')}" placeholder="np. Lekcje odrobimy w kolejnych tygodniach."></label></div>
+    <div class="box"><b>Lekcje w tych dniach</b>
+      <label class="chk" style="margin-top:.4rem"><input type="radio" name="mode" value="odrob" ${a0.mode !== 'bez' && a0.mode !== 'zostaw' ? 'checked' : ''}> Odwołaj i dodaj do „Do odrobienia”</label>
+      <label class="chk"><input type="radio" name="mode" value="bez" ${a0.mode === 'bez' ? 'checked' : ''}> Odwołaj bez odrabiania</label>
+      <label class="chk"><input type="radio" name="mode" value="zostaw" ${a0.mode === 'zostaw' ? 'checked' : ''}> Nie zmieniaj lekcji (tylko zablokuj wolne terminy)</label>
+      <div id="awHits" class="small" style="margin-top:.5rem"></div></div>
+    <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">${old ? 'Zapisz' : 'Dodaj przerwę'}</button></div></div></form>`);
+  const f = $('#awf', m), E = f.elements;
+  const hits = () => {
+    const from = E.from.value, to = E.to.value; if (!from || !to || to < from) return [];
+    const mine = old ? db.lessons.filter(l => l.cancel && l.cancel.away === old.id && l.statusManual === 'odwolana' && l.start.slice(0, 10) >= from && l.start.slice(0, 10) <= to) : [];
+    return mine.concat(awayHits(from, to)).sort(byStart);
+  };
+  const upd = () => {
+    if (E.from.value && (!E.to.value || E.to.value < E.from.value)) E.to.value = E.from.value;
+    const h = hits(), n = new Set(h.map(l => l.studentId)).size;
+    $('#awHits', m).innerHTML = h.length ? `W tych dniach: <b>${lekcji(h.length)}</b> (uczniów: ${n})<ul style="margin:.3rem 0 0">${h.slice(0, 8).map(l => `<li>${fmtDT(lStart(l))} – ${esc(whoLabel(l))}</li>`).join('')}${h.length > 8 ? `<li>…i ${h.length - 8} więcej</li>` : ''}</ul>` : '<span class="muted">W tych dniach nie ma zaplanowanych lekcji.</span>';
+  };
+  E.from.onchange = upd; E.to.onchange = upd; upd();
+  f.onsubmit = e => { e.preventDefault();
+    const from = E.from.value, to = E.to.value;
+    if (!from || !to || to < from){ alert('Podaj poprawne daty: „Do” nie może być wcześniej niż „Od”.'); return; }
+    const clash = (db.settings.away || []).find(x => x !== old && from <= x.to && to >= x.from);
+    if (clash){ alert('Te dni nakładają się na inną przerwę (' + awayRange(clash) + '). Zmień daty albo edytuj tamtą przerwę.'); return; }
+    const a = old || { id: uid() };
+    const back = old ? awayRestore(old.id) : [];
+    Object.assign(a, { from, to, reason: E.reason.value, note: E.note.value.trim(), mode: E.mode.value });
+    if (!old) db.settings.away = (db.settings.away || []).concat(a);
+    const ls = awayApply(a);
+    new Set(back.concat(ls).map(l => l.studentId)).forEach(autoAssign);
+    save(); closeModal(); render();
+    toast(ls.length ? 'Zapisano przerwę – odwołano ' + lekcji(ls.length) : 'Zapisano przerwę');
+    if (ls.length) awayMail(a);
+  };
+}
+function awayMail(a){
+  const S = db.settings, sig = '\n\nPozdrawiam serdecznie' + (S.teacherName ? '\n' + S.teacherName : '');
+  const ls = db.lessons.filter(l => l.cancel && l.cancel.away === a.id), sids = [...new Set(ls.map(l => l.studentId))];
+  const studs = sids.map(stu).filter(Boolean).sort(byName), em = [...new Set(studs.map(s => (s.email || '').trim()).filter(Boolean))], noMail = studs.filter(s => !(s.email || '').trim());
+  const why = a.reason === 'urlop' ? ' z powodu mojego urlopu' : a.reason === 'choroba' ? ' z powodu mojej choroby' : '';
+  const when = a.from === a.to ? 'w dniu ' + fmtDate(parseD(a.from)) : 'w dniach ' + fmtDate(parseD(a.from)) + ' – ' + fmtDate(parseD(a.to));
+  const subj = 'Odwołane zajęcia – ' + awayRange(a);
+  const body = `Dzień dobry,\n\nuprzejmie informuję, że${why} ${when} zajęcia się nie odbędą. Odwołane lekcje są bezpłatne${a.mode === 'odrob' ? ' – odrobimy je w terminie, który wspólnie ustalimy' : ''}.${a.note ? '\n\n' + a.note : ''}${studs.some(s => s.parentLink) ? '\n\nAktualny harmonogram jest jak zwykle widoczny pod linkiem dla rodzica.' : ''}\n\nPrzepraszam za utrudnienia.` + sig;
+  const m = openModal('Powiadom rodziców', `<form class="form" id="amf">
+    <p>Lekcje odwołane przez przerwę mają <b>${studs.length}</b> ${studs.length === 1 ? 'uczeń' : 'uczniów'}. Wiadomość pójdzie do wszystkich naraz jako <b>UDW (ukryta kopia)</b> – nikt nie zobaczy adresów innych rodziców.</p>
+    ${noMail.length ? `<p class="warn small">⚠ Bez adresu e-mail: ${noMail.map(s => esc(s.name)).join(', ')} – powiadom ich inaczej (SMS, telefon).</p>` : ''}
+    <div class="row"><label>UDW (ukryta kopia)<input name="bcc" value="${esc(em.join(', '))}"></label></div>
+    <div class="row"><label>Temat<input name="subj" value="${esc(subj)}"></label></div>
+    <div class="row"><label>Treść (możesz ją zmienić)<textarea name="body" style="min-height:200px">${esc(body)}</textarea></label></div>
+    <div class="actions"><button class="btn" type="button" id="amCopy">📋 Kopiuj treść</button><div class="btns"><button class="btn" type="button" data-act="closeModal">Zamknij</button><button class="btn primary">✉ Otwórz w programie pocztowym</button></div></div></form>`, {noFocus: true});
+  const f = $('#amf', m), E = f.elements;
+  f.onsubmit = e => { e.preventDefault();
+    const href = 'mailto:' + encodeURIComponent(S.teacherEmail || '').replace(/%40/g, '@') + '?bcc=' + E.bcc.value.split(/[,;\s]+/).filter(Boolean).map(x => encodeURIComponent(x).replace(/%40/g, '@')).join(',') + '&subject=' + encodeURIComponent(E.subj.value) + '&body=' + encodeURIComponent(E.body.value.replace(/\r\n?/g, '\n'));
+    const x = document.createElement('a'); x.href = href; document.body.appendChild(x); x.click(); x.remove(); };
+  $('#amCopy', m).onclick = async () => toast(await copyText('UDW: ' + E.bcc.value + '\nTemat: ' + E.subj.value + '\n\n' + E.body.value) ? 'Skopiowano do schowka' : 'Nie udało się skopiować – zaznacz tekst ręcznie');
+}
+/* ---- Godziny dostępności (wolne terminy w linku dla rodzica) ---- */
+let availDraft = null;
+function availCard(){
+  const S = db.settings, V = S.avail;
+  if (!availDraft) availDraft = JSON.parse(JSON.stringify(V.days || {}));
+  const sel = (n, v, opts) => `<select name="${n}">${opts.map(([k, l]) => `<option value="${k}" ${+v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const prev = V.on ? freeSlots(60).length : 0;
+  return `<div class="card sec" id="availCard"><h2>Wolne terminy dla rodziców</h2>
+    <form class="form" id="availForm">
+      <label class="chk"><input type="checkbox" name="on" ${V.on ? 'checked' : ''}> Pokazuj w linku dla rodzica moje wolne terminy – rodzic może poprosić o wybrany termin e-mailem</label>
+      <div class="avdays">${DAY_NAMES.map((dn, i) => { const w = availDraft[i] || []; return `<div class="avday"><b>${cap(dn)}</b><div class="avw">${w.length ? w.map(([a, b], j) => `<span class="avwin"><input type="time" data-d="${i}" data-j="${j}" data-k="0" value="${a}" step="900" aria-label="${dn} od"> – <input type="time" data-d="${i}" data-j="${j}" data-k="1" value="${b}" step="900" aria-label="${dn} do"><button type="button" class="btn sm" data-avdel="${i}:${j}" aria-label="Usuń godziny">✕</button></span>`).join('') : '<span class="muted small">nie pracuję</span>'}<button type="button" class="btn sm" data-avadd="${i}">+ godziny</button></div></div>`; }).join('')}</div>
+      <div class="row2"><label>Pokazuj terminy na${sel('weeks', V.weeks, [[1, '1 tydzień'], [2, '2 tygodnie'], [3, '3 tygodnie'], [4, '4 tygodnie'], [6, '6 tygodni'], [8, '8 tygodni']])}</label><label>Najwcześniej za${sel('notice', V.notice, [[2, '2 godziny'], [12, '12 godzin'], [24, '1 dzień'], [48, '2 dni'], [72, '3 dni'], [168, 'tydzień']])}</label></div>
+      <div class="row2"><label>Lekcja może zaczynać się co${sel('step', V.step, [[15, '15 min'], [30, '30 min'], [60, '60 min']])}</label><label>Przerwa między lekcjami${sel('gap', V.gap, [[0, 'bez przerwy'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min']])}</label></div>
+      ${!S.teacherEmail ? '<p class="warn small">⚠ Wpisz wyżej „Twój e-mail” – bez niego rodzic nie wyśle prośby, więc terminy się nie pokażą.</p>' : ''}
+      <p class="hint">Rodzic widzi tylko wolne godziny – bez nazwisk i szczegółów innych lekcji. Zajęte terminy, dni przerw (🏖) i lekcje odwołane są uwzględniane automatycznie. Długość lekcji = domyślny czas ucznia. Prośba przychodzi zwykłym e-mailem – nic nie zapisuje się samo, lekcję dodajesz dopiero po potwierdzeniu.${V.on ? ` Teraz wolnych terminów 60-min: <b>${prev}</b>.` : ''}</p>
+      <button class="btn primary">Zapisz godziny</button>
+    </form></div>`;
+}
+function availBind(){
+  const f = $('#availForm'); if (!f) return;
+  const grab = () => { $$('#availForm input[type=time]').forEach(i => { const w = availDraft[i.dataset.d]; if (w && w[i.dataset.j]) w[i.dataset.j][i.dataset.k] = i.value; }); };
+  const redraw = () => { grab(); const keep = {on: f.elements.on.checked, weeks: f.elements.weeks.value, notice: f.elements.notice.value, step: f.elements.step.value, gap: f.elements.gap.value};
+    $('#availCard').outerHTML = availCard(); const g = $('#availForm').elements; g.on.checked = keep.on; ['weeks', 'notice', 'step', 'gap'].forEach(k => g[k].value = keep[k]); availBind(); };
+  f.onclick = e => {
+    const add = e.target.closest('[data-avadd]'), del = e.target.closest('[data-avdel]');
+    if (add){ grab(); const i = add.dataset.avadd, w = availDraft[i] || (availDraft[i] = []); const last = w[w.length - 1]; w.push(last ? [last[1], last[1] < '20:00' ? pad(Math.min(23, +last[1].slice(0, 2) + 2)) + last[1].slice(2) : '23:00'] : ['16:00', '20:00']); redraw(); }
+    if (del){ grab(); const [i, j] = del.dataset.avdel.split(':'); availDraft[i].splice(+j, 1); if (!availDraft[i].length) delete availDraft[i]; redraw(); }
+  };
+  f.onsubmit = e => { e.preventDefault(); grab();
+    const days = {};
+    for (const [i, w] of Object.entries(availDraft)){
+      const ok = w.filter(([a, b]) => a && b && a < b).sort((x, y) => x[0] < y[0] ? -1 : 1);
+      if (ok.length !== w.length){ alert(`${cap(DAY_NAMES[i])}: godzina „do” musi być późniejsza niż „od”.`); return; }
+      if (ok.length) days[i] = ok;
+    }
+    const E = f.elements, on = E.on.checked;
+    if (on && !Object.keys(days).length){ alert('Dodaj godziny przynajmniej w jednym dniu (przycisk „+ godziny”).'); return; }
+    db.settings.avail = { on, days, weeks: +E.weeks.value, notice: +E.notice.value, step: +E.step.value, gap: +E.gap.value };
+    availDraft = null; save(); render(); toast(on ? 'Zapisano – rodzice zobaczą wolne terminy' : 'Zapisano godziny');
+  };
+}
 A.planMakeup = d => { const o = getLesson(d.id); if (o) openLessonDialog(null, {studentId: o.studentId, makeupOf: o.id}); };
 A.dropMakeup = async d => { const o = getLesson(d.id); if (!o) return; if (!await confirmDialog('<p>Usunąć tę lekcję z listy „Do odrobienia”? Lekcja zostanie w historii jako odwołana.</p>', {ok: 'Tak, nie odrabiamy'})) return; o.makeup = false; save(); render(); };
 A.statement = d => openStatement(d.id, d.month ? parseD(d.month + '-01') : null);
@@ -2365,6 +2608,8 @@ function openLessonDialog(id, preset = {}){
       } else conf = overlapping(newStart, dur, l ? l.id : null);
       if (conf.length && !await confirmDialog(`<p>⚠ <b>Uwaga: ta lekcja nakłada się na inne zajęcia:</b></p>${conflictList(conf)}<p>Zapisać mimo to?</p>`, {ok: 'Zapisz mimo to', cancel: 'Wróć i popraw', title: 'Nakładające się lekcje'})) return;
     }
+    if (st !== 'odwolana'){ const aw = awayOn(E.date.value);
+      if (aw && !await confirmDialog(`<p>🏖 W tym dniu masz zaplanowaną przerwę w zajęciach (<b>${esc(AWAY_R[aw.reason] || 'Przerwa')}</b>, ${awayRange(aw)}).</p><p>Zapisać lekcję mimo to?</p>`, {ok: 'Zapisz mimo to', cancel: 'Wróć', title: 'Przerwa w zajęciach'})) return; }
     const pkgSel = E.pkg ? E.pkg.value : 'auto';
     const fill = x => {
       x.studentId = studentId; x.duration = dur; x.price = price; x.statusManual = st;
@@ -2602,11 +2847,13 @@ function parentPayload(s, live){
   const gl = [], gIdx = new Map();
   for (const l of ls) if (isGroup(l)){ const k = groupKey(l), g = groupLinksOf(l); if ((g.meet || g.drive) && !gIdx.has(k)){ gIdx.set(k, gl.length + 1); gl.push({ meet: g.meet || '', drive: g.drive || '' }); } }
   return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, col: subjColor(s.subject), subj: s.subject || '', lvl: s.level || '', meet: s.meet || '', drive: s.drive || '' }, gl,
-    ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
+    ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cr: l.cancel && l.cancel.away ? l.cancel.reason : '', cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
     pk: pk.map(p => ({ i: idx.get(p.id), n: p.name, c: p.count, pd: p.paidDate || '', pu: db.lessons.filter(l => l.packageId === p.id && status(l) === 'odbyla' && !ls.includes(l)).length })),
     logo: live && isImgData(S.logo) ? S.logo : '', photo: live && isImgData(S.photo) ? S.photo : '',
     bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '',
-    ta: s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate) ? 1 : 0, te: live ? (S.teacherEmail || '') : '' };
+    ta: s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate) ? 1 : 0, te: live ? (S.teacherEmail || '') : '',
+    aw: awayAll().filter(a => a.to >= dkey(now)).map(a => ({ f: a.from, t: a.to, r: a.reason, n: a.note || '' })),
+    fs: live && S.teacherEmail ? freeSlots(s.duration) : [], fd: +s.duration || 60 };
 }
 const parentBase = () => new URL('rodzic.html', location.href.split('#')[0]).href;
 const parentUrl = pl => parentBase() + '#f=' + pl.f + (pl.r ? '&r=' + encodeURIComponent(pl.r) : '') + '&k=' + pl.k;
@@ -2699,7 +2946,7 @@ function parentLinkDialog(s, url, snap){
 }
 async function plCreateFlow(s, renew){
   if (!renew && !await confirmDialog(`<p>Utworzyć prywatny link dla rodzica ucznia <b>${esc(s.name)}</b>?</p>
-      <p><b>Rodzic zobaczy:</b> najbliższe zajęcia, odwołania, płatności i zaległości, pakiety, lekcje do odrobienia, pracę domową i notatki z lekcji, regulamin.</p>
+      <p><b>Rodzic zobaczy:</b> najbliższe zajęcia, odwołania, płatności i zaległości, pakiety, lekcje do odrobienia, pracę domową i notatki z lekcji, regulamin, informację o przerwach w zajęciach oraz Twoje wolne terminy (jeśli je włączysz w Ustawieniach).</p>
       <p><b>Nie zobaczy:</b> Twoich notatek o uczniu z profilu, innych uczniów (przy zajęciach grupowych tylko „zajęcia grupowe”), niczego poza tym uczniem.</p>
       <p class="hint">Dane są zaszyfrowane, a klucz jest tylko w linku. Kto ma link, widzi dane – wysyłaj go tylko rodzicowi. Link możesz w każdej chwili wyłączyć.</p>`, {ok: 'Utwórz link'})) return;
   toast('Tworzę link…');
