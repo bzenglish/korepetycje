@@ -400,6 +400,9 @@ main{max-width:1200px;margin:0 auto;padding:1rem}
 .whead b{display:block}
 .whead small{color:var(--muted)}
 .wl{border-left:5px solid var(--sc,var(--c));background:var(--bg2);border-radius:6px;padding:4px 6px;margin-bottom:5px;cursor:pointer;font-size:.82rem}
+.wl{min-width:0;overflow:hidden}
+.wl .pill{white-space:normal;max-width:100%;overflow-wrap:anywhere;line-height:1.25;margin-top:2px}
+.wl .nm{overflow-wrap:anywhere}
 .wl[style*="--sc"],.chip[style*="--sc"]{background:color-mix(in srgb,var(--sc) 13%,var(--card));color:var(--ink)} /* tło w kolorze przedmiotu; status pokazuje etykieta */
 .wl.st-odwolana[style*="--sc"],.chip.st-odwolana[style*="--sc"]{background:var(--soft2);color:var(--muted)}
 .wl b{display:block}
