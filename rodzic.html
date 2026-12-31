@@ -58,6 +58,8 @@ details summary{cursor:pointer;font-weight:600}
 .slots{display:flex;flex-wrap:wrap;gap:.35rem}
 .slot{font:inherit;font-size:.9rem;padding:.35rem .65rem;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
 .slot:hover{border-color:var(--brand)}
+.slot.own{cursor:default;background:#eef2ff;border-color:#c7d2fe;color:#3730a3;font-weight:600;border-left:4px solid var(--brand)}
+.slot.own:hover{border-color:#c7d2fe;border-left-color:var(--brand)}
 .slot.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
 .pick{margin-top:.8rem;padding:.8rem;border-radius:10px;background:#f5f3ff;border:1px solid #c7d2fe}
 .pick label{display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0;font-size:.9rem}
@@ -213,10 +215,17 @@ function show(d, snap){
     ${cancelledFuture.length ? `<p class="small muted" style="margin-top:.6rem">Odwołane: ${cancelledFuture.map(l => esc(fDate(l.at) + ' ' + fTime(l.at))).join(', ')}</p>` : ''}</div>`;
   const fsl = snap || !d.te ? [] : (d.fs || []).filter(s => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)).map(parseL).filter(t => t > now);
   if (fsl.length){
-    const byDay = new Map(); for (const t of fsl){ const k = fDate(t); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(t); }
-    const days = [...byDay.values()];
-    h += `<div class="card" id="freeCard"><h2>🗓 Wolne terminy</h2><p class="small muted" style="margin-top:0">Wybierz godzinę, która Wam pasuje (lekcja ${+d.fd || 60} min), i wyślij prośbę. Termin jest zarezerwowany dopiero wtedy, gdy osoba prowadząca go potwierdzi.</p>
-      ${days.map((ts, i) => `<div class="fday"${i >= 5 ? ' data-more hidden' : ''}><div class="d">${esc(cap(fLong(ts[0])))}</div><div class="slots">${ts.map(t => `<button type="button" class="slot" data-t="${t.getTime()}">${esc(fTime(t))}</button>`).join('')}</div></div>`).join('')}
+    // wolne godziny + własne lekcje dziecka (zajęć innych uczniów strona nie zna)
+    const last = fsl.reduce((a, t) => t > a ? t : a, fsl[0]), horizon = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+    const items = fsl.map(t => ({t})).concat(upcoming.filter(l => l.at < horizon).map(l => ({t: l.at, own: l})));
+    items.sort((a, b) => a.t - b.t || (a.own ? -1 : 1));
+    const dk = t => t.getFullYear() * 10000 + t.getMonth() * 100 + t.getDate();
+    const byDay = new Map(); for (const it of items){ const k = dk(it.t); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(it); }
+    const days = [...byDay.values()], first = (d.st.name || '').trim().split(/\s+/)[0] || 'uczeń';
+    const ownChip = l => { const e = new Date(l.at.getTime() + l.d * 60000); return `<span class="slot own" title="Zaplanowane zajęcia">📘 ${esc(fTime(l.at))}–${esc(fTime(e))} · ${l.g ? 'zajęcia grupowe' : 'lekcja'}</span>`; };
+    const hasOwn = items.some(it => it.own);
+    h += `<div class="card" id="freeCard"><h2>🗓 Wolne terminy</h2><p class="small muted" style="margin-top:0">Wybierz godzinę, która Wam pasuje (lekcja ${+d.fd || 60} min), i wyślij prośbę. Termin jest zarezerwowany dopiero wtedy, gdy osoba prowadząca go potwierdzi.${hasOwn ? ` <span class="slot own" style="padding:.05rem .4rem;font-size:.8rem">📘</span> – zajęcia, które ${esc(first)} już ma.` : ''}</p>
+      ${days.map((ts, i) => `<div class="fday"${i >= 5 ? ' data-more hidden' : ''}><div class="d">${esc(cap(fLong(ts[0].t)))}</div><div class="slots">${ts.map(it => it.own ? ownChip(it.own) : `<button type="button" class="slot" data-t="${it.t.getTime()}">${esc(fTime(it.t))}</button>`).join('')}</div></div>`).join('')}
       ${days.length > 5 ? `<button type="button" class="linkbtn" id="fMore">Pokaż więcej dni (${days.length - 5}) ▾</button>` : ''}
       <div class="pick" id="fPick" hidden></div></div>`;
   }
