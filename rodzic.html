@@ -176,7 +176,12 @@ function show(d, snap){
   const okUrl = u => /^https:\/\//i.test(u || '') ? u : '';
   const lnk = (k, sm) => (okUrl(k.meet) ? `<a class="lb meet${sm ? ' sm' : ''}" href="${esc(k.meet)}" target="_blank" rel="noopener noreferrer">▶ Dołącz do zajęć (Google Meet)</a>` : '') + (okUrl(k.drive) ? `<a class="lb${sm ? ' sm' : ''}" href="${esc(k.drive)}" target="_blank" rel="noopener noreferrer">📁 Materiały (Google Drive)</a>` : '');
   const gl = d.gl || [];
-  const lessonLinks = l => l.gl ? (gl[l.gl - 1] || {}) : (l.g ? {} : d.st);
+  // kilka przedmiotów: d.sb = [{n, col, meet, drive}], lekcja ma indeks sj
+  const sb = Array.isArray(d.sb) && d.sb.length > 1 ? d.sb : null;
+  const sbOf = l => sb ? (sb[l.sj] || sb[0]) : null;
+  const sbCol = x => /^#[0-9a-f]{6}$/i.test(x && x.col || '') ? x.col : '#64748b';
+  const sbPill = l => { const x = sbOf(l); return x && x.n ? `<span class="pill" style="background:${sbCol(x)}1f;color:${sbCol(x)}">● ${esc(x.n)}</span>` : ''; };
+  const lessonLinks = l => l.gl ? (gl[l.gl - 1] || {}) : (l.g ? {} : (sbOf(l) || d.st));
   const ls = d.ls.map(l => { const st = statusOf(l, now); return Object.assign({}, l, {st, pay: payOf(l, st), at: parseL(l.s)}); });
   const isDue = l => !['zaplanowana', 'trwa'].includes(l.st);
   const upcoming = ls.filter(l => l.st === 'zaplanowana' || l.st === 'trwa');
@@ -186,7 +191,7 @@ function show(d, snap){
   const odSum = overdue.reduce((x, l) => x + l.p, 0);
   const credits = ls.filter(l => l.mk).length;
   const payPill = l => l.pay === 'paid' ? '<span class="pill p-ok">✓ opłacona</span>' : l.pay === 'pakiet' ? '<span class="pill p-info">z pakietu</span>' : l.pay === 'free' ? '<span class="pill">bez opłaty</span>' : isDue(l) ? '<span class="pill p-bad">do zapłaty</span>' : '<span class="pill">płatna po lekcji</span>';
-  const extra = l => (l.g ? '<span class="pill">zajęcia grupowe</span>' : '') + (l.mo ? `<span class="pill p-info">↺ odrabiana za ${esc(fDate(parseL(l.mo)))}</span>` : '') + (l.mk ? '<span class="pill p-warn">↺ do odrobienia</span>' : '');
+  const extra = l => sbPill(l) + (l.g ? '<span class="pill">zajęcia grupowe</span>' : '') + (l.mo ? `<span class="pill p-info">↺ odrabiana za ${esc(fDate(parseL(l.mo)))}</span>` : '') + (l.mk ? '<span class="pill p-warn">↺ do odrobienia</span>' : '');
   const row = (l, notes) => `<div class="row"><div class="when">${esc(fTime(l.at))}<small>${esc(fDate(l.at))}</small><small>${l.d} min</small></div><div style="flex:1">
       <div class="${l.st === 'odwolana' ? 'strike' : ''}"><b>${esc(cap(fLong(l.at)))}</b></div>
       <div><span class="pill ${l.st === 'odwolana' || l.st === 'nieobecnosc' ? 'p-warn' : ''}">${STATUS[l.st]}${l.st === 'odwolana' && l.cb ? (l.cr ? ' – ' + esc(l.cr) : ' przez osobę prowadzącą') : ''}</span>${payPill(l)}${l.pay !== 'free' && l.pay !== 'pakiet' ? `<span class="pill">${money(l.p)}</span>` : ''}${extra(l)}</div>
@@ -205,10 +210,11 @@ function show(d, snap){
     const rng = a.f === a.t ? fDate(parseD(a.f)) : fDate(parseD(a.f)) + ' – ' + fDate(parseD(a.t));
     h += `<div class="away">🏖 <b>${a.f <= todayK ? 'Trwa przerwa w zajęciach' : 'Przerwa w zajęciach'}: ${esc(rng)}</b>${AWR[a.r] ? ` <span class="small">(${esc(AWR[a.r])})</span>` : ''}<div class="small" style="margin-top:.25rem">Zajęcia w tym czasie się nie odbędą – odwołane lekcje są bezpłatne.</div>${a.n ? `<div style="margin-top:.35rem">${esc(a.n)}</div>` : ''}</div>`;
   }
-  const own = okUrl(d.st.meet) || okUrl(d.st.drive), grpL = gl.filter(k => okUrl(k.meet) || okUrl(k.drive));
+  const sbL = sb ? sb.filter(k => okUrl(k.meet) || okUrl(k.drive)) : [];
+  const own = sb ? sbL.length > 0 : okUrl(d.st.meet) || okUrl(d.st.drive), grpL = gl.filter(k => okUrl(k.meet) || okUrl(k.drive));
   const grpWhen = i => { const n = ls.find(l => l.gl === i && (l.st === 'zaplanowana' || l.st === 'trwa')) || ls.find(l => l.gl === i); return n ? ' – ' + n.at.toLocaleDateString('pl-PL', {weekday: 'long'}) + ', ' + fTime(n.at) : ''; };
   if (own || grpL.length) h += `<div class="card"><h2>🔗 Zajęcia online i materiały</h2>
-    ${own ? `${grpL.length ? '<div class="small muted">Zajęcia indywidualne</div>' : ''}<div class="links">${lnk(d.st)}</div>` : ''}
+    ${own ? (sb ? sbL.map((k, i) => `<div class="small muted"${i ? ' style="margin-top:.6rem"' : ''}><span style="color:${sbCol(k)}">●</span> ${esc(k.n || 'Zajęcia')}</div><div class="links">${lnk(k)}</div>`).join('') : `${grpL.length ? '<div class="small muted">Zajęcia indywidualne</div>' : ''}<div class="links">${lnk(d.st)}</div>`) : ''}
     ${gl.map((k, i) => okUrl(k.meet) || okUrl(k.drive) ? `<div class="small muted" style="margin-top:.6rem">Zajęcia grupowe${esc(grpWhen(i + 1))}</div><div class="links">${lnk(k)}</div>` : '').join('')}
     ${okUrl(d.st.drive) || grpL.some(k => okUrl(k.drive)) ? '<p class="small muted" style="margin:.6rem 0 0">Jeśli folder się nie otwiera, poproś osobę prowadzącą o udostępnienie go w Google Drive.</p>' : ''}</div>`;
   h += `<div class="card"><h2>📅 Najbliższe zajęcia</h2>${upcoming.length ? upcoming.slice(0, 8).map(l => row(l, false)).join('') : '<p class="muted">Brak zaplanowanych zajęć.</p>'}
@@ -222,7 +228,7 @@ function show(d, snap){
     const dk = t => t.getFullYear() * 10000 + t.getMonth() * 100 + t.getDate();
     const byDay = new Map(); for (const it of items){ const k = dk(it.t); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(it); }
     const days = [...byDay.values()], first = (d.st.name || '').trim().split(/\s+/)[0] || 'uczeń';
-    const ownChip = l => { const e = new Date(l.at.getTime() + l.d * 60000); return `<span class="slot own" title="Zaplanowane zajęcia">📘 ${esc(fTime(l.at))}–${esc(fTime(e))} · ${l.g ? 'zajęcia grupowe' : 'lekcja'}</span>`; };
+    const ownChip = l => { const e = new Date(l.at.getTime() + l.d * 60000); return `<span class="slot own" title="Zaplanowane zajęcia">📘 ${esc(fTime(l.at))}–${esc(fTime(e))} · ${l.g ? 'zajęcia grupowe' : sbOf(l) && sbOf(l).n ? esc(sbOf(l).n.toLowerCase()) : 'lekcja'}</span>`; };
     const hasOwn = items.some(it => it.own);
     h += `<div class="card" id="freeCard"><h2>🗓 Wolne terminy</h2><p class="small muted" style="margin-top:0">Wybierz godzinę, która Wam pasuje (lekcja ${+d.fd || 60} min), i wyślij prośbę. Termin jest zarezerwowany dopiero wtedy, gdy osoba prowadząca go potwierdzi.${hasOwn ? ` <span class="slot own" style="padding:.05rem .4rem;font-size:.8rem">📘</span> – zajęcia, które ${esc(first)} już ma.` : ''}</p>
       ${days.map((ts, i) => `<div class="fday"${i >= 5 ? ' data-more hidden' : ''}><div class="d">${esc(cap(fLong(ts[0].t)))}</div><div class="slots">${ts.map(it => it.own ? ownChip(it.own) : `<button type="button" class="slot" data-t="${it.t.getTime()}">${esc(fTime(it.t))}</button>`).join('')}</div></div>`).join('')}

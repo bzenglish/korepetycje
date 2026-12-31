@@ -692,7 +692,15 @@ const isGroup = l => !!l.groupId && db.lessons.some(x => x.groupId === l.groupId
 function normUrl(v){ v = (v || '').trim(); if (!v) return ''; if (!/^[a-z]+:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : null; } catch { return null; } }
 const groupKey = l => l && l.groupId ? l.groupId.split('_')[0] : null; // cykl grupy ma wspólny klucz (group z cyklu), lekcja jednorazowa – własny
 const groupLinksOf = l => (groupKey(l) && (db.settings.groupLinks || {})[groupKey(l)]) || {};
-function linksFor(l){ if (isGroup(l)){ const g = groupLinksOf(l); return { meet: g.meet || '', drive: g.drive || '' }; } const s = stu(l.studentId) || {}; return { meet: s.meet || '', drive: s.drive || '' }; }
+/* ---- kilka przedmiotów u jednego ucznia: pierwszy = pola ucznia, kolejne = s.extra; lekcja wskazuje przedmiot przez subjId ---- */
+const subjMain = s => ({ id: '', subject: s.subject || '', duration: s.duration, price: s.price, prices: s.prices || [], meet: s.meet || '', drive: s.drive || '' });
+const subjList = s => s ? [subjMain(s), ...(s.extra || [])] : [];
+const subjOf = (s, id) => !s ? null : (id && (s.extra || []).find(x => x.id === id)) || subjMain(s);
+const lessonSubj = l => subjOf(stu(l.studentId), l.subjId) || { id: '', subject: '' };
+const multiSubj = s => !!(s && s.extra && s.extra.length);
+const subjNames = s => s ? subjList(s).map(x => x.subject).filter(Boolean).join(', ') : '';
+const sjLinks = (s, x) => ({ meet: x.meet || s.meet || '', drive: x.drive || s.drive || '' });
+function linksFor(l){ if (isGroup(l)){ const g = groupLinksOf(l); return { meet: g.meet || '', drive: g.drive || '' }; } const s = stu(l.studentId); return s ? sjLinks(s, subjOf(s, l.subjId)) : { meet: '', drive: '' }; }
 /* ---- kolory przedmiotów: automatycznie, z możliwością zmiany w Ustawieniach ---- */
 const SUBJ_AUTO = [[/inform|program/, '#475569'], [/mat/, '#2563eb'], [/angiel/, '#dc2626'], [/polsk/, '#ea580c'], [/niemie/, '#ca8a04'], [/fizy/, '#7c3aed'], [/chem/, '#0d9488'], [/biol/, '#16a34a'], [/histor|wos/, '#a16207'], [/geogr/, '#0891b2'], [/hiszp/, '#db2777'], [/franc/, '#4f46e5'], [/włos|wlos/, '#65a30d'], [/rosyj/, '#be123c']];
 const SUBJ_EXTRA = ['#0284c7', '#c026d3', '#d97706', '#059669', '#e11d48', '#6d28d9', '#0f766e', '#b45309'];
@@ -700,9 +708,9 @@ const subjKey = v => (v || '').trim().toLowerCase();
 const isHex = v => /^#[0-9a-f]{6}$/i.test(v || '');
 function subjAuto(k){ for (const [re, col] of SUBJ_AUTO) if (re.test(k)) return col; let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return SUBJ_EXTRA[h % SUBJ_EXTRA.length]; }
 function subjColor(subj){ const k = subjKey(subj); if (!k) return '#94a3b8'; const c = (db.settings.subjectColors || {})[k]; return isHex(c) ? c : subjAuto(k); }
-const lessonColor = l => subjColor((stu(l.studentId) || {}).subject);
+const lessonColor = l => subjColor(lessonSubj(l).subject);
 const avStyle = s => { const c = subjColor(s.subject); return `background:${c}22;color:${c}`; };
-function subjectsInUse(){ const m = new Map(); for (const s of db.students) if (!s.archived && subjKey(s.subject) && !m.has(subjKey(s.subject))) m.set(subjKey(s.subject), s.subject.trim()); return [...m.values()].sort((a, b) => a.localeCompare(b, 'pl')); }
+function subjectsInUse(){ const m = new Map(); for (const s of db.students) if (!s.archived) for (const x of subjList(s)) if (subjKey(x.subject) && !m.has(subjKey(x.subject))) m.set(subjKey(x.subject), x.subject.trim()); return [...m.values()].sort((a, b) => a.localeCompare(b, 'pl')); }
 const subjLegend = () => { const l = subjectsInUse(); return l.length > 1 ? `<div class="legend">${l.map(x => `<span class="pill" style="--c:${subjColor(x)};--bg2:${subjColor(x)}1a;border-color:${subjColor(x)}55">● ${esc(x)}</span>`).join('')} <a class="small" href="#ustawienia" style="align-self:center">zmień kolory</a></div>` : ''; };
 /* ---- cennik ucznia: cena wg czasu trwania lekcji ---- */
 function priceInfo(s, dur){
@@ -749,8 +757,10 @@ function overlapping(startStr, dur, excludeId, excludeGroup){
   const s = parseL(startStr), e = addMin(s, dur);
   return collapse(db.lessons.filter(o => o.id !== excludeId && !(excludeGroup && o.groupId === excludeGroup) && status(o) !== 'odwolana' && lStart(o) < e && lEnd(o) > s));
 }
-function prevLesson(studentId, beforeStr, excludeId){
-  return db.lessons.filter(l => l.studentId === studentId && l.id !== excludeId && l.start < beforeStr && status(l) !== 'odwolana').sort(byStartDesc)[0] || null;
+// subjId podany (uczeń z kilkoma przedmiotami) – poprzednia lekcja tego samego przedmiotu
+function prevLesson(studentId, beforeStr, excludeId, subjId){
+  const s = subjId === undefined ? null : stu(studentId), want = s ? subjOf(s, subjId).id : null;
+  return db.lessons.filter(l => l.studentId === studentId && l.id !== excludeId && l.start < beforeStr && status(l) !== 'odwolana' && (!s || subjOf(s, l.subjId).id === want)).sort(byStartDesc)[0] || null;
 }
 function overdueGroups(){
   const map = new Map();
@@ -912,7 +922,7 @@ function generateSeries(se, until){
   if (se.stopped) return [];
   const created = [];
   for (const k of seriesDates(se, until)){
-    const l = newLesson({ studentId: se.studentId, start: k + 'T' + se.time, duration: se.duration, price: se.price, seriesId: se.id, groupId: se.group ? se.group + '_' + k : null, sample: !!se.sample });
+    const l = newLesson({ studentId: se.studentId, subjId: se.subjId || null, start: k + 'T' + se.time, duration: se.duration, price: se.price, seriesId: se.id, groupId: se.group ? se.group + '_' + k : null, sample: !!se.sample });
     db.lessons.push(l); created.push(l); se.lastDate = k;
   }
   return created;
@@ -1537,7 +1547,7 @@ function prevGroupLesson(l){
   return db.lessons.filter(x => x.groupId && x.groupId.startsWith(key) && x.groupId !== l.groupId && x.start < l.start && status(x) !== 'odwolana').sort(byStartDesc)[0] || null;
 }
 function prevBlock(l){
-  const p = (isGroup(l) && prevGroupLesson(l)) || prevLesson(l.studentId, l.start, l.id);
+  const p = (isGroup(l) && prevGroupLesson(l)) || prevLesson(l.studentId, l.start, l.id, multiSubj(stu(l.studentId)) ? (l.subjId || '') : undefined);
   if (!p) return `<div class="prev muted">To pierwsza lekcja z tym uczniem.</div>`;
   return `<div class="prev"><b>Poprzednia lekcja (${fmtDate(lStart(p))}):</b>${hasNotes(p) ? notesBlock(p.notes) : ' <span class="muted">brak notatek</span>'}</div>`;
 }
@@ -1546,7 +1556,7 @@ function lessonRow(l, o = {}){
   const g = o.single ? [l] : groupOf(l), grp = g.length > 1;
   return `<div class="lesson st-${st}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}">
     <div class="lt">${o.date ? `<small>${DAY_SHORT[wdIndex(a)]} ${fmtDate(a)}</small>` : ''}${fmtTime(a)}–${fmtTime(e)}<small>${l.duration} min</small></div>
-    <div class="lm"><b class="who">${esc(grp ? whoLabel(l) : (s ? s.name : '(usunięty uczeń)'))}</b> <span class="muted small">${esc(grp ? [...new Set(g.map(x => (stu(x.studentId) || {}).subject).filter(Boolean))].join(', ') : (s ? [s.subject, s.level].filter(Boolean).join(' · ') : ''))}</span>
+    <div class="lm"><b class="who">${esc(grp ? whoLabel(l) : (s ? s.name : '(usunięty uczeń)'))}</b> <span class="muted small">${esc(grp ? [...new Set(g.map(x => lessonSubj(x).subject).filter(Boolean))].join(', ') : (s ? [lessonSubj(l).subject, s.level].filter(Boolean).join(' · ') : ''))}</span>
       <div class="pills">${stPill(l)} ${grp ? `<span class="pill">Lekcja grupowa · ${g.length} os.</span> <span class="pill">${fmtMoney(g.filter(x => status(x) !== 'odwolana' || (x.cancel && x.cancel.paid)).reduce((t, x) => t + x.price, 0))}</span>` : `${payPill(l)} <span class="pill">${fmtMoney(l.price)}</span>`}${o.ov && o.ov.has(l.id) ? ' <span class="pill ov">⚠ nakłada się</span>' : ''}${l.seriesId ? ' <span class="pill" title="Lekcja cykliczna">↻</span>' : ''}${mkPill(l)}${o.single && isGroup(l) ? ' <span class="pill" title="Lekcja grupowa">👥 grupa</span>' : ''}</div>
       ${(() => { const k = linksFor(l), meet = (st === 'zaplanowana' || st === 'trwa') && k.meet; return meet || k.drive ? `<div class="btns" style="margin-top:.3rem">${meet ? `<a class="btn sm meetb" href="${esc(k.meet)}" target="_blank" rel="noopener noreferrer">▶ Google Meet</a>` : ''}${k.drive ? `<a class="btn sm" href="${esc(k.drive)}" target="_blank" rel="noopener noreferrer">📁 Google Drive</a>` : ''}</div>` : ''; })()}
       ${grp ? `<div class="gmem">${g.map(x => `<span>${esc(shortName((stu(x.studentId) || {name: '?'}).name))} ${status(x) !== status(l) ? stPill(x) : ''}${payPill(x)}</span>`).join('')}</div>` : ''}
@@ -1660,7 +1670,7 @@ VIEWS.uczniowie = () => {
   <div class="toolbar"><input type="search" id="sfilter" placeholder="Filtruj po imieniu, przedmiocie, poziomie…"><label class="small"><input type="checkbox" data-act="toggleArchived" ${ui.showArchived ? 'checked' : ''}> pokaż zarchiwizowanych (${db.students.filter(s => s.archived).length})</label></div>
   <div class="sgrid" id="sgrid">${list.length ? list.map(s => {
     const next = db.lessons.filter(l => l.studentId === s.id && l.start >= now && status(l) === 'zaplanowana').sort(byStart)[0];
-    return `<a class="card scard" href="#uczen/${s.id}" data-search="${esc(norm([s.name, s.subject, s.level, s.email, s.phone].join(' ')))}"><div class="avatar" style="${avStyle(s)}">${esc(initials(s.name))}</div><div style="flex:1;min-width:0"><b>${esc(s.name)}</b>${s.sample ? ' <span class="pill">przykład</span>' : ''}<div class="small muted">${esc([s.subject, s.level].filter(Boolean).join(' · ') || '—')}</div><div class="small">${s.duration} min · ${fmtMoney(s.price)}</div><div class="small muted">${next ? 'Następna: ' + fmtDT(lStart(next)) : 'Brak zaplanowanych lekcji'}</div>${od.get(s.id) ? `<span class="pill pay-unpaid">Zaległość: ${fmtMoney(od.get(s.id))}</span>` : ''}</div></a>`;
+    return `<a class="card scard" href="#uczen/${s.id}" data-search="${esc(norm([s.name, subjNames(s), s.level, s.email, s.phone].join(' ')))}"><div class="avatar" style="${avStyle(s)}">${esc(initials(s.name))}</div><div style="flex:1;min-width:0"><b>${esc(s.name)}</b>${s.sample ? ' <span class="pill">przykład</span>' : ''}<div class="small muted">${esc([subjNames(s), s.level].filter(Boolean).join(' · ') || '—')}</div><div class="small">${s.duration} min · ${fmtMoney(s.price)}</div><div class="small muted">${next ? 'Następna: ' + fmtDT(lStart(next)) : 'Brak zaplanowanych lekcji'}</div>${od.get(s.id) ? `<span class="pill pay-unpaid">Zaległość: ${fmtMoney(od.get(s.id))}</span>` : ''}</div></a>`;
   }).join('') : `<div class="empty">${ui.showArchived ? 'Brak zarchiwizowanych uczniów.' : 'Nie masz jeszcze uczniów. Kliknij „+ Dodaj ucznia”.'}</div>`}</div>`;
 };
 
@@ -1679,9 +1689,9 @@ VIEWS.uczen = id => {
   const se = db.series.filter(x => x.studentId === id && !x.stopped);
   const payments = [...paidL.map(l => ({date: l.paidDate || l.start.slice(0, 10), what: 'Lekcja ' + fmtDate(lStart(l)), method: l.payMethod, amount: l.price, id: l.id})), ...pk.map(p => ({date: p.paidDate || p.fromDate, what: p.name + ' (pakiet ' + p.count + ' lekcji)', method: p.payMethod, amount: p.price}))].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   return `<div class="card" style="margin-bottom:1rem">
-    <div class="prof-head"><div style="display:flex;gap:1rem;align-items:center"><div class="avatar" style="width:56px;height:56px;font-size:1.2rem;${avStyle(s)}">${esc(initials(s.name))}</div><div><h1>${esc(s.name)} ${s.archived ? '<span class="pill">zarchiwizowany</span>' : ''}${s.sample ? ' <span class="pill">przykład</span>' : ''}</h1><div class="muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}</div></div></div>
+    <div class="prof-head"><div style="display:flex;gap:1rem;align-items:center"><div class="avatar" style="width:56px;height:56px;font-size:1.2rem;${avStyle(s)}">${esc(initials(s.name))}</div><div><h1>${esc(s.name)} ${s.archived ? '<span class="pill">zarchiwizowany</span>' : ''}${s.sample ? ' <span class="pill">przykład</span>' : ''}</h1><div class="muted">${esc([subjNames(s), s.level].filter(Boolean).join(' · '))}</div></div></div>
     <div class="btns">${s.archived ? '' : `<button class="btn primary" data-act="newLesson" data-student="${s.id}">+ Lekcja</button><button class="btn" data-act="newPackage" data-id="${s.id}">+ Pakiet</button>`}<button class="btn" data-act="statement" data-id="${s.id}">📄 Zestawienie</button>${odSum ? `<button class="btn" data-act="email" data-kind="platnosc" data-id="${s.id}">✉ Przypomnij o płatności</button>` : ''}<button class="btn" data-act="editStudent" data-id="${s.id}">✎ Edytuj</button>${s.archived ? `<button class="btn" data-act="restoreStudent" data-id="${s.id}">Przywróć</button><button class="btn danger" data-act="deleteStudent" data-id="${s.id}">Usuń trwale</button>` : `<button class="btn" data-act="archiveStudent" data-id="${s.id}">Archiwizuj</button>`}</div></div>
-    <dl class="kv"><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd><dt>Telefon</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>` : '—'}</dd><dt>Cennik</dt><dd>${esc(priceListTxt(s))}${s.prices && s.prices.length ? '' : ' <span class="muted small">(inne długości – proporcjonalnie)</span>'}</dd><dt>Zajęcia online</dt><dd>${s.meet || s.drive ? `<span class="btns">${linkBtns(s, true)}</span>` : `<span class="muted">brak linków</span> · <a href="#" data-act="editStudent" data-id="${s.id}">dodaj Meet / Drive</a>`}</dd></dl>
+    <dl class="kv"><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd><dt>Telefon</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>` : '—'}</dd><dt>Cennik</dt><dd>${multiSubj(s) ? subjList(s).map(x => `<div><span class="sdot" style="background:${subjColor(x.subject)}"></span><b>${esc(x.subject || 'Przedmiot')}:</b> ${esc(priceListTxt(x))}</div>`).join('') : `${esc(priceListTxt(s))}${s.prices && s.prices.length ? '' : ' <span class="muted small">(inne długości – proporcjonalnie)</span>'}`}</dd><dt>Zajęcia online</dt><dd>${multiSubj(s) ? (subjList(s).some(x => sjLinks(s, x).meet || sjLinks(s, x).drive) ? subjList(s).map(x => { const k = sjLinks(s, x); return k.meet || k.drive ? `<div style="margin:.15rem 0"><span class="small muted">${esc(x.subject || 'Przedmiot')}:</span> <span class="btns" style="display:inline-flex">${linkBtns(k, true)}</span></div>` : ''; }).join('') : `<span class="muted">brak linków</span> · <a href="#" data-act="editStudent" data-id="${s.id}">dodaj Meet / Drive</a>`) : s.meet || s.drive ? `<span class="btns">${linkBtns(s, true)}</span>` : `<span class="muted">brak linków</span> · <a href="#" data-act="editStudent" data-id="${s.id}">dodaj Meet / Drive</a>`}</dd></dl>
     ${s.notes ? `<div class="box notes-full"><b>Notatki:</b> ${esc(s.notes)}</div>` : ''}
     ${s.archived ? '' : termsStatus(s)}
     ${parentBox(s)}
@@ -1738,10 +1748,10 @@ VIEWS.podsumowanie = () => {
 VIEWS.szukaj = () => {
   const q = norm(ui.q.trim());
   if (q.length < 2) return `<h1>Wyszukiwarka</h1><p class="muted">Wpisz co najmniej 2 litery w polu wyszukiwania na górze.</p>`;
-  const st = db.students.filter(s => norm([s.name, s.email, s.phone, s.subject, s.level, s.notes].join(' ')).includes(q)).sort(byName);
+  const st = db.students.filter(s => norm([s.name, s.email, s.phone, subjNames(s), s.level, s.notes].join(' ')).includes(q)).sort(byName);
   const ls = db.lessons.filter(l => hasNotes(l) && norm([l.notes.topic, l.notes.homework, l.notes.plan, l.cancel && l.cancel.reason].join(' ')).includes(q)).sort(byStartDesc).slice(0, 100);
   return `<h1>Wyniki dla „${esc(ui.q)}”</h1>
-  <div class="card" style="margin-bottom:1rem"><h2>Uczniowie (${st.length})</h2>${st.length ? st.map(s => `<div class="list-row"><a href="#uczen/${s.id}"><b>${esc(s.name)}</b></a><span class="small muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}${s.archived ? ' · zarchiwizowany' : ''}</span></div>`).join('') : '<div class="empty">Brak.</div>'}</div>
+  <div class="card" style="margin-bottom:1rem"><h2>Uczniowie (${st.length})</h2>${st.length ? st.map(s => `<div class="list-row"><a href="#uczen/${s.id}"><b>${esc(s.name)}</b></a><span class="small muted">${esc([subjNames(s), s.level].filter(Boolean).join(' · '))}${s.archived ? ' · zarchiwizowany' : ''}</span></div>`).join('') : '<div class="empty">Brak.</div>'}</div>
   <div class="card"><h2>Notatki z lekcji (${ls.length})</h2>${ls.length ? ls.map(l => lessonRow(l, {date: true, notes: true, single: true})).join('') : '<div class="empty">Brak.</div>'}</div>`;
 };
 
@@ -2158,7 +2168,7 @@ function availBind(){
     availDraft = null; save(); render(); toast(on ? 'Zapisano – rodzice zobaczą wolne terminy' : 'Zapisano godziny');
   };
 }
-A.planMakeup = d => { const o = getLesson(d.id); if (o) openLessonDialog(null, {studentId: o.studentId, makeupOf: o.id}); };
+A.planMakeup = d => { const o = getLesson(d.id); if (o) openLessonDialog(null, {studentId: o.studentId, makeupOf: o.id, subjId: o.subjId || ''}); };
 A.dropMakeup = async d => { const o = getLesson(d.id); if (!o) return; if (!await confirmDialog('<p>Usunąć tę lekcję z listy „Do odrobienia”? Lekcja zostanie w historii jako odwołana.</p>', {ok: 'Tak, nie odrabiamy'})) return; o.makeup = false; save(); render(); };
 A.statement = d => openStatement(d.id, d.month ? parseD(d.month + '-01') : null);
 A.ewNav = d => { const x = ui.ewQ || qStart(new Date()); ui.ewQ = new Date(x.getFullYear(), x.getMonth() + 3 * (+d.dir), 1); render(); };
@@ -2246,11 +2256,11 @@ const PAYLBL = {paid: 'opłacona', unpaid: 'nieopłacona', pakiet: 'z pakietu', 
 function lessonsCSV(list){
   return [['Data','Dzień','Godzina','Czas (min)','Uczeń','Przedmiot','Cena (zł)','Status','Płatność','Data płatności','Sposób płatności','Pakiet','Kto odwołał','Powód odwołania','Co robiliśmy','Praca domowa','Plan na następne']]
     .concat(list.map(l => { const s = stu(l.studentId) || {}, d = lStart(l), p = getPkg(l.packageId);
-      return [fmtDate(d), DAY_NAMES[wdIndex(d)], fmtTime(d), l.duration, s.name, s.subject, cnum(l.price), STATUS[status(l)], PAYLBL[payState(l)], l.paidDate ? fmtDate(parseD(l.paidDate)) : '', l.payMethod || '', p ? p.name : '', l.cancel ? (l.cancel.by === 'ja' ? 'ja' : 'uczeń') : '', l.cancel ? l.cancel.reason : '', l.notes.topic, l.notes.homework, l.notes.plan]; }));
+      return [fmtDate(d), DAY_NAMES[wdIndex(d)], fmtTime(d), l.duration, s.name, lessonSubj(l).subject, cnum(l.price), STATUS[status(l)], PAYLBL[payState(l)], l.paidDate ? fmtDate(parseD(l.paidDate)) : '', l.payMethod || '', p ? p.name : '', l.cancel ? (l.cancel.by === 'ja' ? 'ja' : 'uczeń') : '', l.cancel ? l.cancel.reason : '', l.notes.topic, l.notes.homework, l.notes.plan]; }));
 }
 A.exportCSV = d => {
   const k = d.kind; let rows, name;
-  if (k === 'uczniowie'){ rows = [['Imię i nazwisko','E-mail','Telefon','Przedmiot','Poziom','Czas lekcji (min)','Cena (zł)','Zarchiwizowany','Notatki']].concat(db.students.slice().sort(byName).map(s => [s.name, s.email, s.phone, s.subject, s.level, s.duration, cnum(s.price), s.archived ? 'tak' : 'nie', s.notes])); name = 'uczniowie'; }
+  if (k === 'uczniowie'){ rows = [['Imię i nazwisko','E-mail','Telefon','Przedmiot','Poziom','Czas lekcji (min)','Cena (zł)','Zarchiwizowany','Notatki']].concat(db.students.slice().sort(byName).map(s => [s.name, s.email, s.phone, subjNames(s), s.level, s.duration, cnum(s.price), s.archived ? 'tak' : 'nie', s.notes])); name = 'uczniowie'; }
   else if (k === 'lekcje'){ rows = lessonsCSV(db.lessons.slice().sort(byStart)); name = 'lekcje'; }
   else if (k === 'pakiety'){ rows = [['Uczeń','Nazwa','Liczba lekcji','Odbyte','Pozostało','Cena (zł)','Data wpłaty','Sposób','Od dnia']].concat(db.packages.map(p => { const st = pkgStats(p); return [(stu(p.studentId) || {}).name, p.name, p.count, st.used, st.left, cnum(p.price), p.paidDate ? fmtDate(parseD(p.paidDate)) : '', p.payMethod || '', p.fromDate ? fmtDate(parseD(p.fromDate)) : '']; })); name = 'pakiety'; }
   else { const m = ui.sumMonth, a = new Date(m.getFullYear(), m.getMonth(), 1); rows = lessonsCSV(lessonsBetween(a, new Date(m.getFullYear(), m.getMonth()+1, 1))); name = 'lekcje-miesiac-' + dkey(a).slice(0, 7); }
@@ -2302,7 +2312,7 @@ function emailDialog(kind, id, extra = {}){
     if (extra.group){ const em = [...new Set(groupOf(l).filter(x => status(x) !== 'odwolana').map(x => (stu(x.studentId) || {}).email).filter(Boolean))]; s = Object.assign({}, s, {email: em.join(', ')}); }
     if (kind === 'przypomnienie'){
       subj = `Przypomnienie o lekcji – ${fmtDate(d)}, godz. ${fmtTime(d)}`;
-      body = `Dzień dobry,\n\nprzypominam o lekcji${s.subject ? ' (' + s.subject.toLowerCase() + ')' : ''}, która odbędzie się ${fmtDateLong(d)} o godz. ${fmtTime(d)} i potrwa ${l.duration} minut.${linksFor(l).meet ? '\n\nLink do zajęć (Google Meet): ' + linksFor(l).meet : ''}${linksFor(l).drive ? '\nMateriały (Google Drive): ' + linksFor(l).drive : ''}\n\nGdyby termin był niedogodny, proszę o wiadomość z wyprzedzeniem.` + sig;
+      body = `Dzień dobry,\n\nprzypominam o lekcji${lessonSubj(l).subject ? ' (' + lessonSubj(l).subject.toLowerCase() + ')' : ''}, która odbędzie się ${fmtDateLong(d)} o godz. ${fmtTime(d)} i potrwa ${l.duration} minut.${linksFor(l).meet ? '\n\nLink do zajęć (Google Meet): ' + linksFor(l).meet : ''}${linksFor(l).drive ? '\nMateriały (Google Drive): ' + linksFor(l).drive : ''}\n\nGdyby termin był niedogodny, proszę o wiadomość z wyprzedzeniem.` + sig;
     } else {
       const hw = extra.homework != null ? extra.homework : l.notes.homework;
       subj = `Praca domowa po lekcji z dnia ${fmtDate(d)}`;
@@ -2346,13 +2356,16 @@ function openStudentDialog(id){
     <div class="row"><label>Imię i nazwisko *<input name="name" value="${esc(s.name)}" required></label></div>
     <div class="row2"><label>E-mail (ucznia lub rodzica)<input type="email" name="email" value="${esc(s.email)}"></label><label>Telefon ucznia lub rodzica<input type="tel" name="phone" value="${esc(s.phone)}" placeholder="np. 600 100 200 (mama)"></label></div>
     <div class="row2"><label>Przedmiot<input name="subject" value="${esc(s.subject)}" list="subjects"></label><label>Poziom / klasa<input name="level" value="${esc(s.level)}" placeholder="np. kl. 8, matura rozszerzona"></label></div>
-    <datalist id="subjects">${[...new Set(['Matematyka','Język angielski','Język polski','Fizyka','Chemia','Biologia','Język niemiecki', ...db.students.map(x => x.subject).filter(Boolean)])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <datalist id="subjects">${[...new Set(['Matematyka','Język angielski','Język polski','Fizyka','Chemia','Biologia','Język niemiecki', ...subjectsInUse()])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <div class="row2"><label>Domyślny czas lekcji (min)<input type="number" name="duration" min="5" step="5" value="${s.duration}" required></label><label>Domyślna cena za lekcję (zł)<input name="price" inputmode="decimal" value="${fmtNum(s.price)}" required></label></div>
     <div class="box"><div class="small" style="font-weight:600">Cennik dla innych długości lekcji <span class="muted" style="font-weight:400">(opcjonalnie)</span></div>
       <div id="pList"></div><button class="btn sm" type="button" id="pAdd">+ Dodaj pozycję cennika</button>
       <p class="hint" style="margin-bottom:0">Np. 45 min – 80 zł, 90 min – 140 zł. Przy dodawaniu lekcji cena wpisze się sama według czasu trwania. Dla długości spoza cennika aplikacja przeliczy cenę proporcjonalnie do domyślnej.</p></div>
     <div class="row2"><label>Link do zajęć online (Google Meet)<input name="meet" inputmode="url" value="${esc(s.meet || '')}" placeholder="np. https://meet.google.com/abc-defg-hij"></label><label>Folder z materiałami (Google Drive)<input name="drive" inputmode="url" value="${esc(s.drive || '')}" placeholder="https://drive.google.com/drive/folders/…"></label></div>
     <p class="hint" style="margin-top:-.4rem">Linki zobaczy też rodzic (w linku dla rodzica). Folder w Google Drive udostępnij uczniowi/rodzicowi w samym Google Drive – aplikacja tylko podaje link. Dla zajęć grupowych linki wpisuje się w oknie lekcji grupowej.</p>
+    <div class="box"><div class="small" style="font-weight:600">Kolejne przedmioty tego ucznia <span class="muted" style="font-weight:400">(opcjonalnie – np. matematyka i angielski)</span></div>
+      <div id="xList"></div><button class="btn sm" type="button" id="xAdd">+ Dodaj kolejny przedmiot</button>
+      <p class="hint" style="margin-bottom:0">Każdy przedmiot ma własny czas lekcji, cenę, cennik i kolor. Przy dodawaniu lekcji wybierasz przedmiot. Puste linki Meet/Drive = takie same jak wyżej. Rodzic widzi wszystkie przedmioty pod jednym linkiem; płatności, pakiety i regulamin są wspólne.</p></div>
     <div class="row"><label>Notatki<textarea name="notes" placeholder="cele, mocne i słabe strony, ustalenia z rodzicami…">${esc(s.notes)}</textarea></label></div>
     <p class="hint">🔒 RODO: wpisuj tylko dane potrzebne do zajęć. Nie zapisuj PESEL-u, adresu ani informacji o zdrowiu. U niepełnoletnich podaj kontakt do rodzica.</p>
     <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div></div></form>`);
@@ -2361,31 +2374,72 @@ function openStudentDialog(id){
   $('#pList', m).innerHTML = (s.prices || []).slice().sort((a, b) => a.min - b.min).map(pRow).join('');
   $('#pAdd', m).onclick = () => { $('#pList', m).insertAdjacentHTML('beforeend', pRow(null)); $$('#pList [name=pm]', m).pop().focus(); };
   $('#pList', m).onclick = e => { const b = e.target.closest('[data-prm]'); if (b) b.closest('.prow').remove(); };
-  f.onsubmit = async e => {
-    e.preventDefault(); const E = f.elements;
-    const price = parseNum(E.price.value), dur = parseInt(E.duration.value);
-    const prices = [];
-    for (const row of $$('#pList .prow', m)){
+  const xBlock = x => `<div class="xsub" data-xid="${x ? x.id : ''}">
+      <div class="row2"><label>Przedmiot<input data-f="subject" list="subjects" value="${esc(x ? x.subject : '')}" placeholder="np. Język angielski"></label><label>&nbsp;<button class="btn sm danger" type="button" data-xrm="1">✕ Usuń ten przedmiot</button></label></div>
+      <div class="row2"><label>Czas lekcji (min)<input type="number" data-f="duration" min="5" step="5" value="${x ? x.duration : (parseInt(f.elements.duration.value) || 60)}"></label><label>Cena za lekcję (zł)<input data-f="price" inputmode="decimal" value="${x ? fmtNum(x.price) : ''}"></label></div>
+      <div class="small muted">Cennik dla innych długości (opcjonalnie)</div><div class="xpl">${x ? (x.prices || []).map(pRow).join('') : ''}</div><button class="btn sm" type="button" data-xpadd="1">+ Pozycja cennika</button>
+      <div class="row2" style="margin-top:.5rem"><label>Google Meet (puste = jak wyżej)<input data-f="meet" inputmode="url" value="${esc(x ? x.meet || '' : '')}"></label><label>Google Drive (puste = jak wyżej)<input data-f="drive" inputmode="url" value="${esc(x ? x.drive || '' : '')}"></label></div></div>`;
+  $('#xList', m).innerHTML = (s.extra || []).map(xBlock).join('');
+  $('#xAdd', m).onclick = () => { $('#xList', m).insertAdjacentHTML('beforeend', xBlock(null)); $$('#xList [data-f=subject]', m).pop().focus(); };
+  $('#xList', m).onclick = async e => {
+    const rp = e.target.closest('[data-prm]'); if (rp){ rp.closest('.prow').remove(); return; }
+    const ad = e.target.closest('[data-xpadd]'); if (ad){ ad.previousElementSibling.insertAdjacentHTML('beforeend', pRow(null)); return; }
+    const rm = e.target.closest('[data-xrm]'); if (!rm) return;
+    const b = rm.closest('.xsub'), xid = b.dataset.xid, n = xid ? db.lessons.filter(l => l.studentId === s.id && l.subjId === xid).length : 0;
+    if (n && !await confirmDialog(`<p>Lekcje z tego przedmiotu w kalendarzu: <b>${n}</b>.</p><p>Po zapisaniu ucznia te lekcje zostaną przypisane do pierwszego przedmiotu (<b>${esc(f.elements.subject.value || 'główny')}</b>). Nic nie zostanie usunięte.</p>`, {ok: 'Usuń przedmiot', title: 'Usunąć przedmiot?'})) return;
+    b.remove();
+  };
+  const readPrices = (rows, label) => {
+    const out = [];
+    for (const row of rows){
       const mv = row.querySelector('[name=pm]').value.trim(), pv = row.querySelector('[name=pp]').value.trim();
       if (!mv && !pv) continue;
       const mi = parseInt(mv), pr = parseNum(pv);
-      if (!(mi > 0) || pr == null || pr < 0){ alert('Uzupełnij cennik: przy każdej pozycji podaj czas w minutach i cenę (np. 45 i 80).'); return; }
-      if (prices.some(x => x.min === mi)){ alert('W cenniku ' + mi + ' min występuje dwa razy.'); return; }
-      prices.push({ min: mi, price: pr });
+      if (!(mi > 0) || pr == null || pr < 0){ alert(label + 'Uzupełnij cennik: przy każdej pozycji podaj czas w minutach i cenę (np. 45 i 80).'); return null; }
+      if (out.some(x => x.min === mi)){ alert(label + 'W cenniku ' + mi + ' min występuje dwa razy.'); return null; }
+      out.push({ min: mi, price: pr });
     }
+    return out.sort((a, b) => a.min - b.min);
+  };
+  f.onsubmit = async e => {
+    e.preventDefault(); const E = f.elements;
+    const price = parseNum(E.price.value), dur = parseInt(E.duration.value);
+    const prices = readPrices($$('#pList .prow', m), ''); if (!prices) return;
+    const extra = [], names = new Set([subjKey(E.subject.value)].filter(Boolean));
+    for (const b of $$('#xList .xsub', m)){
+      const g = k => b.querySelector(`[data-f=${k}]`).value.trim();
+      const nm = g('subject'), d = parseInt(g('duration')), pr = parseNum(g('price'));
+      if (!nm && !g('price') && !b.querySelector('.prow')) continue;
+      if (!nm){ alert('Wpisz nazwę każdego kolejnego przedmiotu (albo usuń pusty).'); return; }
+      if (names.has(subjKey(nm))){ alert('Przedmiot „' + nm + '” występuje u tego ucznia dwa razy.'); return; }
+      names.add(subjKey(nm));
+      if (!(d > 0) || pr == null || pr < 0){ alert(nm + ': podaj czas lekcji w minutach i cenę (np. 60 i 100).'); return; }
+      const pl = readPrices(b.querySelectorAll('.prow'), nm + ': '); if (!pl) return;
+      const mt = normUrl(g('meet')), dr = normUrl(g('drive'));
+      if (mt === null || dr === null){ alert(nm + ': link wygląda na nieprawidłowy. Skopiuj go w całości z paska adresu.'); return; }
+      extra.push({ id: b.dataset.xid || uid(), subject: nm, duration: d, price: pr, prices: pl, meet: mt, drive: dr });
+    }
+    if (extra.length && !E.subject.value.trim()){ alert('Wpisz też nazwę pierwszego przedmiotu (pole „Przedmiot” u góry).'); return; }
     if (price == null || price < 0){ alert('Podaj prawidłową cenę, np. 100 lub 99,50.'); return; }
     if (!(dur > 0)){ alert('Podaj czas lekcji w minutach.'); return; }
     const meet = normUrl(E.meet.value), drive = normUrl(E.drive.value);
     if (meet === null || drive === null){ alert('Link wygląda na nieprawidłowy. Skopiuj go w całości z paska adresu, np. https://meet.google.com/abc-defg-hij'); return; }
-    const oldPrice = s.price;
-    Object.assign(s, { prices: prices.sort((a, b) => a.min - b.min), name: E.name.value.trim(), email: E.email.value.trim(), phone: E.phone.value.trim(), meet, drive, subject: E.subject.value.trim(), level: E.level.value.trim(), duration: dur, price, notes: E.notes.value.trim() });
+    const oldP = new Map(subjList(s).map(x => [x.id, x.price]));
+    const gone = new Set((s.extra || []).filter(x => !extra.some(y => y.id === x.id)).map(x => x.id));
+    Object.assign(s, { prices, extra, name: E.name.value.trim(), email: E.email.value.trim(), phone: E.phone.value.trim(), meet, drive, subject: E.subject.value.trim(), level: E.level.value.trim(), duration: dur, price, notes: E.notes.value.trim() });
+    if (gone.size){ for (const l of db.lessons) if (l.studentId === s.id && gone.has(l.subjId)) l.subjId = null; for (const x of db.series) if (x.studentId === s.id && gone.has(x.subjId)) x.subjId = null; }
     if (!id) db.students.push(s);
     closeModal();
-    if (id && oldPrice !== price){
-      const now = lstr(new Date());
-      const fut = db.lessons.filter(l => l.studentId === s.id && l.start > now && status(l) === 'zaplanowana' && !l.paid && l.price === oldPrice);
-      for (const x of db.series) if (x.studentId === s.id && x.price === oldPrice) x.price = price;
-      if (fut.length && await confirmDialog(`<p>Zmieniono stawkę z <b>${fmtMoney(oldPrice)}</b> na <b>${fmtMoney(price)}</b>.</p><p>Lekcje, które już się odbyły, <b>zachowują dotychczasową cenę</b>.</p><p>Czy zmienić cenę także w <b>${lekcji(fut.length)}</b> zaplanowanych w przyszłości?</p>`, {ok: 'Tak, zmień w przyszłych', cancel: 'Nie, tylko nowe lekcje', title: 'Nowa stawka'})) fut.forEach(l => l.price = price);
+    if (id){
+      const now = lstr(new Date()), sid0 = x => subjOf(s, x.subjId).id;
+      const ch = subjList(s).filter(x => oldP.has(x.id) && oldP.get(x.id) !== x.price).map(x => ({ x, old: oldP.get(x.id) }));
+      let fut = [];
+      for (const c of ch){
+        fut = fut.concat(db.lessons.filter(l => l.studentId === s.id && sid0(l) === c.x.id && l.start > now && status(l) === 'zaplanowana' && !l.paid && l.price === c.old).map(l => [l, c.x.price]));
+        for (const se of db.series) if (se.studentId === s.id && sid0(se) === c.x.id && se.price === c.old) se.price = c.x.price;
+      }
+      const lbl = c => (multiSubj(s) ? esc(c.x.subject) + ': ' : '') + `z <b>${fmtMoney(c.old)}</b> na <b>${fmtMoney(c.x.price)}</b>`;
+      if (fut.length && await confirmDialog(`<p>Zmieniono stawkę ${ch.map(lbl).join('; ')}.</p><p>Lekcje, które już się odbyły, <b>zachowują dotychczasową cenę</b>.</p><p>Czy zmienić cenę także w <b>${lekcji(fut.length)}</b> zaplanowanych w przyszłości?</p>`, {ok: 'Tak, zmień w przyszłych', cancel: 'Nie, tylko nowe lekcje', title: 'Nowa stawka'})) fut.forEach(([l, p]) => l.price = p);
     }
     save(); toast('Zapisano ucznia');
     if (!id) location.hash = '#uczen/' + s.id; else render();
@@ -2446,6 +2500,7 @@ function openLessonDialog(id, preset = {}){
     <div class="row spick"><div class="slbl">Uczeń</div><input type="hidden" name="studentId" value="${sid}">
       <div id="sCur"></div>
       <div id="sFind" ${sid ? 'hidden' : ''}><input type="search" id="sQ" placeholder="🔍 Wpisz imię, nazwisko, przedmiot lub klasę ucznia…" autocomplete="off" aria-label="Szukaj ucznia"><div class="gres" id="sRes"></div><div class="grecent" id="sRecent"></div></div></div>
+    <div class="row" id="sjRow" hidden><label>Przedmiot<select name="subjId"></select></label></div>
     ${isNew ? '<p style="margin:-.3rem 0 .7rem"><button class="btn sm" type="button" id="bGroup">👥 Lekcja grupowa – kilku uczniów naraz</button></p>' : ''}
     <div class="row4" id="whenRow">
       <label>Data<input type="date" name="date" value="${dkey(start)}" required></label>
@@ -2486,7 +2541,7 @@ function openLessonDialog(id, preset = {}){
   const f = $('#lf', m), E = f.elements;
   const curStart = () => E.date.value + 'T' + (E.time.value || '00:00');
   const fillPrev = () => {
-    const p = prevLesson(E.studentId.value, curStart(), l ? l.id : null);
+    const p = prevLesson(E.studentId.value, curStart(), l ? l.id : null, multiSubj(stu(E.studentId.value)) ? E.subjId.value : undefined);
     $('#prevBox', m).innerHTML = p ? `<div class="prev" style="margin:0 0 .8rem"><b>📝 Poprzednia lekcja (${fmtDT(lStart(p))}):</b>${hasNotes(p) ? notesBlock(p.notes) : ' <span class="muted">brak notatek</span>'}</div>` : '';
   };
   const fillPkg = () => {
@@ -2522,26 +2577,31 @@ function openLessonDialog(id, preset = {}){
     if (isNew) $$('.rec', m).forEach(x => x.hidden = !E.recurring.checked);
     $('#mkBox', m).hidden = isNew && E.recurring.checked;
   };
+  const curSubj = () => subjOf(stu(E.studentId.value), E.subjId.value) || { duration: 60, price: 0, prices: [] };
+  const fillSj = () => { const s = stu(E.studentId.value), list = subjList(s), cur = E.subjId.value || (l && l.studentId === E.studentId.value ? l.subjId || '' : preset.subjId || '');
+    E.subjId.innerHTML = list.map(x => `<option value="${x.id}">${esc(x.subject || 'Przedmiot')} – ${x.duration} min, ${fmtMoney(x.price)}</option>`).join('');
+    E.subjId.value = list.some(x => x.id === cur) ? cur : ''; $('#sjRow', m).hidden = list.length < 2; };
+  fillSj();
   const mkDefault = () => { if (!(l && l.statusManual === 'odwolana')) E.makeup.checked = !E.cancelPaid.checked; };
   fillPrev(); fillPkg(); dayHint(); fillMk(); toggles();
   // cena wpisuje się sama z cennika ucznia (dla nowej lekcji), dopóki nie wpiszesz jej ręcznie
   let priceTouched = false;
-  const showPH = () => { $('#priceHint', m).textContent = E.free.checked ? '🎁 Lekcja bezpłatna – nie liczy się do zaległości.' : isNew && !priceTouched ? priceHint(stu(E.studentId.value), E.duration.value) : ''; };
-  const autoPrice = () => { if (isNew && !priceTouched && !E.free.checked) E.price.value = fmtNum(priceFor(stu(E.studentId.value), E.duration.value)); showPH(); };
+  const showPH = () => { $('#priceHint', m).textContent = E.free.checked ? '🎁 Lekcja bezpłatna – nie liczy się do zaległości.' : isNew && !priceTouched ? priceHint(curSubj(), E.duration.value) : ''; };
+  const autoPrice = () => { if (isNew && !priceTouched && !E.free.checked) E.price.value = fmtNum(priceFor(curSubj(), E.duration.value)); showPH(); };
   E.price.oninput = () => { priceTouched = true; E.free.checked = !(parseNum(E.price.value) > 0) && E.price.value.trim() !== ''; showPH(); toggles(); };
   let priceBeforeFree = null;
   E.free.onchange = () => {
     if (E.free.checked){ priceBeforeFree = E.price.value; E.price.value = '0'; E.paid.checked = false; priceTouched = true; }
-    else { E.price.value = priceBeforeFree && parseNum(priceBeforeFree) > 0 ? priceBeforeFree : fmtNum(priceFor(stu(E.studentId.value), E.duration.value)); priceTouched = false; }
+    else { E.price.value = priceBeforeFree && parseNum(priceBeforeFree) > 0 ? priceBeforeFree : fmtNum(priceFor(curSubj(), E.duration.value)); priceTouched = false; }
     showPH(); toggles();
   };
   E.duration.oninput = autoPrice;
   showPH();
   // wybór ucznia: wyszukiwarka (wygodna przy setkach uczniów) + ostatnio prowadzeni
-  const sIdx = new Map(studs.map(x => [x.id, norm([x.name, x.subject, x.level].join(' '))]));
+  const sIdx = new Map(studs.map(x => [x.id, norm([x.name, subjNames(x), x.level].join(' '))]));
   const recentS = (() => { const nowS = lstr(addDays(new Date(), 14)), seen = new Set(), out = []; for (const x of db.lessons.filter(y => y.start <= nowS).sort(byStartDesc)){ if (!seen.has(x.studentId) && sIdx.has(x.studentId)){ seen.add(x.studentId); out.push(x.studentId); if (out.length >= 8) break; } } return out; })();
   let sFound = [];
-  const sOpt = (x, i) => `<button type="button" class="gopt ${i ? '' : 'on'}" data-pick="${x.id}"><span class="avatar" style="width:26px;height:26px;font-size:.7rem;${avStyle(x)}">${esc(initials(x.name))}</span><b>${esc(x.name)}</b> <span class="muted small">${esc([x.subject, x.level].filter(Boolean).join(' · '))}</span></button>`;
+  const sOpt = (x, i) => `<button type="button" class="gopt ${i ? '' : 'on'}" data-pick="${x.id}"><span class="avatar" style="width:26px;height:26px;font-size:.7rem;${avStyle(x)}">${esc(initials(x.name))}</span><b>${esc(x.name)}</b> <span class="muted small">${esc([subjNames(x), x.level].filter(Boolean).join(' · '))}</span></button>`;
   const fillSRes = () => {
     const words = norm($('#sQ', m).value).split(/\s+/).filter(Boolean);
     sFound = words.length ? studs.filter(x => words.every(w => sIdx.get(x.id).includes(w))) : [];
@@ -2551,7 +2611,7 @@ function openLessonDialog(id, preset = {}){
   };
   const fillSCur = () => {
     const x = stu(E.studentId.value);
-    $('#sCur', m).innerHTML = x ? `<div class="scur"><span class="avatar" style="width:34px;height:34px;font-size:.8rem;${avStyle(x)}">${esc(initials(x.name))}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="small muted">${esc([x.subject, x.level].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn sm" id="sChange">Zmień ucznia</button></div>` : '';
+    $('#sCur', m).innerHTML = x ? `<div class="scur"><span class="avatar" style="width:34px;height:34px;font-size:.8rem;${avStyle(x)}">${esc(initials(x.name))}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="small muted">${esc([subjNames(x), x.level].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn sm" id="sChange">Zmień ucznia</button></div>` : '';
     const b = $('#sChange', m); if (b) b.onclick = () => { $('#sFind', m).hidden = false; $('#sQ', m).value = ''; fillSRes(); $('#sQ', m).focus(); };
   };
   const pickS = id => { if (!stu(id)) return; E.studentId.value = id; $('#sFind', m).hidden = true; $('#sQ', m).value = ''; fillSCur(); E.studentId.onchange(); };
@@ -2565,7 +2625,9 @@ function openLessonDialog(id, preset = {}){
   };
   $('#sFind', m).onclick = e => { const b = e.target.closest('[data-pick]'); if (b) pickS(b.dataset.pick); };
   fillSCur(); fillSRes();
-  E.studentId.onchange = () => { const s = stu(E.studentId.value); if (isNew){ E.duration.value = s.duration; priceTouched = false; autoPrice(); } fillPrev(); fillPkg(); fillMk(); };
+  E.studentId.onchange = () => { fillSj(); if (isNew){ E.duration.value = curSubj().duration; priceTouched = false; autoPrice(); } fillPrev(); fillPkg(); fillMk(); };
+  E.subjId.onchange = () => { if (isNew){ E.duration.value = curSubj().duration; priceTouched = false; autoPrice(); } fillPrev(); };
+  if (isNew && sid && E.subjId.value){ E.duration.value = curSubj().duration; autoPrice(); fillPrev(); }
   E.date.onchange = () => { fillPrev(); dayHint(); };
   E.status.onchange = () => { toggles(); lateCheck(); mkDefault(); };
   E.cancelBy.onchange = () => { lateCheck(); mkDefault(); };
@@ -2612,7 +2674,7 @@ function openLessonDialog(id, preset = {}){
       if (aw && !await confirmDialog(`<p>🏖 W tym dniu masz zaplanowaną przerwę w zajęciach (<b>${esc(AWAY_R[aw.reason] || 'Przerwa')}</b>, ${awayRange(aw)}).</p><p>Zapisać lekcję mimo to?</p>`, {ok: 'Zapisz mimo to', cancel: 'Wróć', title: 'Przerwa w zajęciach'})) return; }
     const pkgSel = E.pkg ? E.pkg.value : 'auto';
     const fill = x => {
-      x.studentId = studentId; x.duration = dur; x.price = price; x.statusManual = st;
+      x.studentId = studentId; x.subjId = E.subjId.value || null; x.duration = dur; x.price = price; x.statusManual = st;
       x.cancel = st === 'odwolana' ? { by: E.cancelBy.value, reason: E.cancelReason.value.trim(), paid: E.cancelPaid.checked, at: (l && l.cancel && l.cancel.at) || lstr(new Date()) } : null;
       x.absencePaid = E.absencePaid.checked;
       x.makeup = st === 'odwolana' && E.makeup.checked;
@@ -2624,7 +2686,7 @@ function openLessonDialog(id, preset = {}){
     };
     if (E.paid.checked) db.settings.lastMethod = E.payMethod.value;
     if (isNew && E.recurring.checked){
-      const se2 = { id: uid(), studentId, startDate: E.date.value, time: E.time.value, duration: dur, price, interval: +E.interval.value || 1, freq: isNaN(+E.interval.value) ? E.interval.value : undefined, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false };
+      const se2 = { id: uid(), studentId, subjId: E.subjId.value || null, startDate: E.date.value, time: E.time.value, duration: dur, price, interval: +E.interval.value || 1, freq: isNaN(+E.interval.value) ? E.interval.value : undefined, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false };
       db.series.push(se2);
       const created = generateSeries(se2, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON));
       if (created[0]) { fill(created[0]); }
@@ -2690,6 +2752,7 @@ function statementData(sid, a){
     const st = status(l), ps = payState(l), d = lStart(l);
     let stt = STATUS[st]; if (st === 'odwolana' && l.cancel && l.cancel.by === 'ja') stt += ' (przez prowadzącego)';
     if (isGroup(l)) stt += ', grupowa'; if (l.makeupOf) stt += ', odrabiana';
+    if (multiSubj(s) && lessonSubj(l).subject) stt = lessonSubj(l).subject + ' – ' + stt;
     const amt = ps === 'free' || ps === 'pakiet' ? null : l.price;
     const pay = ps === 'free' ? 'bez opłaty' : ps === 'pakiet' ? 'z pakietu' : ps === 'paid' ? 'opłacona' + (l.paidDate ? ' ' + fmtDate(parseD(l.paidDate)) : '') : isDue(l) ? 'do zapłaty' : 'płatna po lekcji';
     return {d, dur: l.duration, stt, amt, pay};
@@ -2712,7 +2775,7 @@ function statementData(sid, a){
   const pkLines = pk.map(p => { const st = pkgStats(p); return `${p.name} (wpłata ${fmtMoney(p.price)}${p.paidDate ? ', ' + fmtDate(parseD(p.paidDate)) : ''}): odbyto ${st.used} z ${p.count}, pozostało ${st.left}`; });
   const bank = (allOver > 0 || left > 0) && S.bankInfo ? S.bankInfo : '';
   const title = `Zestawienie zajęć – ${s.name} – ${mName}`;
-  const html = `<div class="stmt">${isImgData(S.logo) ? `<img class="plogo" src="${S.logo}" alt="" style="float:right">` : ''}<h2 style="margin:.2rem 0">${esc(title)}</h2><div class="small muted">${esc([s.subject, s.level].filter(Boolean).join(' · '))}${S.teacherName ? ' · prowadzi: ' + esc(S.teacherName) : ''}</div>
+  const html = `<div class="stmt">${isImgData(S.logo) ? `<img class="plogo" src="${S.logo}" alt="" style="float:right">` : ''}<h2 style="margin:.2rem 0">${esc(title)}</h2><div class="small muted">${esc([subjNames(s), s.level].filter(Boolean).join(' · '))}${S.teacherName ? ' · prowadzi: ' + esc(S.teacherName) : ''}</div>
     ${rows.length ? `<div class="tscroll"><table><tr><th>Data</th><th>Godz.</th><th class="num">Czas</th><th>Status</th><th class="num">Kwota</th><th>Rozliczenie</th></tr>${rows.map(r => `<tr><td>${fmtDate(r.d)}</td><td>${fmtTime(r.d)}</td><td class="num">${r.dur} min</td><td>${esc(r.stt)}</td><td class="num">${r.amt == null ? '—' : fmtMoney(r.amt)}</td><td>${esc(r.pay)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Brak lekcji w tym miesiącu.</p>'}
     <table class="sumt" style="margin-top:.6rem">${lines.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num"><b>${esc(v)}</b></td></tr>`).join('')}</table>
     ${pkLines.length ? `<h3>Pakiety</h3><ul>${pkLines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
@@ -2846,8 +2909,10 @@ function parentPayload(s, live){
   // linki grup: tylko grup z lekcji w tym zakresie (bez nazwisk innych uczniów)
   const gl = [], gIdx = new Map();
   for (const l of ls) if (isGroup(l)){ const k = groupKey(l), g = groupLinksOf(l); if ((g.meet || g.drive) && !gIdx.has(k)){ gIdx.set(k, gl.length + 1); gl.push({ meet: g.meet || '', drive: g.drive || '' }); } }
-  return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, col: subjColor(s.subject), subj: s.subject || '', lvl: s.level || '', meet: s.meet || '', drive: s.drive || '' }, gl,
-    ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cr: l.cancel && l.cancel.away ? l.cancel.reason : '', cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
+  const sbl = subjList(s), multi = sbl.length > 1, sjIdx = l => multi ? Math.max(0, sbl.findIndex(x => x.id === subjOf(s, l.subjId).id)) : 0;
+  return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, col: subjColor(s.subject), subj: multi ? subjNames(s) : s.subject || '', lvl: s.level || '', meet: s.meet || '', drive: s.drive || '' }, gl,
+    sb: multi ? sbl.map(x => { const k = sjLinks(s, x); return { n: x.subject, col: subjColor(x.subject), meet: k.meet, drive: k.drive }; }) : [],
+    ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { sj: sjIdx(l), gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cr: l.cancel && l.cancel.away ? l.cancel.reason : '', cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
     pk: pk.map(p => ({ i: idx.get(p.id), n: p.name, c: p.count, pd: p.paidDate || '', pu: db.lessons.filter(l => l.packageId === p.id && status(l) === 'odbyla' && !ls.includes(l)).length })),
     logo: live && isImgData(S.logo) ? S.logo : '', photo: live && isImgData(S.photo) ? S.photo : '',
     bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '',
@@ -2982,7 +3047,9 @@ function openGroupDialog(groupId, preset = {}){
   // stan wierszy: sid -> dane
   const rows = new Map();
   let gDur = rep ? rep.duration : ((stu(preset.studentId) || {}).duration || 60); // aktualny czas trwania – do ceny z cennika
-  const addRow = (sid, x) => { const s = stu(sid); rows.set(sid, { sid, x: x || null, auto: !x, price: x ? x.price : priceFor(s, gDur), att: x ? attOf(x) : '', paid: x ? !!x.paid : false, own: x && x.notes ? (x.notes.own || '') : '', by: x && x.cancel ? x.cancel.by : 'uczen' }); };
+  // przedmiot ucznia w grupie: z lekcji, a dla nowego – ten o nazwie jak u reszty grupy (inaczej pierwszy)
+  const guessSj = s => { if (!multiSubj(s)) return ''; const names = [...rows.values()].map(r => subjKey(subjOf(stu(r.sid), r.sj).subject)); const hit = (s.extra || []).find(x => names.includes(subjKey(x.subject))); return hit ? hit.id : ''; };
+  const addRow = (sid, x) => { const s = stu(sid), sj = x ? (x.subjId || '') : guessSj(s); rows.set(sid, { sid, sj, x: x || null, auto: !x, price: x ? x.price : priceFor(subjOf(s, sj), gDur), att: x ? attOf(x) : '', paid: x ? !!x.paid : false, own: x && x.notes ? (x.notes.own || '') : '', by: x && x.cancel ? x.cancel.by : 'uczen' }); };
   members.forEach(x => addRow(x.studentId, x));
   if (isNew && preset.studentId && stu(preset.studentId)) addRow(preset.studentId);
   const body = `<form class="form" id="gf">
@@ -3028,7 +3095,7 @@ function openGroupDialog(groupId, preset = {}){
   const f = $('#gf', m), E = f.elements;
   const curStart = () => E.date.value + 'T' + (E.time.value || '00:00');
   // wybór uczniów: wyszukiwarka (wygodna także przy setkach uczniów) + skład ostatnich grup
-  const sIdx = new Map(studs.map(s => [s.id, norm([s.name, s.subject, s.level].join(' '))]));
+  const sIdx = new Map(studs.map(s => [s.id, norm([s.name, subjNames(s), s.level].join(' '))]));
   const recent = (() => {
     const ids = new Map(), last = new Map();
     for (const l of db.lessons) if (l.groupId && l.groupId !== groupId){ const k = groupKey(l); (ids.get(k) || ids.set(k, new Set()).get(k)).add(l.studentId); if (!last.has(k) || l.start > last.get(k)) last.set(k, l.start); }
@@ -3045,7 +3112,7 @@ function openGroupDialog(groupId, preset = {}){
     const words = norm($('#gQ', m).value).split(/\s+/).filter(Boolean);
     found = words.length ? studs.filter(s => !rows.has(s.id) && words.every(w => sIdx.get(s.id).includes(w))) : [];
     $('#gRes', m).innerHTML = !words.length ? '' : found.length
-      ? found.slice(0, 8).map((s, i) => `<button type="button" class="gopt ${i ? '' : 'on'}" data-add="${s.id}"><span class="avatar" style="width:26px;height:26px;font-size:.7rem;${avStyle(s)}">${esc(initials(s.name))}</span><b>${esc(s.name)}</b> <span class="muted small">${esc([s.subject, s.level].filter(Boolean).join(' · '))}</span></button>`).join('')
+      ? found.slice(0, 8).map((s, i) => `<button type="button" class="gopt ${i ? '' : 'on'}" data-add="${s.id}"><span class="avatar" style="width:26px;height:26px;font-size:.7rem;${avStyle(s)}">${esc(initials(s.name))}</span><b>${esc(s.name)}</b> <span class="muted small">${esc([subjNames(s), s.level].filter(Boolean).join(' · '))}</span></button>`).join('')
         + (found.length > 8 ? `<div class="small muted gnote">…i jeszcze ${found.length - 8} – wpisz dokładniej, np. imię i nazwisko</div>` : '')
         + (found.length > 1 && found.length <= 40 ? `<button type="button" class="gopt all" data-addall="1">+ Dodaj wszystkich znalezionych (${found.length})</button>` : '')
       : '<div class="small muted gnote">Nie znaleziono ucznia o takich danych.</div>';
@@ -3063,7 +3130,7 @@ function openGroupDialog(groupId, preset = {}){
   const fillRows = () => {
     const list = [...rows.values()].sort((a, b) => stu(a.sid).name.localeCompare(stu(b.sid).name, 'pl'));
     $('#gRows', m).innerHTML = list.length ? list.map(r => `<div class="grow" data-sid="${r.sid}">
-      <span class="nm">${esc(stu(r.sid).name)}</span>
+      <span class="nm">${esc(stu(r.sid).name)}${multiSubj(stu(r.sid)) ? `<select name="gsj" aria-label="Przedmiot" style="display:block;margin-top:.2rem;font-size:.8rem;padding:.15rem .3rem">${subjList(stu(r.sid)).map(x => `<option value="${x.id}" ${subjOf(stu(r.sid), r.sj).id === x.id ? 'selected' : ''}>${esc(x.subject || 'Przedmiot')}</option>`).join('')}</select>` : ''}</span>
       <input name="gp" inputmode="decimal" value="${esc(typeof r.price === 'number' ? fmtNum(r.price) : r.price)}" aria-label="Cena">
       <select name="ga" class="att" aria-label="Obecność">${ATT.map(([k, v]) => `<option value="${k}" ${r.att === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <label class="chk gpaid"><input type="checkbox" name="gpd" ${r.paid ? 'checked' : ''}> opłacona</label>
@@ -3095,12 +3162,13 @@ function openGroupDialog(groupId, preset = {}){
   $('#gSel', m).onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; rows.delete(b.dataset.rm); picked(true); };
   $('#gRecent', m).onclick = e => { const b = e.target.closest('[data-rc]'); if (!b) return; recent[+b.dataset.rc].forEach(addS); picked(true); };
   $('#gRows', m).oninput = $('#gRows', m).onchange = e => { const row = e.target.closest('.grow'); if (!row) return; const r = rows.get(row.dataset.sid);
+    if (e.target.name === 'gsj'){ r.sj = e.target.value; if (r.auto){ r.price = priceFor(subjOf(stu(r.sid), r.sj), gDur); fillRows(); } return; }
     if (e.target.name === 'gp'){ r.price = e.target.value; r.auto = false; } else if (e.target.name === 'ga'){ r.att = e.target.value; if (r.att.startsWith('odw')) r.by = r.by || 'uczen'; } else if (e.target.name === 'gpd') r.paid = e.target.checked; else if (e.target.name === 'go') r.own = e.target.value;
     fillSum(); };
   $('#gRows', m).onclick = e => { const b = e.target.closest('[data-det]'); if (!b) return; closeModal(); openLessonDialog(b.dataset.det); };
   if (isNew) E.recurring.onchange = toggles;
   E.date.onchange = () => { fillPrev(); dayHint(); };
-  E.duration.oninput = () => { gDur = parseInt(E.duration.value) || gDur; let ch = false; for (const r of rows.values()) if (r.auto){ r.price = priceFor(stu(r.sid), gDur); ch = true; } if (ch) fillRows(); };
+  E.duration.oninput = () => { gDur = parseInt(E.duration.value) || gDur; let ch = false; for (const r of rows.values()) if (r.auto){ r.price = priceFor(subjOf(stu(r.sid), r.sj), gDur); ch = true; } if (ch) fillRows(); };
   if (!isNew){
     $('#gAllIn', m).onclick = () => { for (const r of rows.values()) if (!r.att.startsWith('odw')) r.att = 'obecny'; fillRows(); toast('Wszyscy oznaczeni jako obecni – kliknij Zapisz'); };
     $('#gAllPaid', m).onclick = () => { for (const r of rows.values()) if (!['nb_f', 'odw_f'].includes(r.att)) r.paid = true; fillRows(); toast('Wszyscy oznaczeni jako opłaceni – kliknij Zapisz'); };
@@ -3151,7 +3219,7 @@ function openGroupDialog(groupId, preset = {}){
     const notes = { topic: E.topic.value.trim(), homework: E.homework.value.trim(), plan: E.plan.value.trim() };
     const method = db.settings.lastMethod || db.settings.payMethods[0] || '';
     const fill = (x, r) => {
-      x.duration = dur; x.price = r.pv;
+      x.duration = dur; x.price = r.pv; x.subjId = r.sj || null;
       const a = r.att;
       if (a === ''){ if (['odbyla', 'nieobecnosc', 'odwolana'].includes(x.statusManual)) x.statusManual = null; x.cancel = null; }
       else if (a === 'obecny'){ x.statusManual = 'odbyla'; x.cancel = null; }
@@ -3164,7 +3232,7 @@ function openGroupDialog(groupId, preset = {}){
     if (isNew && E.recurring.checked){
       const G = uid(); let cnt = 0; setGL(G);
       for (const r of list){
-        const se2 = { id: uid(), studentId: r.sid, startDate: E.date.value, time: E.time.value, duration: dur, price: r.pv, interval: +E.interval.value || 1, freq: isNaN(+E.interval.value) ? E.interval.value : undefined, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false, group: G };
+        const se2 = { id: uid(), studentId: r.sid, subjId: r.sj || null, startDate: E.date.value, time: E.time.value, duration: dur, price: r.pv, interval: +E.interval.value || 1, freq: isNaN(+E.interval.value) ? E.interval.value : undefined, endDate: E.until.value || null, lastDate: null, stopped: false, sample: false, group: G };
         db.series.push(se2);
         const created = generateSeries(se2, E.until.value ? parseD(E.until.value) : addDays(new Date(), HORIZON));
         if (created[0]) fill(created[0], r); if (!cnt) cnt = created.length;
