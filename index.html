@@ -1588,6 +1588,11 @@ function banners(){
 /* ================= WIDOKI ================= */
 const VIEWS = {};
 
+/* ---- karta „Przerwy w zajęciach” (Start i Kalendarz) ---- */
+function awayCard(){
+  const now = new Date(), aw = awayAll().filter(a => a.to >= dkey(now));
+  return aw.length ? `<div class="card awaycard" style="margin-bottom:1rem"><h2>🏖 Przerwy w zajęciach</h2>${aw.map(a => `<div class="list-row"><div><b>${awayRange(a)}</b> <span class="pill">${esc(AWAY_R[a.reason] || 'Przerwa')}</span>${a.from <= dkey(now) ? ' <span class="pill pay-unpaid">trwa</span>' : ''}<div class="small muted">Odwołane lekcje: ${db.lessons.filter(l => l.cancel && l.cancel.away === a.id).length}${a.note ? ' · ' + esc(a.note) : ''}</div></div><div class="btns"><button class="btn sm" data-act="awayMail" data-id="${a.id}">✉ Powiadom</button><button class="btn sm" data-act="awayEdit" data-id="${a.id}">✎ Zmień</button><button class="btn sm danger" data-act="awayDel" data-id="${a.id}">Usuń</button></div></div>`).join('')}<p class="hint">Rodzice z linkiem widzą informację o przerwie automatycznie.</p></div>` : '';
+}
 VIEWS.start = () => {
   const now = new Date(), t0 = startOfDay(now);
   const today = lessonsBetween(t0, addDays(t0, 1)), tom = lessonsBetween(addDays(t0, 1), addDays(t0, 2));
@@ -1595,10 +1600,9 @@ VIEWS.start = () => {
   const od = overdueGroups(), odSum = od.reduce((a, g) => a + g.sum, 0);
   const noNotes = collapse(db.lessons.filter(l => status(l) === 'odbyla' && !hasNotes(l) && stu(l.studentId)).sort(byStartDesc));
   const name = db.settings.teacherName ? ', ' + esc(firstName(db.settings.teacherName)) : '';
-  const aw = awayAll().filter(a => a.to >= dkey(now));
   return `<div class="page-head"><div><h1>Dzień dobry${name}!</h1><div class="muted">${cap(fmtDateLong(now))}</div></div><div class="btns"><button class="btn" data-act="awayNew">🏖 Przerwa / urlop</button><button class="btn primary" data-act="newLesson">+ Dodaj lekcję</button></div></div>
   ${banners()}
-  ${aw.length ? `<div class="card awaycard" style="margin-bottom:1rem"><h2>🏖 Przerwy w zajęciach</h2>${aw.map(a => `<div class="list-row"><div><b>${awayRange(a)}</b> <span class="pill">${esc(AWAY_R[a.reason] || 'Przerwa')}</span>${a.from <= dkey(now) ? ' <span class="pill pay-unpaid">trwa</span>' : ''}<div class="small muted">Odwołane lekcje: ${db.lessons.filter(l => l.cancel && l.cancel.away === a.id).length}${a.note ? ' · ' + esc(a.note) : ''}</div></div><div class="btns"><button class="btn sm" data-act="awayMail" data-id="${a.id}">✉ Powiadom</button><button class="btn sm" data-act="awayEdit" data-id="${a.id}">✎ Zmień</button><button class="btn sm danger" data-act="awayDel" data-id="${a.id}">Usuń</button></div></div>`).join('')}<p class="hint">Rodzice z linkiem widzą informację o przerwie automatycznie.</p></div>` : ''}
+  ${awayCard()}
   <div class="grid2">
     <div class="card"><h2>Dzisiejsze lekcje <span class="muted small">${lekcji(tot.count)} · ${fmtHours(tot.min)}</span></h2>
       ${today.length ? collapse(today).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Dziś nie masz lekcji.</div>'}
@@ -1659,7 +1663,7 @@ VIEWS.kalendarz = () => {
     <div class="btns"><div class="seg">${[['miesiac','Miesiąc'],['tydzien','Tydzień'],['dzien','Dzień']].map(([k, v]) => `<button class="${mode === k ? 'on' : ''}" data-act="calMode" data-mode="${k}">${v}</button>`).join('')}</div><button class="btn" data-act="awayNew" title="Urlop, choroba – odwołanie lekcji w wybranych dniach">🏖 Przerwa</button><button class="btn primary" data-act="newLesson" data-date="${mode === 'dzien' ? dkey(a) : ''}">+ Dodaj lekcję</button></div>
   </div>
   <div class="totals">${per}: <b>${lekcji(tot.count)}</b> · <b>${fmtHours(tot.min)}</b>${tot.cancelled ? ` <span class="muted">(+ odwołane: ${tot.cancelled}, nieliczone)</span>` : ''}</div>
-  ${body}${legend()}${subjLegend()}`;
+  ${awayCard()}${body}${legend()}${subjLegend()}`;
 };
 
 VIEWS.uczniowie = () => {
