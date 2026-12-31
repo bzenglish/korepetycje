@@ -219,11 +219,14 @@ function show(d, snap){
     ${okUrl(d.st.drive) || grpL.some(k => okUrl(k.drive)) ? '<p class="small muted" style="margin:.6rem 0 0">Jeśli folder się nie otwiera, poproś osobę prowadzącą o udostępnienie go w Google Drive.</p>' : ''}</div>`;
   h += `<div class="card"><h2>📅 Najbliższe zajęcia</h2>${upcoming.length ? upcoming.slice(0, 8).map(l => row(l, false)).join('') : '<p class="muted">Brak zaplanowanych zajęć.</p>'}
     ${cancelledFuture.length ? `<p class="small muted" style="margin-top:.6rem">Odwołane: ${cancelledFuture.map(l => esc(fDate(l.at) + ' ' + fTime(l.at))).join(', ')}</p>` : ''}</div>`;
-  const fsl = snap || !d.te ? [] : (d.fs || []).filter(s => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)).map(parseL).filter(t => t > now);
+  // dni przerwy (urlop, choroba) nigdy nie pokazują terminów – także gdy dane są sprzed dodania przerwy
+  const awR = (d.aw || []).filter(a => okD(a.f) && okD(a.t));
+  const inAway = t => { const k = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return awR.some(a => k >= a.f && k <= a.t); };
+  const fsl = snap || !d.te ? [] : (d.fs || []).filter(s => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)).map(parseL).filter(t => t > now && !inAway(t));
   if (fsl.length){
     // wolne godziny + własne lekcje dziecka (zajęć innych uczniów strona nie zna)
     const last = fsl.reduce((a, t) => t > a ? t : a, fsl[0]), horizon = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
-    const items = fsl.map(t => ({t})).concat(upcoming.filter(l => l.at < horizon).map(l => ({t: l.at, own: l})));
+    const items = fsl.map(t => ({t})).concat(upcoming.filter(l => l.at < horizon && !inAway(l.at)).map(l => ({t: l.at, own: l})));
     items.sort((a, b) => a.t - b.t || (a.own ? -1 : 1));
     const dk = t => t.getFullYear() * 10000 + t.getMonth() * 100 + t.getDate();
     const byDay = new Map(); for (const it of items){ const k = dk(it.t); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(it); }
