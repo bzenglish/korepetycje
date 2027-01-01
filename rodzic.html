@@ -29,6 +29,7 @@ header h1{margin:0;font-size:1.6rem;line-height:1.25}
 .hct a{flex:none;display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .75rem;border-radius:999px;background:#fff;color:var(--brand);font-weight:700;font-size:.88rem;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15);white-space:nowrap}
 .hct a:hover{filter:brightness(.95)}
 .hct a.wa{background:#25d366;color:#fff}
+.hct a.ms{background:linear-gradient(135deg,#0695ff,#a334fa 60%,#ff6968);color:#fff}
 .hct .hh{flex:none;font-size:.8rem;opacity:.9;white-space:nowrap;margin-left:.2rem}
 @media (max-width:600px){
   .hct{flex-wrap:wrap;overflow:visible;gap:.3rem}
@@ -234,7 +235,7 @@ function show(d, snap){
   if (ph && ct.w) ctBtns.push(`<a aria-label="WhatsApp" title="WhatsApp" class="wa" href="${esc(waUrl(hello()))}" target="_blank" rel="noopener noreferrer"><span class="i">💬</span> <span class="t">WhatsApp</span></a>`);
   if (ph && ct.s) ctBtns.push(`<a aria-label="SMS" title="SMS" href="${esc(smsUrl(hello()))}"><span class="i">✉️</span> <span class="t">SMS</span></a>`);
   if (ph && ct.t) ctBtns.push(`<a aria-label="Zadzwoń" title="Zadzwoń" href="tel:+${ph}"><span class="i">📞</span> <span class="t">Zadzwoń</span></a>`);
-  if (hd(ct.m)) ctBtns.push(`<a aria-label="Messenger" title="Messenger" href="https://m.me/${esc(hd(ct.m))}" target="_blank" rel="noopener noreferrer"><span class="i">💬</span> <span class="t">Messenger</span></a>`);
+  if (hd(ct.m)) ctBtns.push(`<a aria-label="Messenger" title="Messenger" class="ms" href="https://m.me/${esc(hd(ct.m))}" target="_blank" rel="noopener noreferrer"><span class="i">💬</span> <span class="t">Messenger</span></a>`);
   if (ph && ct.sg) ctBtns.push(`<a aria-label="Signal" title="Signal" href="https://signal.me/#p/+${ph}" target="_blank" rel="noopener noreferrer"><span class="i">🔵</span> <span class="t">Signal</span></a>`);
   if (hd(ct.tg)) ctBtns.push(`<a aria-label="Telegram" title="Telegram" href="https://t.me/${esc(hd(ct.tg))}" target="_blank" rel="noopener noreferrer"><span class="i">✈️</span> <span class="t">Telegram</span></a>`);
   if (hd(ct.ig)) ctBtns.push(`<a aria-label="Instagram" title="Instagram" href="https://ig.me/m/${esc(hd(ct.ig))}" target="_blank" rel="noopener noreferrer"><span class="i">📷</span> <span class="t">Instagram</span></a>`);
