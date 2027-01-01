@@ -10,6 +10,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Korepetycje – darmowy program dla korepetytorów</title>
 <meta name="description" content="Darmowy program open source dla korepetytorów: kalendarz lekcji, uczniowie, płatności, notatki i link dla rodzica. Dane szyfrowane w Twoim Dropbox.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Korepetycje – darmowy program dla korepetytorów","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":"pl","isAccessibleForFree":true,"license":"https://www.gnu.org/licenses/agpl-3.0.html","offers":{"@type":"Offer","price":"0","priceCurrency":"PLN"},"description":"Darmowy program open source dla korepetytorów: kalendarz lekcji, uczniowie, płatności, notatki i link dla rodzica. Dane szyfrowane w Twoim Dropbox."}</script>
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pl_PL">
 <meta property="og:site_name" content="Korepetycje">
@@ -504,6 +505,11 @@ legend{font-weight:700;padding:0 .3rem}
 /* lock */
 .lock{position:fixed;inset:0;background:var(--bg);z-index:300;display:flex;align-items:center;justify-content:center;padding:1rem}
 .lock form,.lock .lockbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.5rem;max-width:380px;width:100%}
+#dbxSetup{flex-direction:column;justify-content:flex-start;overflow:auto;gap:1.5rem;padding:2rem 1rem}
+#dbxSetup > .lockbox{margin-top:auto}
+.about{max-width:720px;width:100%;margin-bottom:auto;color:var(--ink);font-size:.95rem;line-height:1.55}
+.about h2{font-size:1.2rem;margin:.5rem 0 .6rem}.about h3{font-size:1.02rem;margin:1.1rem 0 .35rem}
+.about ul{margin:.2rem 0;padding-left:1.2rem}.about li{margin:.2rem 0}.about p{margin:.4rem 0}
 .lock input{width:100%;padding:.6rem;border:1px solid var(--line2);border-radius:8px;margin:.5rem 0}
 /* pomoc: dymek „?” i okno z instrukcją (README.md) */
 .tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;border-radius:50%;background:var(--brand);color:#fff;font-size:.75rem;font-weight:700;border:0;cursor:pointer;vertical-align:middle;margin-left:.3rem;padding:0}
@@ -602,7 +608,29 @@ legend{font-weight:700;padding:0 .3rem}
   </form>
 </div>
 
-<div id="dbxSetup" class="lock" hidden><div class="lockbox" id="dbxSetupBody" style="max-width:460px"></div></div>
+<div id="dbxSetup" class="lock" hidden><div class="lockbox" id="dbxSetupBody" style="max-width:460px"></div>
+<section id="about" class="about" aria-labelledby="aboutH">
+  <h2 id="aboutH">Darmowy program dla korepetytorów – kalendarz lekcji, uczniowie i płatności w jednym miejscu</h2>
+  <p>Korepetycje to darmowa aplikacja dla korepetytorów i nauczycieli prywatnych. Działa w przeglądarce na komputerze i telefonie – można ją też dodać do ekranu głównego jak zwykłą aplikację. Zastępuje arkusz kalkulacyjny, papierowy kalendarz i notatki w telefonie. Nie ma abonamentu, reklam ani limitu uczniów.</p>
+  <h3>Dlaczego ten program?</h3>
+  <ul>
+    <li><b>Za darmo i open source</b> – kod jest publiczny, każdy może go sprawdzić.</li>
+    <li><b>Twoje dane są tylko Twoje</b> – zapisują się na Twoim koncie Dropbox, zaszyfrowane Twoim hasłem jeszcze przed wysłaniem. Strona przechowuje wyłącznie kod programu, nie dane uczniów.</li>
+    <li><b>Bez zakładania konta w kolejnym serwisie</b> – wystarczy połączyć program z własnym Dropboxem.</li>
+    <li><b>Polskie realia</b> – złotówki, polskie święta, limit działalności nierejestrowanej i ewidencja przychodów.</li>
+  </ul>
+  <h3>Najważniejsze funkcje</h3>
+  <ul>
+    <li>📅 <b>Kalendarz korepetycji</b> – widok miesiąca, tygodnia i dnia, lekcje jednorazowe i cykliczne, zajęcia grupowe, odrabianie, urlopy i dni wolne.</li>
+    <li>👩‍🎓 <b>Baza uczniów</b> – stawki, przedmioty, notatki z każdej lekcji, praca domowa i scenariusze lekcji do wielokrotnego użycia.</li>
+    <li>💳 <b>Płatności i rozliczenia</b> – opłacone i zaległe lekcje, pakiety, podsumowanie miesiąca do druku i eksport do arkusza.</li>
+    <li>👪 <b>Link dla rodzica</b> – plan zajęć, płatności, praca domowa, wolne terminy, regulamin do akceptacji i prośba o odwołanie lekcji.</li>
+  </ul>
+  <h3>Częste pytania</h3>
+  <p><b>Czy program jest naprawdę darmowy?</b> Tak. Nie ma płatnych planów ani limitu uczniów.</p>
+  <p><b>Gdzie są przechowywane dane?</b> Na Twoim Dropboxie, w zaszyfrowanym pliku. Bez Twojego hasła nikt ich nie odczyta – także autor programu.</p>
+  <p><b>Czy mogę najpierw wypróbować?</b> Tak – wersja demo działa od razu, na przykładowych danych, bez łączenia z Dropboxem.</p>
+</section></div>
 
 <div id="connect" class="lock" hidden>
   <form onsubmit="return false">
@@ -1351,7 +1379,7 @@ async function pollDbx(){
 
 /* ---- ekrany konfiguracji i start ---- */
 function dbxScreen(html){
-  $('#dbxSetup').hidden = false; $('#dbxSetupBody').innerHTML = html;
+  $('#dbxSetup').hidden = false; $('#dbxSetupBody').innerHTML = html; $('#about').hidden = !!dbxKey();
   return $('#dbxSetupBody');
 }
 function dbxSetup(err){
