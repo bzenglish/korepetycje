@@ -3266,7 +3266,26 @@ function termsSyncCancel(){
   if (!found) return 'miss';
   const t = S.terms.replace(reFree, (m, a, n, b) => a + hrsPl(h) + b).replace(reLate, () => lateTxt(on, h));
   if (t === S.terms) return 'same';
-  S.terms = t; S.termsDate = todayKey(); return 'ok';
+  termsCommit(t, 'Zmieniono zasady odwoływania lekcji: bezpłatnie najpóźniej ' + hrsPl(h) + ' przed lekcją; późniejsze odwołanie ' + (on ? 'jest płatne w całości' : 'może zostać uznane za płatne') + '.'); return 'ok';
+}
+// zapis nowej wersji regulaminu: poprzednia wersja trafia do historii (do porównania w linku rodzica), note = opis zmian
+function termsCommit(t, note){
+  const S = db.settings, today = todayKey();
+  const H = S.termsHist = Array.isArray(S.termsHist) ? S.termsHist : [];
+  if (S.terms && !H.some(x => x.d === (S.termsDate || today))) H.push({ d: S.termsDate || today, t: S.terms, n: '' });
+  S.terms = t; S.termsDate = t ? today : null;
+  if (!t) return;
+  let cur = H.find(x => x.d === today); if (!cur){ cur = { d: today, t, n: '' }; H.push(cur); }
+  cur.t = t;
+  if (note){ const ns = cur.n ? cur.n.split('\n') : []; if (!ns.includes(note)) ns.push(note); cur.n = ns.join('\n'); }
+  H.sort((a, b) => a.d.localeCompare(b.d)); while (H.length > 15) H.shift();
+}
+// dane o wersjach dla linku rodzica: treść wersji zaakceptowanej przez ucznia i kilku ostatnich, opisy zmian
+function termsVer(s){
+  const S = db.settings, H = S.termsHist || [], cur = S.termsDate || '', prev = H.filter(x => x.d < cur);
+  const a = (s.termsAccepted && s.termsAccepted.version) || '', keep = new Set(prev.slice(-3).map(x => x.d));
+  if (a){ const b = prev.filter(x => x.d <= a).pop(); if (b) keep.add(b.d); }
+  return { tav: a, th: prev.map(x => ({ d: x.d, n: x.n || '', t: keep.has(x.d) ? x.t : '' })), tn: (H.find(x => x.d === cur) || {}).n || '' };
 }
 const termsWho = () => db.settings.teacherName || '……………………………… (imię i nazwisko)';
 // wpisz aktualne imię i nazwisko osoby prowadzącej w zapisanym regulaminie (nagłówek i § 6 – administrator danych)
@@ -3275,7 +3294,7 @@ function termsSyncName(){
   const who = termsWho().replace(/\$/g, '$$$$');
   const t = S.terms.replace(/^(Osoba prowadząca zajęcia: ).*$/m, '$1' + who).replace(/^(\d+\. Administratorem danych osobowych jest osoba prowadząca zajęcia: ).*$/m, '$1' + who + '.');
   if (t === S.terms) return 'same';
-  S.terms = t; S.termsDate = todayKey(); return 'ok';
+  termsCommit(t, 'Zaktualizowano imię i nazwisko osoby prowadzącej zajęcia: ' + termsWho() + '.'); return 'ok';
 }
 function termsTemplate(){
   const S = db.settings, h = S.lateCancelHours || 24;
@@ -3348,13 +3367,16 @@ function openTermsEditor(){
   const m = openModal('Regulamin zajęć', `<form class="form" id="tf">
     <p class="hint">${S.terms ? 'Możesz zmieniać tekst dowolnie.' : 'Poniżej jest wzór przygotowany na podstawie Twoich ustawień (godziny odwołania, sposoby płatności, dane do przelewu). Przeczytaj go i dopasuj do siebie.'} Akapit zaczynający się od „§” będzie nagłówkiem. To wzór, nie porada prawna.</p>
     <div class="row"><label>Treść regulaminu<textarea name="t" style="min-height:55vh;font-size:.9rem">${esc(S.terms || termsTemplate())}</textarea></label></div>
+    ${S.terms ? `<div class="row"><label>Co zmieniono? (opcjonalnie)<input name="note" maxlength="300" placeholder="np. Wydłużyliśmy czas na bezpłatne odwołanie do 48 godzin"></label><p class="hint" style="margin:.3rem 0 0">Jeśli zmienisz treść, zapisze się nowa wersja. Rodzice, którzy zaakceptowali wcześniejszą, zobaczą w linku ten opis i zaznaczone zmiany (stary tekst przekreślony, nowy podświetlony).</p></div>` : ''}
+    ${(S.termsHist || []).length > 1 ? `<details class="row"><summary class="small">🕘 Historia wersji (${S.termsHist.length})</summary><div class="small" style="margin-top:.4rem">${S.termsHist.slice().reverse().map(x => `<div class="list-row"><div><b>${fmtDate(parseD(x.d))}</b>${x.d === S.termsDate ? ' <span class="pill">aktualna</span>' : ''}${x.n ? `<div class="muted" style="white-space:pre-line">${esc(x.n)}</div>` : ''}</div><button class="btn sm" type="button" data-hv="${esc(x.d)}">🖨 Podgląd</button></div>`).join('')}</div></details>` : ''}
     <div class="actions"><div class="btns"><button class="btn" type="button" id="tReset">↺ Wstaw wzór od nowa</button><button class="btn" type="button" id="tPrint">🖨 Podgląd / Drukuj</button></div>
       <div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div></div></form>`, {wide: true, noFocus: true});
   const f = $('#tf', m), E = f.elements;
   $('#tReset', m).onclick = async () => { if (await confirmDialog('<p>Zastąpić obecny tekst nowym wzorem utworzonym z aktualnych ustawień? Twoje zmiany w tekście przepadną.</p>', {ok: 'Wstaw wzór'})) E.t.value = termsTemplate(); };
   $('#tPrint', m).onclick = () => printHtml(termsHtml(E.t.value));
+  m.querySelectorAll('[data-hv]').forEach(b => b.onclick = () => { const x = (S.termsHist || []).find(y => y.d === b.dataset.hv); if (x) printHtml(termsHtml(x.t)); });
   f.onsubmit = e => { e.preventDefault(); const t = E.t.value.trim();
-    if (t !== (S.terms || '')){ S.terms = t; S.termsDate = t ? todayKey() : null; }
+    if (t !== (S.terms || '')) termsCommit(t, E.note ? E.note.value.trim() : '');
     save(); closeModal(); render(); toast('Zapisano regulamin'); };
 }
 function termsStatus(s){
@@ -3385,7 +3407,7 @@ function parentPayload(s, live){
     ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { sj: sjIdx(l), gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cr: l.cancel && (l.cancel.away || l.cancel.holiday) ? l.cancel.reason : '', cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
     pk: pk.map(p => ({ i: idx.get(p.id), n: p.name, c: p.count, pd: p.paidDate || '', pu: db.lessons.filter(l => l.packageId === p.id && status(l) === 'odbyla' && !ls.includes(l)).length })),
     logo: live && isImgData(S.logo) ? S.logo : '', photo: live && isImgData(S.photo) ? S.photo : '',
-    bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '',
+    bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '', ...(live && S.terms ? termsVer(s) : {}),
     ta: s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate) ? 1 : 0, te: live ? (S.teacherEmail || '') : '',
     aw: awayAll().filter(a => a.to >= dkey(now)).map(a => ({ f: a.from, t: a.to, r: a.reason, n: a.note || '' })),
     ct: contactPayload(), cx: { lc: S.lateCancel ? 1 : 0, h: Math.max(1, +S.lateCancelHours || 24) },

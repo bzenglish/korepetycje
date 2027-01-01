@@ -94,6 +94,12 @@ details summary{cursor:pointer;font-weight:600}
 .tform .chk input{margin-top:.25rem;width:18px;height:18px;flex:none}
 .tform button{cursor:pointer;font:inherit;font-weight:600;align-self:flex-start}
 .terms{white-space:pre-line;font-size:.88rem;margin-top:.6rem}
+.tchg{border:1px solid #c7d2fe;background:#eef2ff;border-radius:10px;padding:.7rem .85rem;margin:.6rem 0;font-size:.9rem}
+.tchg ul{margin:.35rem 0 .2rem;padding-left:1.1rem}
+.tdiff{margin-top:.5rem;display:flex;flex-direction:column;gap:.2rem;font-size:.86rem}
+.tdiff .tsec{font-weight:700;margin-top:.4rem}
+.tdiff del{background:#fee2e2;color:#7f1d1d;text-decoration:line-through;padding:.1rem .35rem;border-radius:4px}
+.tdiff ins{background:#dcfce7;color:#14532d;text-decoration:none;padding:.1rem .35rem;border-radius:4px}
 .away{background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:.7rem .9rem;margin-bottom:1rem}
 .away b{font-size:1.05rem}
 .fday{padding:.5rem 0;border-bottom:1px solid var(--line)}.fday:last-of-type{border-bottom:0}
@@ -179,9 +185,42 @@ const tKey = () => 'kor.regulamin.' + (new URLSearchParams(location.hash.slice(1
 function getAcc(){ try { return JSON.parse(localStorage.getItem(tKey())) || accMem; } catch { return accMem; } }
 function setAcc(v){ accMem = v; try { localStorage.setItem(tKey(), JSON.stringify(v)); } catch {} }
 const tdLabel = d => d.td ? ' (wersja z ' + fDate(parseD(d.td)) + ')' : '';
+// porównanie akapitów dwóch wersji regulaminu (najdłuższy wspólny podciąg wierszy)
+function tDiff(a, b){
+  const A = String(a || '').split('\n').map(x => x.trim()).filter(Boolean), B = String(b || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const n = A.length, m = B.length, L = Array.from({length: n + 1}, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ops = []; let i = 0, j = 0;
+  while (i < n || j < m){
+    if (i < n && j < m && A[i] === B[j]){ ops.push(['=', B[j]]); i++; j++; }
+    else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])){ ops.push(['-', A[i]]); i++; }
+    else { ops.push(['+', B[j]]); j++; }
+  }
+  let out = '', sec = '', shown = '', cnt = 0;
+  for (const [o, t] of ops){
+    if (o === '=' || o === '+'){ if (/^§/.test(t)) sec = t; }
+    if (o === '=') continue;
+    if (++cnt > 40){ out += '<div class="small muted">…i więcej zmian – przeczytaj całą treść poniżej.</div>'; break; }
+    if (sec && sec !== shown && !/^§/.test(t)){ out += `<div class="tsec">${esc(sec)}</div>`; shown = sec; }
+    out += o === '+' ? `<ins>${esc(t)}</ins>` : `<del>${esc(t)}</del>`;
+  }
+  return out;
+}
+function termsChanges(d, base){
+  if (!base || !d.td || base >= d.td) return '';
+  const th = Array.isArray(d.th) ? d.th.filter(x => x && typeof x.d === 'string') : [];
+  const notes = th.filter(x => x.d > base && x.n).map(x => [x.d, x.n]).concat(d.tn ? [[d.td, d.tn]] : []);
+  const old = th.filter(x => x.d <= base).pop(), diff = old && old.t ? tDiff(old.t, d.terms) : '';
+  if (!notes.length && !diff) return '';
+  return `<div class="tchg"><b>🔎 Co się zmieniło od wersji z ${esc(fDate(parseD(base)))}, którą zaakceptowano</b>
+    ${notes.length ? `<ul>${notes.map(([dd, n]) => `<li><b>${esc(fDate(parseD(dd)))}:</b> <span style="white-space:pre-line">${esc(n)}</span></li>`).join('')}</ul>` : ''}
+    ${diff ? `<div class="small muted" style="margin-top:.3rem">Zmienione punkty – <del style="background:#fee2e2;padding:0 .2rem">usunięte</del>, <ins style="background:#dcfce7;text-decoration:none;padding:0 .2rem">nowe</ins>:</div><div class="tdiff">${diff}</div>` : ''}</div>`;
+}
 function termsGate(d, snap, acc){
+  const base = [acc && acc.td, d.tav].filter(x => typeof x === 'string' && x).sort().pop() || '';
   $('#app').innerHTML = `<div class="card"><h2>📜 Regulamin zajęć${esc(tdLabel(d))}</h2>
     ${acc ? '<div class="banner">Regulamin został zmieniony od ostatniej akceptacji. Przeczytaj nową wersję i zaakceptuj ją ponownie.</div>' : '<p>Zanim zobaczysz harmonogram zajęć, przeczytaj i zaakceptuj regulamin. Wystarczy zrobić to raz – ponownie tylko wtedy, gdy regulamin się zmieni.</p>'}
+    ${termsChanges(d, base)}
     <div class="terms tbox">${esc(d.terms)}</div>
     <form id="tg" class="tform">
       <label>Imię i nazwisko rodzica / opiekuna (lub pełnoletniego ucznia)<input name="who" required maxlength="80" autocomplete="name" value="${esc(acc && acc.who || '')}"></label>
