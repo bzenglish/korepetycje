@@ -23,14 +23,23 @@ header h1{margin:0;font-size:1.6rem;line-height:1.25}
 @media (max-width:480px){ .hlogo img{max-height:48px;max-width:80px} }
 .htxt{min-width:0}
 .hct[hidden]{display:none}
-.hct{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:.35rem}
-.hct .hl{font-size:.75rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.9}
-.hct .hb{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:flex-end}
-.hct a{display:inline-flex;align-items:center;gap:.3rem;padding:.45rem .8rem;border-radius:999px;background:#fff;color:var(--brand);font-weight:700;font-size:.9rem;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15);white-space:nowrap}
+.hct{display:flex;flex-wrap:nowrap;align-items:center;gap:.4rem;margin-top:.55rem;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hct::-webkit-scrollbar{display:none}
+.hct .hb{display:flex;flex-wrap:nowrap;gap:.4rem;min-width:0}
+.hct a{flex:none;display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .75rem;border-radius:999px;background:#fff;color:var(--brand);font-weight:700;font-size:.88rem;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15);white-space:nowrap}
 .hct a:hover{filter:brightness(.95)}
 .hct a.wa{background:#25d366;color:#fff}
-.hct .hh{font-size:.8rem;opacity:.9}
-@media (max-width:700px){ .hwrap{flex-wrap:wrap} .hct{margin-left:0;flex-basis:100%;align-items:flex-start;padding-top:.6rem;border-top:1px solid rgba(255,255,255,.3)} .hct .hb{justify-content:flex-start} }
+.hct .hh{flex:none;font-size:.8rem;opacity:.9;white-space:nowrap;margin-left:.2rem}
+@media (max-width:600px){
+  .hct{flex-wrap:wrap;overflow:visible;gap:.3rem}
+  .hct .hb{flex-basis:100%;gap:.3rem}
+  .hct a{flex:1 1 auto;min-width:0;justify-content:center;padding:.35rem .45rem;font-size:.76rem;gap:.15rem}
+  .hct a .t{overflow:hidden;text-overflow:ellipsis}
+  .hct .hh{flex-basis:100%;margin:.1rem 0 0}
+  .hct:not(.many) a .i{display:none}
+  .hct.many a .t{display:none}
+  .hct.many a{font-size:1.05rem;padding:.3rem .2rem}
+}
 header #who{opacity:1;font-weight:700;font-size:1.3rem}
 .links{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.35rem}
 .lb{display:inline-block;padding:.55rem .9rem;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:600}
@@ -82,7 +91,7 @@ footer{max-width:760px;margin:0 auto;padding:0 1rem 2rem;font-size:.8rem;color:v
 </style>
 </head>
 <body>
-<header><div class="hwrap"><div class="hlogo" id="hlogo" hidden></div><div class="htxt"><h1 id="ttl">Zajęcia</h1><div id="who"></div><div id="sub"><img id="tph" alt="" hidden><span id="subt">Podgląd dla rodzica</span></div></div><div class="hct" id="hct" hidden></div></div></header>
+<header><div class="hwrap"><div class="hlogo" id="hlogo" hidden></div><div class="htxt"><h1 id="ttl">Zajęcia</h1><div id="who"></div><div id="sub"><img id="tph" alt="" hidden><span id="subt">Podgląd dla rodzica</span></div><div class="hct" id="hct" hidden></div></div></div></header>
 <main id="app"><div class="msg">Wczytywanie…</div></main>
 <footer>Strona tylko do odczytu. Dane są zaszyfrowane, a klucz do nich jest tylko w tym linku – nie przekazuj go innym osobom. Zmiany terminów i płatności ustalaj bezpośrednio z osobą prowadzącą zajęcia.</footer>
 <script>
@@ -222,14 +231,14 @@ function show(d, snap){
   const smsUrl = txt => 'sms:+' + ph + '?&body=' + encodeURIComponent(txt);
   const mailUrl = (txt, subj) => 'mailto:' + encodeURIComponent(cEmail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(txt);
   const ctBtns = [];
-  if (ph && ct.w) ctBtns.push(`<a class="wa" href="${esc(waUrl(hello()))}" target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>`);
-  if (ph && ct.s) ctBtns.push(`<a href="${esc(smsUrl(hello()))}">✉️ SMS</a>`);
-  if (ph && ct.t) ctBtns.push(`<a href="tel:+${ph}">📞 Zadzwoń</a>`);
-  if (hd(ct.m)) ctBtns.push(`<a href="https://m.me/${esc(hd(ct.m))}" target="_blank" rel="noopener noreferrer">💬 Messenger</a>`);
-  if (ph && ct.sg) ctBtns.push(`<a href="https://signal.me/#p/+${ph}" target="_blank" rel="noopener noreferrer">🔵 Signal</a>`);
-  if (hd(ct.tg)) ctBtns.push(`<a href="https://t.me/${esc(hd(ct.tg))}" target="_blank" rel="noopener noreferrer">✈️ Telegram</a>`);
-  if (hd(ct.ig)) ctBtns.push(`<a href="https://ig.me/m/${esc(hd(ct.ig))}" target="_blank" rel="noopener noreferrer">📷 Instagram</a>`);
-  if (cEmail) ctBtns.push(`<a href="${esc(mailUrl(hello(), 'Zajęcia – ' + (d.st.name || '')))}">✉ E-mail</a>`);
+  if (ph && ct.w) ctBtns.push(`<a aria-label="WhatsApp" title="WhatsApp" class="wa" href="${esc(waUrl(hello()))}" target="_blank" rel="noopener noreferrer"><span class="i">💬</span> <span class="t">WhatsApp</span></a>`);
+  if (ph && ct.s) ctBtns.push(`<a aria-label="SMS" title="SMS" href="${esc(smsUrl(hello()))}"><span class="i">✉️</span> <span class="t">SMS</span></a>`);
+  if (ph && ct.t) ctBtns.push(`<a aria-label="Zadzwoń" title="Zadzwoń" href="tel:+${ph}"><span class="i">📞</span> <span class="t">Zadzwoń</span></a>`);
+  if (hd(ct.m)) ctBtns.push(`<a aria-label="Messenger" title="Messenger" href="https://m.me/${esc(hd(ct.m))}" target="_blank" rel="noopener noreferrer"><span class="i">💬</span> <span class="t">Messenger</span></a>`);
+  if (ph && ct.sg) ctBtns.push(`<a aria-label="Signal" title="Signal" href="https://signal.me/#p/+${ph}" target="_blank" rel="noopener noreferrer"><span class="i">🔵</span> <span class="t">Signal</span></a>`);
+  if (hd(ct.tg)) ctBtns.push(`<a aria-label="Telegram" title="Telegram" href="https://t.me/${esc(hd(ct.tg))}" target="_blank" rel="noopener noreferrer"><span class="i">✈️</span> <span class="t">Telegram</span></a>`);
+  if (hd(ct.ig)) ctBtns.push(`<a aria-label="Instagram" title="Instagram" href="https://ig.me/m/${esc(hd(ct.ig))}" target="_blank" rel="noopener noreferrer"><span class="i">📷</span> <span class="t">Instagram</span></a>`);
+  if (cEmail) ctBtns.push(`<a aria-label="E-mail" title="E-mail" href="${esc(mailUrl(hello(), 'Zajęcia – ' + (d.st.name || '')))}"><span class="i">✉</span> <span class="t">E-mail</span></a>`);
   // „Napisz w sprawie tej lekcji” – najwygodniejszym kanałem z gotową treścią
   const lessonMsg = l => { const x = fLong(l.at) + ', godz. ' + fTime(l.at), txt = hello(x);
     if (ph && ct.w) return waUrl(txt); if (ph && ct.s) return smsUrl(txt); if (cEmail) return mailUrl(txt, 'Lekcja ' + fDate(l.at) + ' ' + fTime(l.at) + ' – ' + (d.st.name || '')); return ''; };
@@ -255,7 +264,9 @@ function show(d, snap){
   h += `<div class="card"><h2>📅 Najbliższe zajęcia</h2>${upcoming.length ? upcoming.slice(0, 8).map(l => row(l, false)).join('') : '<p class="muted">Brak zaplanowanych zajęć.</p>'}
     ${cancelledFuture.length ? `<p class="small muted" style="margin-top:.6rem">Odwołane: ${cancelledFuture.map(l => esc(fDate(l.at) + ' ' + fTime(l.at))).join(', ')}</p>` : ''}</div>`;
   $('#hct').hidden = !ctBtns.length;
-  $('#hct').innerHTML = ctBtns.length ? `<div class="hl">Kontakt z osobą prowadzącą</div><div class="hb">${ctBtns.join('')}</div>${ct.h ? `<div class="hh">🕘 Odpowiadam: ${esc(ct.h)}</div>` : ''}` : '';
+  $('#hct').innerHTML = ctBtns.length ? '<span class="hb">' + ctBtns.join('') + '</span>' + (ct.h ? `<span class="hh" title="Kiedy osoba prowadząca odpisuje">🕘 ${esc(ct.h)}</span>` : '') : '';
+  $('#hct').setAttribute('aria-label', 'Kontakt z osobą prowadzącą');
+  $('#hct').classList.toggle('many', ctBtns.length > 4);
   // dni przerwy (urlop, choroba) nigdy nie pokazują terminów – także gdy dane są sprzed dodania przerwy
   const awR = (d.aw || []).filter(a => okD(a.f) && okD(a.t));
   const inAway = t => { const k = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return awR.some(a => k >= a.f && k <= a.t); };
