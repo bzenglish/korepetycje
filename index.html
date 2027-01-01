@@ -498,6 +498,7 @@ legend{font-weight:700;padding:0 .3rem}
 .tip::after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);width:min(280px,80vw);background:#111827;color:#fff;font-weight:400;font-size:.8rem;line-height:1.35;text-align:left;padding:.55rem .7rem;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:0;visibility:hidden;transition:opacity .15s;z-index:5;white-space:normal}
 .tip:hover::after,.tip:focus::after{opacity:1;visibility:visible}
 .ctchk{display:flex;flex-wrap:wrap;gap:.2rem 1.2rem;margin:-.2rem 0 .4rem}
+.setcol{margin:.2rem 0 .7rem;font-size:.8rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .demobox{margin-top:1rem;padding-top:.9rem;border-top:1px solid var(--line)}
 .helplink{display:flex;align-items:center;gap:.5rem;width:100%;margin-top:.8rem;padding:.6rem .8rem;border:1px dashed var(--brand3);border-radius:10px;background:var(--brand2);color:var(--brandInk);font:inherit;font-size:.9rem;text-align:left;cursor:pointer}
 .helplink:hover{background:var(--brand2)}
@@ -1807,6 +1808,7 @@ VIEWS.ustawienia = () => {
   return `<h1>Ustawienia</h1>
   <div class="grid2" style="margin-top:1rem">
   <div>
+    <h2 class="setcol">👤 Ty i Twoje zajęcia</h2>
     <div class="card sec"><h2>Twoje dane i lekcje</h2>
       <form class="form" id="setForm">
         <div class="row2"><label>Imię i nazwisko (podpis w e-mailach)<input name="teacherName" value="${esc(S.teacherName)}"></label><label>Twój e-mail (na potwierdzenia od rodziców)<input type="email" name="teacherEmail" value="${esc(S.teacherEmail || '')}"></label></div>
@@ -1819,8 +1821,23 @@ VIEWS.ustawienia = () => {
           <p class="hint">Limit to 225% płacy minimalnej na kwartał (np. 11 137,50 zł w 2027 r.). Kwotę wpisuje się raz w roku – gdy jej zabraknie, aplikacja przypomni o tym na ekranie Start. Sposób liczenia przychodu potwierdź z księgową lub na podatki.gov.pl. Ewidencję sprzedaży znajdziesz w Podsumowaniu → „Limit i ewidencja”.</p></div>
         <button class="btn primary">Zapisz ustawienia</button>
       </form></div>
-    ${availCard()}
+    <div class="card sec"><h2>Logo i zdjęcie</h2>
+      <div class="brandset">
+        <div class="bitem"><div class="small" style="font-weight:600">Logo</div><div class="bprev">${isImgData(S.logo) ? `<img src="${S.logo}" alt="Logo">` : '<span class="muted small">brak</span>'}</div>
+          <div class="btns"><button class="btn sm" data-act="pickImg" data-kind="logo">${S.logo ? 'Zmień' : 'Wybierz plik…'}</button>${S.logo ? '<button class="btn sm" data-act="dropImg" data-kind="logo">Usuń</button>' : ''}</div></div>
+        <div class="bitem"><div class="small" style="font-weight:600">Twoje zdjęcie</div><div class="bprev round">${isImgData(S.photo) ? `<img src="${S.photo}" alt="Zdjęcie">` : '<span class="muted small">brak</span>'}</div>
+          <div class="btns"><button class="btn sm" data-act="pickImg" data-kind="photo">${S.photo ? 'Zmień' : 'Wybierz plik…'}</button>${S.photo ? '<button class="btn sm" data-act="dropImg" data-kind="photo">Usuń</button>' : ''}</div></div>
+      </div>
+      <p class="hint">Logo widać w nagłówku aplikacji, na wydrukach (zestawienie, regulamin) i na stronie dla rodzica; zdjęcie – na stronie dla rodzica obok Twojego imienia. Obrazy są zmniejszane i zapisywane razem z Twoimi danymi (zaszyfrowane w Twoim Dropbox) – każdy korepetytor ma własne. Pliki JPG, PNG lub WebP.</p></div>
     ${contactCard()}
+    ${availCard()}
+    <div class="card sec"><h2>Regulamin zajęć</h2>
+      ${S.terms ? `<p>📜 Regulamin jest gotowy (wersja z ${S.termsDate ? fmtDate(parseD(S.termsDate)) : '—'}). Zaakceptowało go ${db.students.filter(s => !s.archived && s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate)).length} z ${db.students.filter(s => !s.archived).length} uczniów.</p>` : '<p>Regulamin opisuje zasady zajęć: płatności, odwoływanie lekcji, odrabianie i ochronę danych (RODO). Aplikacja przygotuje wzór na podstawie Twoich ustawień.</p>'}
+      <div class="btns"><button class="btn ${S.terms ? '' : 'primary'}" data-act="editTerms">${S.terms ? '✎ Edytuj regulamin' : 'Utwórz regulamin'}</button>${S.terms ? '<button class="btn" data-act="printTerms">🖨 Drukuj / PDF</button>' : ''}</div>
+      <p class="hint">Wysyłkę i akceptację zaznaczasz w profilu każdego ucznia. Gdy zmienisz zasady w ustawieniach (np. godziny odwołania), zaktualizuj też regulamin.</p></div>
+  </div>
+  <div>
+    <h2 class="setcol">⚙️ Ustawienia aplikacji</h2>
     <div class="card sec"><h2>Wygląd</h2>
       <h3 style="margin-top:0">Styl</h3>
       <div class="themes">${STYLES.map(t => `<button type="button" class="thm ${(S.style || 'nowoczesny') === t.id ? 'on' : ''}" data-act="setStyle" data-t="${t.id}" aria-pressed="${(S.style || 'nowoczesny') === t.id}" title="${esc(t.desc)}"><span class="spv" style="${sq(t.pv.wrap)}"><span class="c" style="font-family:${sq(t.pv.font)};border-radius:${t.pv.r};${sq(t.pv.card)}">${esc(t.txt || 'Aa')}<span class="b" style="border-radius:${t.pv.br};${sq(t.pv.btn)}"></span></span></span><span class="small">${t.name}</span></button>`).join('')}</div>
@@ -1830,41 +1847,9 @@ VIEWS.ustawienia = () => {
       <div class="themes" ${(STYLES.find(t => t.id === S.style) || {}).own ? 'style="opacity:.45"' : ''}>${THEMES.map(t => `<button type="button" class="thm ${(S.theme || 'indygo') === t.id ? 'on' : ''}" data-act="setTheme" data-t="${t.id}" aria-pressed="${(S.theme || 'indygo') === t.id}"><span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span><span class="small">${t.name}</span></button>`).join('')}</div>
       <div class="btns" style="margin-top:.8rem"><button class="btn" data-act="lookExport">⤓ Eksportuj wygląd do pliku</button><button class="btn" data-act="lookImport">⤒ Importuj wygląd z pliku</button></div>
       <p class="hint">Styl i kolory możesz dowolnie łączyć. Kolory przedmiotów zostają bez zmian. Wybór zapisuje się w Twoich danych, więc działa na każdym Twoim urządzeniu. Wydruki są zawsze jasne.</p></div>
-    <div class="card sec"><h2>Logo i zdjęcie</h2>
-      <div class="brandset">
-        <div class="bitem"><div class="small" style="font-weight:600">Logo</div><div class="bprev">${isImgData(S.logo) ? `<img src="${S.logo}" alt="Logo">` : '<span class="muted small">brak</span>'}</div>
-          <div class="btns"><button class="btn sm" data-act="pickImg" data-kind="logo">${S.logo ? 'Zmień' : 'Wybierz plik…'}</button>${S.logo ? '<button class="btn sm" data-act="dropImg" data-kind="logo">Usuń</button>' : ''}</div></div>
-        <div class="bitem"><div class="small" style="font-weight:600">Twoje zdjęcie</div><div class="bprev round">${isImgData(S.photo) ? `<img src="${S.photo}" alt="Zdjęcie">` : '<span class="muted small">brak</span>'}</div>
-          <div class="btns"><button class="btn sm" data-act="pickImg" data-kind="photo">${S.photo ? 'Zmień' : 'Wybierz plik…'}</button>${S.photo ? '<button class="btn sm" data-act="dropImg" data-kind="photo">Usuń</button>' : ''}</div></div>
-      </div>
-      <p class="hint">Logo widać w nagłówku aplikacji, na wydrukach (zestawienie, regulamin) i na stronie dla rodzica; zdjęcie – na stronie dla rodzica obok Twojego imienia. Obrazy są zmniejszane i zapisywane razem z Twoimi danymi (zaszyfrowane w Twoim Dropbox) – każdy korepetytor ma własne. Pliki JPG, PNG lub WebP.</p></div>
     <div class="card sec"><h2>Kolory przedmiotów</h2>
       ${subjectsInUse().length ? subjectsInUse().map(x => `<div class="colrow"><input type="color" value="${subjColor(x)}" data-subj="${esc(subjKey(x))}" aria-label="Kolor: ${esc(x)}"><span class="nm">${esc(x)}</span>${(S.subjectColors || {})[subjKey(x)] ? `<button class="btn sm" data-act="subjColorReset" data-subj="${esc(subjKey(x))}">Przywróć automatyczny</button>` : '<span class="small muted">automatyczny</span>'}</div>`).join('') : '<p class="muted">Kolory pojawią się, gdy uczniowie będą mieli wpisany przedmiot.</p>'}
       <p class="hint">Każdy przedmiot ma swój kolor – widać go jako pasek przy lekcjach w kalendarzu i na listach, przy uczniach i na stronie dla rodzica. Kliknij kolorowy kwadrat, żeby wybrać inny.</p></div>
-    <div class="card sec"><h2>Regulamin zajęć</h2>
-      ${S.terms ? `<p>📜 Regulamin jest gotowy (wersja z ${S.termsDate ? fmtDate(parseD(S.termsDate)) : '—'}). Zaakceptowało go ${db.students.filter(s => !s.archived && s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate)).length} z ${db.students.filter(s => !s.archived).length} uczniów.</p>` : '<p>Regulamin opisuje zasady zajęć: płatności, odwoływanie lekcji, odrabianie i ochronę danych (RODO). Aplikacja przygotuje wzór na podstawie Twoich ustawień.</p>'}
-      <div class="btns"><button class="btn ${S.terms ? '' : 'primary'}" data-act="editTerms">${S.terms ? '✎ Edytuj regulamin' : 'Utwórz regulamin'}</button>${S.terms ? '<button class="btn" data-act="printTerms">🖨 Drukuj / PDF</button>' : ''}</div>
-      <p class="hint">Wysyłkę i akceptację zaznaczasz w profilu każdego ucznia. Gdy zmienisz zasady w ustawieniach (np. godziny odwołania), zaktualizuj też regulamin.</p></div>
-    <div class="card sec"><h2>Hasło i ochrona danych (RODO)</h2>
-      ${cryptoOK() ? (cryptoKey ? `<p>🔒 <b>Hasło jest włączone.</b> Dane w przeglądarce są zaszyfrowane (AES-256).</p>
-        <form class="form" id="lockSet"><label>Blokuj automatycznie po (minutach bezczynności, 0 = nigdy)<input type="number" name="m" min="0" max="240" value="${S.autoLockMin}" ${keyRemembered ? 'disabled' : ''}></label></form>${keyRemembered ? `<div class="banner warnb" style="margin:.4rem 0"><span>⚠ <b>Automatyczna blokada jest wyłączona na tym urządzeniu</b>, bo hasło jest tu zapamiętane – aplikacja i tak otwierałaby się bez hasła. Jeśli chcesz, żeby po ${S.autoLockMin || 15} min bezczynności aplikacja pytała o hasło, kliknij niżej <b>„Zapomnij hasło na tym urządzeniu”</b>.</span></div>` : (S.autoLockMin > 0 ? `<p class="hint">Po ${S.autoLockMin} min bez dotykania aplikacji zablokuje się i zapyta o hasło.</p>` : '')}
-        <div class="btns" style="margin-top:.6rem"><button class="btn" data-act="lockNow">Zablokuj teraz</button><button class="btn" data-act="changePassword">Zmień hasło</button>${DBX ? (keyRemembered ? `<button class="btn" data-act="dbxForgetPw">Zapomnij hasło na tym urządzeniu</button>` : "") : `<button class="btn danger" data-act="removePassword">Wyłącz hasło</button>`}</div>${DBX ? `<p class="hint">W wersji z Dropbox hasło jest obowiązkowe. ${keyRemembered ? "Hasło jest zapamiętane na tym urządzeniu – aplikacja otwiera się bez pytania o nie (dlatego automatyczna blokada tu nie działa)." : "Hasło nie jest zapamiętane na tym urządzeniu."}</p>` : ""}`
-        : `<p>🔓 Hasło jest wyłączone. Włącz je, jeśli z komputera korzysta ktoś jeszcze – dane uczniów zostaną zaszyfrowane.</p><button class="btn primary" data-act="setPassword">Ustaw hasło</button>`)
-        : '<p class="warn">Ta przeglądarka nie obsługuje szyfrowania. Użyj Chrome lub Edge.</p>'}
-      <details style="margin-top:.8rem"><summary><b>Jak aplikacja dba o dane uczniów</b></summary>
-        <ul class="small">
-          ${DBX ? `<li>Dane są w Twoim Dropbox, w osobnym folderze aplikacji. <b>Przed wysłaniem są szyfrowane Twoim hasłem</b> (AES-256) – Dropbox ani nikt inny nie odczyta ich bez hasła. Strona aplikacji (GitHub) zawiera tylko kod, żadnych danych uczniów.</li><li>Aplikacja ma dostęp wyłącznie do swojego folderu w Dropbox, a nie do Twoich pozostałych plików.</li><li>Zaznaczaj „Zapamiętaj hasło” tylko na własnych urządzeniach zabezpieczonych kodem lub hasłem do systemu.</li>`
-          : SERVER ? `<li>Dane są zapisane w pliku w folderze aplikacji${srvInfo.cloud ? ', a ten folder jest w chmurze. Dlatego <b>włącz hasło</b> – wtedy w chmurze jest tylko zaszyfrowany plik, którego nikt bez hasła nie odczyta' : ' na tym komputerze'}. Program serwer.py działa tylko na tym komputerze i nie jest dostępny z sieci.</li>`
-            : `<li>Wszystko jest zapisane <b>wyłącznie na tym komputerze</b>, w pamięci przeglądarki. Nic nie jest wysyłane do internetu, a aplikacja nie łączy się z żadnym serwerem.</li>`}
-          <li>Zbierane są tylko dane potrzebne do zajęć: imię i nazwisko, kontakt (e-mail, telefon ucznia lub rodzica), przedmiot, poziom, stawka i notatki z lekcji. <b>Nie wpisuj</b> PESEL-u, adresu, informacji o zdrowiu ani ocen z innych przedmiotów – nie są potrzebne.</li>
-          <li>U uczniów niepełnoletnich jako kontakt podawaj dane rodzica lub opiekuna i korespondencję kieruj do niego.</li>
-          <li>Gdy przestajesz uczyć danej osoby, możesz ją zarchiwizować, a gdy dane nie są już potrzebne (np. po okresie rozliczeń), <b>usunąć trwale</b> (profil ucznia → Archiwizuj → Usuń trwale).</li>
-          <li>Kopie zapasowe przechowuj w bezpiecznym miejscu. Jeśli hasło jest włączone, kopia też jest zaszyfrowana.</li>
-          <li>Blokuj komputer, gdy od niego odchodzisz, i nie zostawiaj aplikacji otwartej na wspólnym komputerze.</li>
-        </ul></details>
-    </div>
-  </div>
-  <div>
     ${DEMO ? `<div class="card sec"><h2>Wersja demo</h2>
       <p class="small">🧪 Korzystasz z wersji demo. Dane są przykładowe i trzymane tylko w tej karcie przeglądarki – <b>nic nie trafia do Dropbox</b>, a po zamknięciu karty wszystko znika.</p>
       <p class="small">W demo nie działa link dla rodzica na żywo (potrzebuje Dropbox) – możesz za to wypróbować „📸 Migawkę”.</p>
@@ -1891,6 +1876,24 @@ VIEWS.ustawienia = () => {
         <ol class="small"><li>W przeglądarce, w której masz już dane, kliknij <b>„Utwórz plik danych”</b> i zapisz go np. w folderze <b>Dokumenty\\Korepetycje</b>.</li><li>W drugiej przeglądarce otwórz aplikację, wejdź tutaj i kliknij <b>„Połącz z istniejącym plikiem”</b>, wskazując ten sam plik.</li></ol>
         <div class="btns"><button class="btn primary" data-act="fileCreate">Utwórz plik danych</button><button class="btn" data-act="fileOpen">Połącz z istniejącym plikiem</button></div>`}
     </div>`}
+    <div class="card sec"><h2>Hasło i ochrona danych (RODO)</h2>
+      ${cryptoOK() ? (cryptoKey ? `<p>🔒 <b>Hasło jest włączone.</b> Dane w przeglądarce są zaszyfrowane (AES-256).</p>
+        <form class="form" id="lockSet"><label>Blokuj automatycznie po (minutach bezczynności, 0 = nigdy)<input type="number" name="m" min="0" max="240" value="${S.autoLockMin}" ${keyRemembered ? 'disabled' : ''}></label></form>${keyRemembered ? `<div class="banner warnb" style="margin:.4rem 0"><span>⚠ <b>Automatyczna blokada jest wyłączona na tym urządzeniu</b>, bo hasło jest tu zapamiętane – aplikacja i tak otwierałaby się bez hasła. Jeśli chcesz, żeby po ${S.autoLockMin || 15} min bezczynności aplikacja pytała o hasło, kliknij niżej <b>„Zapomnij hasło na tym urządzeniu”</b>.</span></div>` : (S.autoLockMin > 0 ? `<p class="hint">Po ${S.autoLockMin} min bez dotykania aplikacji zablokuje się i zapyta o hasło.</p>` : '')}
+        <div class="btns" style="margin-top:.6rem"><button class="btn" data-act="lockNow">Zablokuj teraz</button><button class="btn" data-act="changePassword">Zmień hasło</button>${DBX ? (keyRemembered ? `<button class="btn" data-act="dbxForgetPw">Zapomnij hasło na tym urządzeniu</button>` : "") : `<button class="btn danger" data-act="removePassword">Wyłącz hasło</button>`}</div>${DBX ? `<p class="hint">W wersji z Dropbox hasło jest obowiązkowe. ${keyRemembered ? "Hasło jest zapamiętane na tym urządzeniu – aplikacja otwiera się bez pytania o nie (dlatego automatyczna blokada tu nie działa)." : "Hasło nie jest zapamiętane na tym urządzeniu."}</p>` : ""}`
+        : `<p>🔓 Hasło jest wyłączone. Włącz je, jeśli z komputera korzysta ktoś jeszcze – dane uczniów zostaną zaszyfrowane.</p><button class="btn primary" data-act="setPassword">Ustaw hasło</button>`)
+        : '<p class="warn">Ta przeglądarka nie obsługuje szyfrowania. Użyj Chrome lub Edge.</p>'}
+      <details style="margin-top:.8rem"><summary><b>Jak aplikacja dba o dane uczniów</b></summary>
+        <ul class="small">
+          ${DBX ? `<li>Dane są w Twoim Dropbox, w osobnym folderze aplikacji. <b>Przed wysłaniem są szyfrowane Twoim hasłem</b> (AES-256) – Dropbox ani nikt inny nie odczyta ich bez hasła. Strona aplikacji (GitHub) zawiera tylko kod, żadnych danych uczniów.</li><li>Aplikacja ma dostęp wyłącznie do swojego folderu w Dropbox, a nie do Twoich pozostałych plików.</li><li>Zaznaczaj „Zapamiętaj hasło” tylko na własnych urządzeniach zabezpieczonych kodem lub hasłem do systemu.</li>`
+          : SERVER ? `<li>Dane są zapisane w pliku w folderze aplikacji${srvInfo.cloud ? ', a ten folder jest w chmurze. Dlatego <b>włącz hasło</b> – wtedy w chmurze jest tylko zaszyfrowany plik, którego nikt bez hasła nie odczyta' : ' na tym komputerze'}. Program serwer.py działa tylko na tym komputerze i nie jest dostępny z sieci.</li>`
+            : `<li>Wszystko jest zapisane <b>wyłącznie na tym komputerze</b>, w pamięci przeglądarki. Nic nie jest wysyłane do internetu, a aplikacja nie łączy się z żadnym serwerem.</li>`}
+          <li>Zbierane są tylko dane potrzebne do zajęć: imię i nazwisko, kontakt (e-mail, telefon ucznia lub rodzica), przedmiot, poziom, stawka i notatki z lekcji. <b>Nie wpisuj</b> PESEL-u, adresu, informacji o zdrowiu ani ocen z innych przedmiotów – nie są potrzebne.</li>
+          <li>U uczniów niepełnoletnich jako kontakt podawaj dane rodzica lub opiekuna i korespondencję kieruj do niego.</li>
+          <li>Gdy przestajesz uczyć danej osoby, możesz ją zarchiwizować, a gdy dane nie są już potrzebne (np. po okresie rozliczeń), <b>usunąć trwale</b> (profil ucznia → Archiwizuj → Usuń trwale).</li>
+          <li>Kopie zapasowe przechowuj w bezpiecznym miejscu. Jeśli hasło jest włączone, kopia też jest zaszyfrowana.</li>
+          <li>Blokuj komputer, gdy od niego odchodzisz, i nie zostawiaj aplikacji otwartej na wspólnym komputerze.</li>
+        </ul></details>
+    </div>
     <div class="card sec"><h2>Kopia zapasowa</h2>
       ${(SERVER || DBX) && !DEMO ? `<p class="small">Aplikacja sama robi kopię codziennie (patrz wyżej). Dodatkowo możesz pobrać własną kopię, np. na pendrive.</p>` : `<p class="small">Dane zapisują się automatycznie w tej przeglądarce (aktualnie ok. ${used} KB). Znikną, jeśli wyczyścisz dane przeglądania („pliki cookie i dane witryn”) albo zmienisz przeglądarkę lub komputer. Dlatego <b>raz w tygodniu pobierz kopię</b> i trzymaj ją np. na pendrivie lub w chmurze.</p>`}
       <p class="small">Ostatnia kopia: <b>${S.lastBackup ? fmtDate(parseD(S.lastBackup)) : 'nigdy'}</b>${cryptoKey ? ' · kopie są zaszyfrowane Twoim hasłem' : ''}</p>
