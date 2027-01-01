@@ -577,6 +577,11 @@ legend{font-weight:700;padding:0 .3rem}
 }
 @media (max-width:420px){ .row4,.row3{grid-template-columns:1fr 1fr} .mdn{font-size:.7rem} }
 .printonly{display:none}
+.matlbl{font-size:.85rem;font-weight:600;margin-bottom:.25rem}
+.matlist{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.4rem}.matlist:empty{display:none}
+.matrow{display:flex;gap:.4rem;align-items:center}
+.matopen{flex:1;min-width:0;display:flex;gap:.45rem;align-items:center;text-align:left;padding:.4rem .6rem;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.matopen:hover{border-color:var(--accent,#4f46e5)}.matopen .mn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .scenbar{margin:-.1rem 0 .5rem;gap:.35rem;flex-wrap:wrap}
 .sclist{display:flex;flex-direction:column;gap:.35rem;max-height:55vh;overflow:auto}
 .scopt{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;text-align:left;padding:.55rem .7rem;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
@@ -890,6 +895,76 @@ function quarterInfo(d){
     .reduce((x, l) => { const p = payState(l) === 'pakiet' && getPkg(l.packageId); return x + (p ? (kas ? 0 : p.price / p.count) : l.price); }, 0));
   return {a, b, days, sum: run, plan, limit: limitFor(a.getFullYear())};
 }
+/* ---- Materiały: pliki w Dropbox (/materialy) i linki – w scenariuszach i lekcjach ---- */
+const MAT_MAX = 20 * 1024 * 1024;
+const matOk = () => !!(DBX && !DEMO && dbxKey());
+const matIcon = x => x.t === 'l' ? '🔗' : (/pdf/.test(x.m || '') || /\.pdf$/i.test(x.n)) ? '📄' : '🖼';
+const matSize = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const matRefs = path => db.scenarios.concat(db.lessons).reduce((n, o) => n + ((o.mat || []).some(x => x.p === path) ? 1 : 0), 0);
+async function matUpload(file){
+  const safe = file.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/[^\w.\-]+/g, '_').slice(-80) || 'plik';
+  const r = await dbxCall('https://content.dropboxapi.com/2/files/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': apiArg({ path: '/materialy/' + uid() + '-' + safe, mode: 'add', autorename: true, mute: true }) }, body: file });
+  if (r.status === 429) throw new Error('Dropbox chwilowo ogranicza liczbę zapisów – spróbuj za chwilę');
+  if (!r.ok) throw new Error('błąd zapisu w Dropbox (' + r.status + ')');
+  const j = await r.json();
+  return { id: uid(), t: 'f', n: file.name, p: j.path_lower || j.path_display, s: file.size, m: file.type || '' };
+}
+async function matOpen(x){
+  if (!x) return;
+  if (x.t === 'l'){ window.open(x.u, '_blank', 'noopener,noreferrer'); return; }
+  if (!matOk()){ alert('Pliki otworzysz po połączeniu programu z Dropbox.'); return; }
+  const w = window.open('', '_blank');
+  if (w) try { w.document.title = x.n; w.document.body.innerHTML = '<p style="font-family:sans-serif;padding:1rem">Wczytywanie pliku…</p>'; } catch {}
+  try {
+    const r = await dbxCall('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { 'Dropbox-API-Arg': apiArg({ path: x.p }) } });
+    if (r.status === 409) throw new Error('nie ma go już w Dropbox (mógł zostać usunięty)');
+    if (!r.ok) throw new Error('błąd pobierania (' + r.status + ')');
+    const type = x.m || (/\.pdf$/i.test(x.n) ? 'application/pdf' : 'application/octet-stream');
+    const url = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type }));
+    if (w && !w.closed) w.location.href = url;
+    else { const a = document.createElement('a'); a.href = url; a.download = x.n; document.body.append(a); a.click(); a.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch (e) { if (w) try { w.close(); } catch {} alert('Nie udało się otworzyć pliku „' + x.n + '”: ' + (e.message || e)); }
+}
+// usuń z Dropbox pliki, do których nic już się nie odwołuje (trafiają do kosza Dropbox)
+function matGc(paths){
+  if (!matOk()) return;
+  for (const p of new Set(paths)) if (p && !matRefs(p)) dbxRpc('files/delete_v2', { path: p }).catch(e => console.error(e));
+}
+const matBox = () => `<div class="matbox"><div class="matlist"></div><div class="btns" style="gap:.35rem"><button type="button" class="btn sm" data-mat="file">📎 Dodaj plik</button><button type="button" class="btn sm" data-mat="link">🔗 Dodaj link</button><input type="file" accept="application/pdf,image/*" multiple hidden></div><p class="hint mathint" style="margin:.35rem 0 0"></p></div>`;
+// st = { list, added, orig, saved }
+function matState(list){ const l = (list || []).map(x => Object.assign({}, x)); return { list: l, added: [], orig: l.filter(x => x.p).map(x => x.p), saved: false }; }
+function matBind(root, st){
+  const box = $('.matbox', root), L = $('.matlist', box), inp = $('input[type=file]', box), hint = $('.mathint', box), bf = $('[data-mat=file]', box);
+  const baseHint = matOk() ? 'PDF i obrazy do 20 MB – zapisują się w Twoim Dropbox (folder aplikacji /materialy). Kliknij nazwę, aby otworzyć.' : 'Pliki dodasz po połączeniu programu z Dropbox. Linki (np. do Dysku Google lub YouTube) działają zawsze.';
+  const draw = () => { L.innerHTML = st.list.length ? st.list.map((x, i) => `<div class="matrow"><button type="button" class="matopen" data-i="${i}" title="Otwórz"><span class="mi">${matIcon(x)}</span><span class="mn">${esc(x.n)}</span>${x.s ? `<small class="muted">${matSize(x.s)}</small>` : ''}</button><button type="button" class="btn sm" data-del="${i}" title="Usuń z listy" aria-label="Usuń ${esc(x.n)}">✕</button></div>`).join('') : ''; };
+  st.draw = draw; draw(); hint.textContent = baseHint; bf.disabled = !matOk();
+  L.onclick = e => { const o = e.target.closest('[data-i]'), d = e.target.closest('[data-del]'); if (o) matOpen(st.list[+o.dataset.i]); else if (d){ st.list.splice(+d.dataset.del, 1); draw(); } };
+  bf.onclick = () => inp.click();
+  inp.onchange = async () => {
+    const files = [...inp.files]; inp.value = ''; bf.disabled = true;
+    for (const f of files){
+      if (!/^(application\/pdf|image\/)/.test(f.type) && !/\.(pdf|jpe?g|png|gif|webp|heic)$/i.test(f.name)){ alert('„' + f.name + '” – można dodać tylko PDF albo obraz.'); continue; }
+      if (f.size > MAT_MAX){ alert('„' + f.name + '” ma ' + matSize(f.size) + ' – limit to 20 MB.'); continue; }
+      hint.textContent = '⏳ Wysyłanie: ' + f.name + '…';
+      try { const x = await matUpload(f); st.list.push(x); st.added.push(x.p); draw(); }
+      catch (e) { alert('Nie udało się wysłać pliku „' + f.name + '”: ' + (e.message || e)); }
+    }
+    hint.textContent = baseHint; bf.disabled = !matOk();
+  };
+  $('[data-mat=link]', box).onclick = () => {
+    const m = openModal('Dodaj link do materiału', `<form class="form" id="mlf"><label>Adres (link)<input name="u" type="url" required placeholder="https://…" autocomplete="off"></label><label>Nazwa (opcjonalnie)<input name="n" maxlength="120" placeholder="np. Karta pracy – parabola"></label><div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Dodaj link</button></div></div></form>`);
+    $('#mlf', m).onsubmit = e => { e.preventDefault(); const u = e.target.elements.u.value.trim();
+      if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(u)){ alert('Wpisz pełny adres zaczynający się od https://'); return; }
+      let n = e.target.elements.n.value.trim(); if (!n){ try { const x = new URL(u); n = x.hostname.replace(/^www\./, '') + (x.pathname.length > 1 ? x.pathname.slice(0, 40) : ''); } catch { n = u.slice(0, 60); } }
+      st.list.push({ id: uid(), t: 'l', n, u }); draw(); m.remove(); };
+  };
+  // po zamknięciu okna: sprzątnij pliki wgrane, ale niezapisane, i pliki usunięte z listy, których nic już nie używa
+  const mod = root.closest('.modal-bg') || root, ob = new MutationObserver(() => { if (mod.isConnected) return; ob.disconnect(); matGc(st.saved ? st.orig.concat(st.added) : st.added); });
+  ob.observe($('#modals'), { childList: true });
+}
+const matOut = st => st.list.map(x => Object.assign({}, x));
+const matCount = o => (o.mat || []).length ? ` <span class="small muted" title="Materiały">📎 ${o.mat.length}</span>` : '';
 /* ---- Scenariusze lekcji: gotowe notatki (temat, praca domowa, plan) do wielokrotnego użycia ---- */
 const SCEN_F = [['topic', 'Co robiliśmy'], ['homework', 'Praca domowa'], ['plan', 'Plan na następne zajęcia']];
 const allSubjects = () => [...new Set(db.students.flatMap(s => subjList(s).map(x => (x.subject || '').trim())).concat(db.scenarios.map(x => x.subject || '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pl'));
@@ -901,12 +976,15 @@ function scenEdit(sc, pre = {}){
     <div class="row2"><label>Nazwa scenariusza<input name="name" required maxlength="120" value="${esc(v.name)}" placeholder="np. Funkcja kwadratowa – wierzchołek"></label>
     <label>Przedmiot (opcjonalnie)<input name="subject" list="scSubj" value="${esc(v.subject || '')}" placeholder="np. Matematyka"><datalist id="scSubj">${allSubjects().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
     ${SCEN_F.map(([k, lb]) => `<div class="row"><label>${lb}<textarea name="${k}">${esc(v[k] || '')}</textarea></label></div>`).join('')}
+    <div class="row"><div class="matlbl">📎 Materiały (pliki i linki)</div>${matBox()}</div>
     <p class="hint">Scenariusz to gotowe notatki, które wstawisz jednym kliknięciem do dowolnej lekcji (przycisk „📋 Wstaw scenariusz” w oknie lekcji). Po wstawieniu możesz je dowolnie zmienić – scenariusz zostaje bez zmian.</p>
     <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz scenariusz</button></div></div></form>`, {wide: true});
+  const mst = matState(v.mat); matBind(m, mst);
   $('#scf', m).onsubmit = e => { e.preventDefault(); const E = e.target.elements;
-    const o = { name: E.name.value.trim(), subject: E.subject.value.trim(), topic: E.topic.value.trim(), homework: E.homework.value.trim(), plan: E.plan.value.trim() };
+    const o = { name: E.name.value.trim(), subject: E.subject.value.trim(), topic: E.topic.value.trim(), homework: E.homework.value.trim(), plan: E.plan.value.trim(), mat: matOut(mst) };
     if (!o.name){ alert('Wpisz nazwę scenariusza.'); return; }
-    if (!o.topic && !o.homework && !o.plan){ alert('Scenariusz jest pusty – wpisz temat, pracę domową albo plan.'); return; }
+    if (!o.topic && !o.homework && !o.plan && !o.mat.length){ alert('Scenariusz jest pusty – wpisz temat, pracę domową, plan albo dodaj materiały.'); return; }
+    mst.saved = true;
     if (sc) Object.assign(sc, o); else db.scenarios.push(Object.assign({ id: uid(), createdAt: todayKey(), usedAt: '' }, o));
     save(); m.remove(); toast(sc ? 'Zapisano scenariusz' : 'Dodano scenariusz'); if (ui.view === 'ustawienia' && !modalOpen()) render(); else { const c = $('#scenCard'); if (c){ c.outerHTML = scenCard(); scenCardBind(); } } };
 }
@@ -916,21 +994,24 @@ function scenPick(E, subj){
   const m = openModal('Wstaw scenariusz', `<input type="search" id="scQ" placeholder="🔍 Szukaj po nazwie, przedmiocie lub treści…" autocomplete="off" style="width:100%;margin-bottom:.6rem"><div id="scList" class="sclist"></div><p class="hint">${subj ? 'Na górze scenariusze z przedmiotu „' + esc(subj) + '”, potem ostatnio używane.' : 'Na górze ostatnio używane.'}</p>`, {wide: true});
   const draw = () => { const q = norm($('#scQ', m).value);
     const list = scenSorted(subj).filter(x => !q || norm([x.name, x.subject, x.topic, x.homework, x.plan].join(' ')).includes(q));
-    $('#scList', m).innerHTML = list.length ? list.map(x => `<button type="button" class="scopt" data-id="${x.id}"><span><b>${esc(x.name)}</b>${x.subject ? ` <span class="pill">${esc(x.subject)}</span>` : ''}</span><span class="small muted">${esc([x.topic, x.homework && 'Praca domowa: ' + x.homework].filter(Boolean).join(' · ').slice(0, 160))}</span></button>`).join('') : '<div class="empty">Nic nie znaleziono.</div>'; };
+    $('#scList', m).innerHTML = list.length ? list.map(x => `<button type="button" class="scopt" data-id="${x.id}"><span><b>${esc(x.name)}</b>${matCount(x)}${x.subject ? ` <span class="pill">${esc(x.subject)}</span>` : ''}</span><span class="small muted">${esc([x.topic, x.homework && 'Praca domowa: ' + x.homework].filter(Boolean).join(' · ').slice(0, 160))}</span></button>`).join('') : '<div class="empty">Nic nie znaleziono.</div>'; };
   draw(); $('#scQ', m).oninput = draw; $('#scQ', m).focus();
   $('#scList', m).onclick = async e => { const b = e.target.closest('[data-id]'); if (!b) return; const x = db.scenarios.find(y => y.id === b.dataset.id); if (!x) return;
-    const filled = SCEN_F.some(([k]) => E[k].value.trim());
+    const fm = E.topic.form._mat, filled = SCEN_F.some(([k]) => E[k].value.trim()) || !!(fm && fm.list.length && (x.mat || []).length);
     let mode = 'replace';
     if (filled){ mode = await choiceDialog('<p>W notatkach tej lekcji coś już jest. Co zrobić?</p>', [{v: 'append', label: 'Dopisz scenariusz pod obecnymi notatkami', cls: 'primary'}, {v: 'replace', label: 'Zastąp obecne notatki scenariuszem'}, {v: null, label: 'Anuluj'}], 'Wstaw scenariusz'); if (!mode) return; }
     for (const [k] of SCEN_F){ if (!x[k]) { if (mode === 'replace') E[k].value = ''; continue; } E[k].value = mode === 'append' && E[k].value.trim() ? E[k].value.replace(/\s+$/, '') + '\n' + x[k] : x[k]; E[k].dispatchEvent(new Event('input', {bubbles: true})); }
+    if (fm){ const add = (x.mat || []).map(y => Object.assign({}, y, { id: uid() }));
+      if (mode === 'replace') fm.list.splice(0, fm.list.length, ...add); else for (const y of add) if (!fm.list.some(z => (y.p && z.p === y.p) || (y.u && z.u === y.u))) fm.list.push(y);
+      fm.draw(); }
     x.usedAt = lstr(new Date()); m.remove(); toast('Wstawiono scenariusz „' + x.name + '” – kliknij Zapisz, żeby zapisać lekcję'); };
 }
 function scenBind(m, E, subjFn){
   $$('[data-scen]', m).forEach(b => b.onclick = () => {
     if (b.dataset.scen === 'use') return scenPick(E, subjFn());
     const pre = { subject: subjFn(), name: (E.topic.value.trim().split('\n')[0] || '').slice(0, 120) };
-    SCEN_F.forEach(([k]) => pre[k] = E[k].value.trim());
-    if (!pre.topic && !pre.homework && !pre.plan){ toast('Najpierw wpisz notatki (temat, pracę domową lub plan), potem zapisz je jako scenariusz'); return; }
+    SCEN_F.forEach(([k]) => pre[k] = E[k].value.trim()); const fm = E.topic.form._mat; pre.mat = fm ? matOut(fm) : [];
+    if (!pre.topic && !pre.homework && !pre.plan && !pre.mat.length){ toast('Najpierw wpisz notatki (temat, pracę domową lub plan), potem zapisz je jako scenariusz'); return; }
     scenEdit(null, pre);
   });
 }
@@ -939,8 +1020,8 @@ function scenCard(){
   return `<div class="card sec" id="scenCard"><h2>📋 Scenariusze lekcji <span class="muted small">${L.length}</span></h2>
     <p class="hint" style="margin-top:0">Gotowe notatki (temat, praca domowa, plan) do wstawiania w lekcjach jednym kliknięciem. Nowy scenariusz zapiszesz też z okna lekcji: „💾 Zapisz jako scenariusz”.</p>
     ${L.length > 6 ? '<input type="search" id="scF" placeholder="🔍 Filtruj scenariusze…" style="width:100%;margin-bottom:.5rem">' : ''}
-    <div id="scRows">${L.length ? L.map(x => `<div class="list-row" data-s="${esc(norm([x.name, x.subject, x.topic, x.homework, x.plan].join(' ')))}"><div style="min-width:0"><b>${esc(x.name)}</b>${x.subject ? ` <span class="pill">${esc(x.subject)}</span>` : ''}<div class="small muted">${esc((x.topic || x.homework || x.plan).slice(0, 110))}</div></div><div class="btns"><button class="btn sm" data-act="scenEdit" data-id="${x.id}" title="Edytuj">✎</button><button class="btn sm danger" data-act="scenDel" data-id="${x.id}" title="Usuń" aria-label="Usuń scenariusz ${esc(x.name)}">🗑</button></div></div>`).join('') : '<div class="empty">Nie masz jeszcze scenariuszy.</div>'}</div>
-    <button class="btn" data-act="scenNew" style="margin-top:.6rem">+ Nowy scenariusz</button></div>`;
+    <div id="scRows">${L.length ? L.map(x => `<div class="list-row" data-s="${esc(norm([x.name, x.subject, x.topic, x.homework, x.plan].join(' ')))}"><div style="min-width:0"><b>${esc(x.name)}</b>${matCount(x)}${x.subject ? ` <span class="pill">${esc(x.subject)}</span>` : ''}<div class="small muted">${esc((x.topic || x.homework || x.plan || '').slice(0, 110))}</div></div><div class="btns"><button class="btn sm" data-act="scenEdit" data-id="${x.id}" title="Edytuj">✎</button><button class="btn sm danger" data-act="scenDel" data-id="${x.id}" title="Usuń" aria-label="Usuń scenariusz ${esc(x.name)}">🗑</button></div></div>`).join('') : '<div class="empty">Nie masz jeszcze scenariuszy.</div>'}</div>
+    <div class="btns" style="margin-top:.6rem"><button class="btn" data-act="scenNew">+ Nowy scenariusz</button>${matOk() ? '<button class="btn" data-act="matClean" title="Usuwa z Dropbox pliki, których nie używa żaden scenariusz ani lekcja">🧹 Usuń nieużywane pliki</button>' : ''}</div></div>`;
 }
 function scenCardBind(){ const q = $('#scF'); if (q) q.oninput = () => { const v = norm(q.value); $$('#scRows .list-row').forEach(r => r.style.display = r.dataset.s.includes(v) ? '' : 'none'); }; }
 /* ---- Święta: dni ustawowo wolne od pracy w Polsce ---- */
@@ -2138,8 +2219,22 @@ A.histAll = d => { ui.histAll = d.id; render(); };
 A.scenNew = () => scenEdit(null);
 A.scenEdit = d => { const x = db.scenarios.find(y => y.id === d.id); if (x) scenEdit(x); };
 A.scenDel = async d => { const x = db.scenarios.find(y => y.id === d.id); if (!x) return;
-  if (!await confirmDialog(`<p>Usunąć scenariusz <b>${esc(x.name)}</b>?</p><p class="small muted">Notatki w lekcjach, do których był już wstawiony, zostają bez zmian.</p>`, {danger: true, ok: 'Usuń scenariusz'})) return;
-  db.scenarios = db.scenarios.filter(y => y !== x); save(); render(); toast('Usunięto scenariusz'); };
+  const own = (x.mat || []).filter(y => y.p && matRefs(y.p) === 1);
+  let delF = true; const pr = confirmDialog(`<p>Usunąć scenariusz <b>${esc(x.name)}</b>?</p><p class="small muted">Notatki i materiały w lekcjach, do których był już wstawiony, zostają bez zmian.</p>${own.length && matOk() ? `<label class="chk"><input type="checkbox" id="scDelF" checked> Usuń też ${own.length === 1 ? 'plik' : 'pliki (' + own.length + ')'} tego scenariusza z Dropbox – trafi${own.length === 1 ? '' : 'ą'} do kosza Dropbox, skąd można ${own.length === 1 ? 'go' : 'je'} odzyskać</label>` : ''}`, {danger: true, ok: 'Usuń scenariusz'});
+  const cb = $('#scDelF'); if (cb) cb.onchange = () => delF = cb.checked;
+  if (!await pr) return;
+  db.scenarios = db.scenarios.filter(y => y !== x); save(); if (delF) matGc(own.map(y => y.p)); render(); toast('Usunięto scenariusz'); };
+A.matClean = async () => {
+  let ents = [], r = await dbxRpc('files/list_folder', { path: '/materialy' });
+  if (r.status === 409){ toast('Nie ma jeszcze żadnych plików'); return; }
+  if (!r.ok){ toast('Nie udało się odczytać folderu w Dropbox'); return; }
+  let j = await r.json(); ents = j.entries;
+  while (j.has_more){ r = await dbxRpc('files/list_folder/continue', { cursor: j.cursor }); if (!r.ok) break; j = await r.json(); ents = ents.concat(j.entries); }
+  const un = ents.filter(e => e['.tag'] === 'file' && !matRefs(e.path_lower));
+  if (!un.length){ toast('Wszystkie pliki w /materialy są używane (' + ents.length + ')'); return; }
+  const sz = un.reduce((a, e) => a + (e.size || 0), 0);
+  if (!await confirmDialog(`<p>W Dropbox jest <b>${un.length}</b> ${un.length === 1 ? 'plik, którego' : 'plików, których'} nie używa żaden scenariusz ani lekcja (${matSize(sz)}):</p><ul class="small">${un.slice(0, 12).map(e => '<li>' + esc(e.name.replace(/^[a-z0-9]{8,}-/, '')) + '</li>').join('')}${un.length > 12 ? '<li>…</li>' : ''}</ul><p class="small muted">Trafią do kosza Dropbox – można je stamtąd odzyskać.</p>`, {danger: true, ok: 'Usuń nieużywane'})) return;
+  matGc(un.map(e => e.path_lower)); toast('Usunięto nieużywane pliki: ' + un.length); };
 A.openLesson = d => { const l = getLesson(d.id); if (l && isGroup(l)) openGroupDialog(l.groupId); else openLessonDialog(d.id); };
 A.plCreate = d => { const s = stu(d.id); if (s) plCreateFlow(s, false); };
 A.plNew = async d => { const s = stu(d.id); if (!s) return; if (!await confirmDialog('<p>Utworzyć nowy link? <b>Stary link przestanie działać</b> – rodzic będzie potrzebował nowego.</p>', {ok: 'Utwórz nowy link'})) return; plCreateFlow(s, true); };
@@ -2861,7 +2956,8 @@ function openLessonDialog(id, preset = {}){
       <div class="btns scenbar"><button type="button" class="btn sm" data-scen="use">📋 Wstaw scenariusz</button><button type="button" class="btn sm" data-scen="save">💾 Zapisz jako scenariusz</button></div>
       <div class="row"><label>Co robiliśmy<textarea name="topic">${esc(n.topic)}</textarea></label></div>
       <div class="row"><label>Praca domowa<textarea name="homework">${esc(n.homework)}</textarea></label></div>
-      <div class="row" style="margin-bottom:0"><label>Plan na następne zajęcia<textarea name="plan">${esc(n.plan)}</textarea></label></div>
+      <div class="row"><label>Plan na następne zajęcia<textarea name="plan">${esc(n.plan)}</textarea></label></div>
+      <div class="row" style="margin-bottom:0"><div class="matlbl">📎 Materiały</div>${matBox()}</div>
     </fieldset>
     ${hist}
     <div class="actions">
@@ -2871,6 +2967,7 @@ function openLessonDialog(id, preset = {}){
   const m = openModal(isNew ? 'Nowa lekcja' : 'Lekcja – ' + s0.name, body, {wide: true, noFocus: !isNew});
   const f = $('#lf', m), E = f.elements;
   scenBind(m, E, () => (subjOf(stu(E.studentId.value), E.subjId && E.subjId.value) || {}).subject || '');
+  f._mat = matState(l && l.mat); matBind(m, f._mat);
   const curStart = () => E.date.value + 'T' + (E.time.value || '00:00');
   const fillPrev = () => {
     const p = prevLesson(E.studentId.value, curStart(), l ? l.id : null, multiSubj(stu(E.studentId.value)) ? E.subjId.value : undefined);
@@ -3019,6 +3116,7 @@ function openLessonDialog(id, preset = {}){
       else if (pkgSel === 'none'){ x.pkgManual = true; x.packageId = null; }
       else { x.pkgManual = true; x.packageId = pkgSel; }
       x.notes = { topic: E.topic.value.trim(), homework: E.homework.value.trim(), plan: E.plan.value.trim() };
+      x.mat = matOut(f._mat); f._mat.saved = true;
     };
     if (E.paid.checked) db.settings.lastMethod = E.payMethod.value;
     if (isNew && E.recurring.checked){
@@ -3439,7 +3537,8 @@ function openGroupDialog(groupId, preset = {}){
       <div class="btns scenbar"><button type="button" class="btn sm" data-scen="use">📋 Wstaw scenariusz</button><button type="button" class="btn sm" data-scen="save">💾 Zapisz jako scenariusz</button></div>
       <div class="row"><label>Co robiliśmy<textarea name="topic">${esc(n.topic)}</textarea></label></div>
       <div class="row"><label>Praca domowa<textarea name="homework">${esc(n.homework)}</textarea></label></div>
-      <div class="row" style="margin-bottom:0"><label>Plan na następne zajęcia<textarea name="plan">${esc(n.plan)}</textarea></label></div>
+      <div class="row"><label>Plan na następne zajęcia<textarea name="plan">${esc(n.plan)}</textarea></label></div>
+      <div class="row" style="margin-bottom:0"><div class="matlbl">📎 Materiały</div>${matBox()}</div>
       <p class="hint">Uwagę tylko dla jednego ucznia wpiszesz w jego wierszu powyżej.</p>
     </fieldset>
     <div class="actions">
@@ -3448,6 +3547,7 @@ function openGroupDialog(groupId, preset = {}){
     </div></form>`;
   const m = openModal(isNew ? 'Nowa lekcja grupowa' : 'Lekcja grupowa', body, {wide: true, noFocus: !isNew});
   const f = $('#gf', m), E = f.elements;
+  f._mat = matState(rep && rep.mat); matBind(m, f._mat);
   scenBind(m, E, () => { const sj = [...new Set([...rows.values()].map(r => (subjOf(stu(r.sid), r.sj) || {}).subject || ''))]; return sj.length === 1 ? sj[0] : ''; });
   const curStart = () => E.date.value + 'T' + (E.time.value || '00:00');
   // wybór uczniów: wyszukiwarka (wygodna także przy setkach uczniów) + skład ostatnich grup
@@ -3587,7 +3687,7 @@ function openGroupDialog(groupId, preset = {}){
       else { const c = x.cancel || {}; x.statusManual = 'odwolana'; x.cancel = { by: r.by || c.by || 'uczen', reason: c.reason || '', paid: a === 'odw_p', at: c.at || lstr(new Date()) }; }
       if (r.paid && !x.paid){ x.paid = true; x.paidDate = payDate; x.payMethod = method; }
       else if (!r.paid){ x.paid = false; x.paidDate = null; x.payMethod = null; }
-      x.notes = Object.assign({}, notes, { own: r.own.trim() });
+      x.notes = Object.assign({}, notes, { own: r.own.trim() }); x.mat = matOut(f._mat); f._mat.saved = true;
     };
     if (isNew && E.recurring.checked){
       const G = uid(); let cnt = 0; setGL(G);
