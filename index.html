@@ -633,19 +633,7 @@ legend{font-weight:700;padding:0 .3rem}
 </section></div>
 
 <div id="connect" class="lock" hidden>
-  <form onsubmit="return false">
-    <div class="lockh">📚 Korepetycje</div>
-    <p id="cTxt"></p>
-    <div class="err" id="cErr"></div>
-    <button class="btn primary" type="button" id="cOpen" style="width:100%;justify-content:center">Otwórz moje dane</button>
-    <details style="margin-top:1rem">
-      <summary class="small">Inne możliwości</summary>
-      <div class="btns" style="flex-direction:column;margin-top:.5rem">
-        <button class="btn sm" type="button" id="cPick">Wskaż plik danych ponownie</button>
-        <button class="btn sm" type="button" id="cLocal">Odłącz plik i użyj danych z tej przeglądarki</button>
-      </div>
-    </details>
-  </form>
+  <form onsubmit="return false" id="cForm"></form><!-- treść wstawiana w JS (ekran tylko dla pliku na dysku) -->
 </div>
 
 <header class="top">
@@ -1637,6 +1625,18 @@ async function openFromHandle(h){
   else done(obj.data || obj, null, null);
 }
 function showConnect(h, err){
+  $('#cForm').innerHTML = `    <div class="lockh">📚 Korepetycje</div>
+    <p id="cTxt"></p>
+    <div class="err" id="cErr"></div>
+    <button class="btn primary" type="button" id="cOpen" style="width:100%;justify-content:center">Otwórz moje dane</button>
+    <details style="margin-top:1rem">
+      <summary class="small">Inne możliwości</summary>
+      <div class="btns" style="flex-direction:column;margin-top:.5rem">
+        <button class="btn sm" type="button" id="cPick">Wskaż plik danych ponownie</button>
+        <button class="btn sm" type="button" id="cLocal">Odłącz plik i użyj danych z tej przeglądarki</button>
+      </div>
+    </details>
+`; srcFoot();
   $('#connect').hidden = false; $('#cTxt').innerHTML = `Twoje dane są w pliku <b>${esc(h.name)}</b>. Kliknij przycisk poniżej, a gdy przeglądarka zapyta o dostęp do pliku, wybierz <b>„Zezwól”</b> (lub „Edytuj plik”).`; $('#cErr').textContent = err || '';
   $('#cOpen').onclick = async () => {
     try { if ((await h.requestPermission({mode: 'readwrite'})) !== 'granted'){ $('#cErr').textContent = 'Bez zgody przeglądarki nie da się otworzyć danych. Kliknij ponownie i wybierz „Zezwól”.'; return; } }
