@@ -15,6 +15,8 @@ Działa w przeglądarce na iPhonie, iPadzie, Androidzie, Windows i Macu, także 
 
 ## Dla nowego korepetytora: konfiguracja (jednorazowo, ok. 10 minut)
 
+**🧪 Chcesz najpierw wypróbować?** Otwórz stronę aplikacji i na ekranie pierwszej konfiguracji kliknij **„Wypróbuj wersję demo”**. Aplikacja uruchomi się z przykładowymi uczniami, bez Dropbox i bez hasła. Demo nic nie zapisuje w chmurze, a zmiany znikają po zamknięciu karty przeglądarki (odświeżenie strony ich nie kasuje). Nie wpisuj w demo prawdziwych danych uczniów. Link dla rodzica działa w demo tylko jako „📸 Migawka”. Gdy zechcesz zacząć naprawdę, kliknij **„Zakończ demo i skonfiguruj Dropbox”** i przejdź do kroków poniżej.
+
 ### 1. Utwórz własną „aplikację” w Dropbox
 
 Dropbox bywa po polsku albo po angielsku, więc podaję obie nazwy: „polska” / „English”.
