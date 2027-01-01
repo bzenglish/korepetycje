@@ -1,3 +1,5 @@
+// Korepetycje – Copyright (C) 2026 bzenglish – https://github.com/bzenglish/korepetycje
+// SPDX-License-Identifier: AGPL-3.0-only (z dodatkowymi warunkami – patrz plik LICENSE)
 // Korepetycje – praca bez internetu: najpierw sieć, a gdy jej nie ma – ostatnia zapisana wersja aplikacji.
 // (Dane uczniów NIE są tu przechowywane – tylko pliki samej aplikacji.)
 const CACHE = 'korepetycje-v1';

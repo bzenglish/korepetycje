@@ -194,3 +194,13 @@ Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Us
 - **Zakres dostępu:** aplikacja ma dostęp tylko do własnego folderu w Dropbox. Uprawnienie do udostępniania (sharing) służy tylko do linków dla rodziców i dotyczy wyłącznie plików w folderze `rodzice/`.
 - **Link dla rodzica:** dane jednego ucznia, zaszyfrowane osobnym losowym kluczem, który jest tylko w linku. Ani Dropbox, ani GitHub nie widzą klucza. Link można w każdej chwili wyłączyć.
 - **Minimalizacja danych:** wpisuj tylko dane potrzebne do zajęć. U uczniów niepełnoletnich podawaj kontakt do rodzica lub opiekuna.
+
+## Licencja
+
+Program jest udostępniony na licencji **GNU AGPL-3.0 z dodatkowymi warunkami** (pełna treść w pliku [LICENSE](LICENSE)). W skrócie:
+
+- Możesz za darmo używać programu, kopiować go, zmieniać i udostępniać innym – także na własnej stronie (np. GitHub Pages).
+- Jeśli udostępniasz program lub jego zmienioną wersję (również jako stronę w internecie), musisz udostępnić jej kod źródłowy na tej samej licencji.
+- **Na stronie musi pozostać widoczny napis z linkiem do oryginalnego repozytorium**: „📚 Korepetycje – darmowy program open source · kod źródłowy: github.com/bzenglish/korepetycje” – w aplikacji i na stronie dla rodzica. Nie wolno go usuwać, ukrywać ani zmieniać linku.
+- Zmieniona wersja musi być oznaczona jako zmieniona (np. „zmodyfikowana wersja – <nazwa>”) i nie może udawać oryginału.
+- Program jest dostarczany „tak jak jest”, bez żadnej gwarancji.
