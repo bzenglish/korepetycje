@@ -633,7 +633,10 @@ const pad = n => String(n).padStart(2, '0');
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const dkey = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
 const lstr = d => dkey(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-function parseL(s){ const [a, b='00:00'] = s.split('T'); const [y,m,d] = a.split('-').map(Number); const [h,mi] = b.split(':').map(Number); return new Date(y, m-1, d, h, mi); }
+// pamięć podręczna: ta sama data lekcji jest odczytywana wiele razy przy każdym odświeżeniu ekranu
+const PARSE_L = new Map();
+function parseL(s){ return new Date(parseLms(s)); }
+function parseLms(s){ let t = PARSE_L.get(s); if (t === undefined){ const [a, b='00:00'] = s.split('T'); const [y,m,d] = a.split('-').map(Number); const [h,mi] = b.split(':').map(Number); t = new Date(y, m-1, d, h, mi).getTime(); if (PARSE_L.size > 300000) PARSE_L.clear(); PARSE_L.set(s, t); } return t; }
 const parseD = s => parseL(s + 'T00:00');
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const addMin = (d, n) => new Date(d.getTime() + n*60000);
@@ -681,7 +684,14 @@ function migrate(o){
 function newStudent(o){ return Object.assign({ id: uid(), name: '', email: '', phone: '', meet: '', drive: '', subject: '', level: '', duration: 60, price: 0, notes: '', archived: false, createdAt: todayKey(), sample: false }, o); }
 function newLesson(o){ return Object.assign({ id: uid(), studentId: null, start: null, duration: 60, price: 0, statusManual: null, cancel: null, absencePaid: true, paid: false, paidDate: null, payMethod: null, packageId: null, pkgManual: false, notes: {topic:'', homework:'', plan:''}, seriesId: null, groupId: null, history: [], sample: false }, o); }
 
-const stu = id => db.students.find(s => s.id === id);
+// szybkie wyszukiwanie ucznia po id (indeks sprawdzany przy każdym użyciu, więc nigdy nie zwraca nieaktualnego wyniku)
+let STU_IX = new Map(), STU_ARR = null;
+function stu(id){
+  const A = db.students; let i = STU_ARR === A ? STU_IX.get(id) : undefined;
+  if (i !== undefined && A[i] && A[i].id === id) return A[i];
+  STU_ARR = A; STU_IX = new Map(); A.forEach((s, k) => STU_IX.set(s.id, k));
+  i = STU_IX.get(id); return i === undefined ? undefined : A[i];
+}
 const getLesson = id => db.lessons.find(l => l.id === id);
 const getPkg = id => db.packages.find(p => p.id === id);
 const byStart = (a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0;
@@ -690,7 +700,7 @@ const byName = (a, b) => a.name.localeCompare(b.name, 'pl');
 const lStart = l => parseL(l.start);
 const lEnd = l => addMin(lStart(l), l.duration);
 
-function statusAuto(l, now = new Date()){ const s = lStart(l); if (now < s) return 'zaplanowana'; if (now < lEnd(l)) return 'trwa'; return 'odbyla'; }
+function statusAuto(l, now = Date.now()){ const s = parseLms(l.start), t = +now; if (t < s) return 'zaplanowana'; if (t < s + l.duration*60000) return 'trwa'; return 'odbyla'; }
 const status = l => l.statusManual || statusAuto(l);
 function payState(l){
   const s = status(l);
@@ -701,7 +711,7 @@ function payState(l){
   return l.paid ? 'paid' : 'unpaid';
 }
 const isDue = l => !['zaplanowana','trwa'].includes(status(l));
-const isOverdue = l => payState(l) === 'unpaid' && isDue(l);
+const isOverdue = l => !l.paid && payState(l) === 'unpaid' && isDue(l); // !l.paid: szybkie odsianie opłaconych (payState i tak zwraca wtedy 'paid')
 const hasNotes = l => !!(l.notes && ((l.notes.topic||'').trim() || (l.notes.homework||'').trim() || (l.notes.plan||'').trim() || (l.notes.own||'').trim()));
 /* ---- lekcje grupowe: każdy uczeń ma własną lekcję, połączone wspólnym groupId ---- */
 function groupOf(l){
@@ -958,13 +968,25 @@ async function deriveKey(pw, salt){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations: 250000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
 }
+// Kompresja gzip przed szyfrowaniem: plik w chmurze jest kilka–kilkanaście razy mniejszy (szybszy zapis i odczyt).
+// Stare, nieskompresowane pliki nadal się otwierają (brak pola z); przeglądarka bez CompressionStream zapisuje bez kompresji.
+const ZIP_OK = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+async function zipBytes(u8, back){ return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(back ? new DecompressionStream('gzip') : new CompressionStream('gzip'))).arrayBuffer()); }
 async function encryptStr(str, key, salt){
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(str));
-  return { enc: 1, salt: b64(salt), iv: b64(iv), data: b64(ct) };
+  let bytes = new TextEncoder().encode(str), z = false;
+  if (ZIP_OK && bytes.length > 2048){ try { bytes = await zipBytes(bytes); z = true; } catch {} }
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, bytes);
+  const o = { enc: 1, salt: b64(salt), iv: b64(iv), data: b64(ct) };
+  if (z) o.z = 1;
+  return o;
 }
 async function decryptObj(obj, key){
-  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv: unb64(obj.iv)}, key, unb64(obj.data));
+  let pt = new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv: unb64(obj.iv)}, key, unb64(obj.data)));
+  if (obj.z){
+    if (!ZIP_OK){ alert('Dane są zapisane w nowszym, skompresowanym formacie, a ta przeglądarka go nie obsługuje. Zaktualizuj przeglądarkę (Chrome, Edge, Firefox lub Safari 16.4+).'); throw new Error('no-zip'); }
+    pt = await zipBytes(pt, true);
+  }
   return new TextDecoder().decode(pt);
 }
 const cryptoOK = () => !!(window.crypto && crypto.subtle);
@@ -1711,15 +1733,17 @@ VIEWS.kalendarz = () => {
 VIEWS.uczniowie = () => {
   const list = db.students.filter(s => ui.showArchived ? s.archived : !s.archived).sort(byName);
   const od = new Map(overdueGroups().map(g => [g.student.id, g.sum]));
-  const now = lstr(new Date());
+  const now = lstr(new Date()), nextOf = new Map();
+  for (const l of db.lessons){ if (l.start < now) continue; const c = nextOf.get(l.studentId); if ((!c || l.start < c.start) && status(l) === 'zaplanowana') nextOf.set(l.studentId, l); }
   return `<div class="page-head"><h1>Uczniowie</h1><button class="btn primary" data-act="newStudent">+ Dodaj ucznia</button></div>
   <div class="toolbar"><input type="search" id="sfilter" placeholder="Filtruj po imieniu, przedmiocie, poziomie…"><label class="small"><input type="checkbox" data-act="toggleArchived" ${ui.showArchived ? 'checked' : ''}> pokaż zarchiwizowanych (${db.students.filter(s => s.archived).length})</label></div>
   <div class="sgrid" id="sgrid">${list.length ? list.map(s => {
-    const next = db.lessons.filter(l => l.studentId === s.id && l.start >= now && status(l) === 'zaplanowana').sort(byStart)[0];
+    const next = nextOf.get(s.id);
     return `<a class="card scard" href="#uczen/${s.id}" data-search="${esc(norm([s.name, subjNames(s), s.level, s.email, s.phone].join(' ')))}"><div class="avatar" style="${avStyle(s)}">${esc(initials(s.name))}</div><div style="flex:1;min-width:0"><b>${esc(s.name)}</b>${s.sample ? ' <span class="pill">przykład</span>' : ''}<div class="small muted">${esc([subjNames(s), s.level].filter(Boolean).join(' · ') || '—')}</div><div class="small">${s.duration} min · ${fmtMoney(s.price)}</div><div class="small muted">${next ? 'Następna: ' + fmtDT(lStart(next)) : 'Brak zaplanowanych lekcji'}</div>${od.get(s.id) ? `<span class="pill pay-unpaid">Zaległość: ${fmtMoney(od.get(s.id))}</span>` : ''}</div></a>`;
   }).join('') : `<div class="empty">${ui.showArchived ? 'Brak zarchiwizowanych uczniów.' : 'Nie masz jeszcze uczniów. Kliknij „+ Dodaj ucznia”.'}</div>`}</div>`;
 };
 
+const HIST_N = 40; // tyle ostatnich lekcji w historii na karcie ucznia; resztę pokazuje przycisk
 VIEWS.uczen = id => {
   const s = stu(id);
   if (!s) return `<div class="card">Nie znaleziono ucznia. <a href="#uczniowie">Wróć do listy</a></div>`;
@@ -1752,7 +1776,7 @@ VIEWS.uczen = id => {
       <div class="card"><h2>Płatności</h2>${payments.length ? `<div class="tscroll"><table><tr><th>Data</th><th>Za co</th><th>Sposób</th><th class="num">Kwota</th></tr>${payments.map(p => `<tr><td>${p.date ? fmtDate(parseD(p.date)) : '—'}</td><td>${esc(p.what)}</td><td>${esc(p.method || '—')}</td><td class="num">${fmtMoney(p.amount)}</td></tr>`).join('')}</table></div>` : '<div class="empty">Brak płatności.</div>'}
         ${od.length ? `<h3>Do zapłaty</h3>${od.map(l => lessonRow(l, {date: true, single: true})).join('')}<button class="btn" data-act="payLessons" data-ids="${od.map(l => l.id).join(',')}">✓ Oznacz wszystkie jako opłacone (${fmtMoney(odSum)})</button>` : ''}</div>
     </div>
-    <div class="card"><h2>Historia lekcji i notatki <span class="muted small">${past.length}</span></h2>${past.length ? past.map(l => lessonRow(l, {date: true, notes: true, single: true})).join('') : '<div class="empty">Brak odbytych lekcji.</div>'}</div>
+    <div class="card"><h2>Historia lekcji i notatki <span class="muted small">${past.length}</span></h2>${past.length ? (() => { const all = ui.histAll === id || past.length <= HIST_N + 10, shown = all ? past : past.slice(0, HIST_N); return shown.map(l => lessonRow(l, {date: true, notes: true, single: true})).join('') + (all ? '' : `<button class="btn" style="margin-top:.6rem" data-act="histAll" data-id="${s.id}">Pokaż całą historię (jeszcze ${past.length - HIST_N} wcześniejszych)</button>`); })() : '<div class="empty">Brak odbytych lekcji.</div>'}</div>
   </div>`;
 };
 
@@ -1955,6 +1979,7 @@ A.calToday = () => { ui.calDate = new Date(); render(); };
 A.calDay = d => { ui.calDate = parseD(d.date); ui.calMode = 'dzien'; if (ui.view !== 'kalendarz') location.hash = '#kalendarz'; else render(); };
 A.sumNav = d => { const x = ui.sumMonth; ui.sumMonth = new Date(x.getFullYear(), x.getMonth() + (+d.dir), 1); render(); };
 A.toggleArchived = () => { ui.showArchived = !ui.showArchived; render(); };
+A.histAll = d => { ui.histAll = d.id; render(); };
 A.openLesson = d => { const l = getLesson(d.id); if (l && isGroup(l)) openGroupDialog(l.groupId); else openLessonDialog(d.id); };
 A.plCreate = d => { const s = stu(d.id); if (s) plCreateFlow(s, false); };
 A.plNew = async d => { const s = stu(d.id); if (!s) return; if (!await confirmDialog('<p>Utworzyć nowy link? <b>Stary link przestanie działać</b> – rodzic będzie potrzebował nowego.</p>', {ok: 'Utwórz nowy link'})) return; plCreateFlow(s, true); };

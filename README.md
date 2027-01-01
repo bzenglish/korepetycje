@@ -189,6 +189,7 @@ Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Us
 ## Bezpieczeństwo i RODO
 
 - **Szyfrowanie:** dane uczniów są wyłącznie w Dropbox korepetytora, zaszyfrowane (AES-256, klucz wyprowadzany z hasła przez PBKDF2) na jego urządzeniu.
+- **Kompresja i wydajność:** przed zaszyfrowaniem dane są kompresowane (gzip), więc plik `dane.json` jest kilka–kilkanaście razy mniejszy, a zapis i otwieranie szybsze nawet przy setkach uczniów i dziesiątkach tysięcy lekcji. Starsze, nieskompresowane pliki otwierają się bez zmian i przy najbliższym zapisie same przechodzą na nowy format. Na karcie ucznia widać 40 ostatnich lekcji – resztę pokazuje przycisk „Pokaż całą historię”. Po aktualizacji odśwież aplikację na wszystkich urządzeniach (wymaga Chrome/Edge/Firefox lub Safari 16.4+).
 - **Co jest w repozytorium:** tylko kod. Brak danych, haseł i tajnych kluczy. Klucz aplikacji Dropbox nie jest tajny: bez logowania do Dropbox i bez hasła do danych nic nie daje.
 - **Zakres dostępu:** aplikacja ma dostęp tylko do własnego folderu w Dropbox. Uprawnienie do udostępniania (sharing) służy tylko do linków dla rodziców i dotyczy wyłącznie plików w folderze `rodzice/`.
 - **Link dla rodzica:** dane jednego ucznia, zaszyfrowane osobnym losowym kluczem, który jest tylko w linku. Ani Dropbox, ani GitHub nie widzą klucza. Link można w każdej chwili wyłączyć.
