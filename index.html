@@ -2203,11 +2203,11 @@ function afterRender(){
     const pm = E.payMethods.value.split(',').map(x => x.trim()).filter(Boolean); S.payMethods = pm.length ? pm : ['gotówka','przelew'];
     const oldLc = !!S.lateCancel, oldH = S.lateCancelHours || 24;
     S.lateCancel = E.lateCancel.checked; S.lateCancelHours = Math.max(1, Math.min(168, parseInt(E.lateCancelHours.value) || 24));
-    const chg = oldLc !== S.lateCancel || oldH !== S.lateCancelHours, tsync = termsSyncCancel();
+    const chg = oldLc !== S.lateCancel || oldH !== S.lateCancelHours, tsync = termsSyncCancel(), nsync = termsSyncName();
     S.limitOn = E.limitOn.checked; S.incomeMode = E.incomeMode.value; const L = Object.assign({}, S.qLimits), y0 = new Date().getFullYear();
     [[E.qLimit0, y0], [E.qLimit1, y0 + 1]].forEach(([inp, y]) => { const v = parseNum(inp.value); if (inp.value.trim() === '') delete L[y]; else if (v != null && v > 0) L[y] = v; }); S.qLimits = L;
     save(); render();
-    if (tsync === 'ok') toast('Zapisano ustawienia i zaktualizowano regulamin (§ 3 – odwoływanie lekcji). Rodzice zobaczą w linku prośbę o akceptację nowej wersji.', 7000);
+    if (tsync === 'ok' || nsync === 'ok') toast('Zapisano ustawienia i zaktualizowano regulamin (' + [nsync === 'ok' && 'imię i nazwisko osoby prowadzącej', tsync === 'ok' && '§ 3 – odwoływanie lekcji'].filter(Boolean).join(', ') + '). Rodzice zobaczą w linku prośbę o akceptację nowej wersji.', 7000);
     else if (tsync === 'miss' && chg) toast('Zapisano ustawienia. Nie udało się znaleźć zasad odwoływania w Twoim regulaminie – popraw je ręcznie (Ustawienia → Regulamin zajęć).', 8000);
     else toast('Zapisano ustawienia'); };
   if (ui.view !== 'ustawienia') availDraft = null;
@@ -3268,9 +3268,18 @@ function termsSyncCancel(){
   if (t === S.terms) return 'same';
   S.terms = t; S.termsDate = todayKey(); return 'ok';
 }
+const termsWho = () => db.settings.teacherName || '……………………………… (imię i nazwisko)';
+// wpisz aktualne imię i nazwisko osoby prowadzącej w zapisanym regulaminie (nagłówek i § 6 – administrator danych)
+function termsSyncName(){
+  const S = db.settings; if (!S.terms) return 'none';
+  const who = termsWho().replace(/\$/g, '$$$$');
+  const t = S.terms.replace(/^(Osoba prowadząca zajęcia: ).*$/m, '$1' + who).replace(/^(\d+\. Administratorem danych osobowych jest osoba prowadząca zajęcia: ).*$/m, '$1' + who + '.');
+  if (t === S.terms) return 'same';
+  S.terms = t; S.termsDate = todayKey(); return 'ok';
+}
 function termsTemplate(){
   const S = db.settings, h = S.lateCancelHours || 24;
-  const who = S.teacherName ? S.teacherName : '……………………………… (imię i nazwisko)';
+  const who = termsWho();
   const pm = (S.payMethods || []).join(', ') || 'gotówka, przelew';
   return `REGULAMIN ZAJĘĆ (KOREPETYCJI)
 
