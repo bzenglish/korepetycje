@@ -571,6 +571,9 @@ legend{font-weight:700;padding:0 .3rem}
 }
 @media (max-width:420px){ .row4,.row3{grid-template-columns:1fr 1fr} .mdn{font-size:.7rem} }
 .printonly{display:none}
+.holist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.15rem .8rem;margin:.5rem 0}
+.holn{display:block;color:var(--muted);font-size:.72rem;font-weight:600}
+.dnum .holn{display:inline;font-size:.8rem}
 .srcfoot{display:block!important;visibility:visible!important;opacity:1!important;text-align:center;font-size:.78rem;color:var(--muted);padding:1.2rem 1rem 1.6rem;max-width:1200px;margin:0 auto}
 .srcfoot a,.srcline a{color:inherit;text-decoration:underline}
 .srcline{display:block!important;margin-top:1rem;text-align:center;font-size:.72rem;color:var(--muted);opacity:.85}
@@ -684,7 +687,7 @@ const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), show
 
 function emptyDb(){
   return { version: 1,
-    settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, logo: '', photo: '', theme: '', style: '', parentTrash: [], groupLinks: {}, subjectColors: {}, avail: { on: false, days: {}, weeks: 3, notice: 24, step: 30, gap: 0 }, away: [], contact: { phone: '', wa: false, sms: false, tel: false, signal: false, email: false, msgr: '', tg: '', ig: '', hours: '' } },
+    settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, logo: '', photo: '', theme: '', style: '', parentTrash: [], groupLinks: {}, subjectColors: {}, avail: { on: false, days: {}, weeks: 3, notice: 24, step: 30, gap: 0 }, away: [], contact: { phone: '', wa: false, sms: false, tel: false, signal: false, email: false, msgr: '', tg: '', ig: '', hours: '' }, holidays: { on: true, work: [] } },
     students: [], lessons: [], series: [], packages: [] };
 }
 function migrate(o){
@@ -694,6 +697,7 @@ function migrate(o){
   o.settings.avail = Object.assign(emptyDb().settings.avail, o.settings.avail || {});
   if (!Array.isArray(o.settings.away)) o.settings.away = [];
   o.settings.contact = Object.assign(emptyDb().settings.contact, o.settings.contact || {});
+  o.settings.holidays = Object.assign(emptyDb().settings.holidays, o.settings.holidays || {}); if (!Array.isArray(o.settings.holidays.work)) o.settings.holidays.work = [];
   for (const k of ['students','lessons','series','packages']) if (!Array.isArray(o[k])) o[k] = [];
   for (const l of o.lessons){ if (!l.notes) l.notes = {topic:'', homework:'', plan:''}; if (!l.history) l.history = []; }
   return o;
@@ -866,6 +870,35 @@ function quarterInfo(d){
     .reduce((x, l) => { const p = payState(l) === 'pakiet' && getPkg(l.packageId); return x + (p ? (kas ? 0 : p.price / p.count) : l.price); }, 0));
   return {a, b, days, sum: run, plan, limit: limitFor(a.getFullYear())};
 }
+/* ---- Święta: dni ustawowo wolne od pracy w Polsce ---- */
+const HOLI = [['nowy','Nowy Rok'],['3krol','Trzech Króli'],['wlk','Wielkanoc'],['pwlk','Poniedziałek Wielkanocny'],['1maj','Święto Pracy'],['3maj','Święto Konstytucji 3 Maja'],['ziel','Zielone Świątki'],['bcia','Boże Ciało'],['15sie','Wniebowzięcie NMP'],['1lis','Wszystkich Świętych'],['11lis','Święto Niepodległości'],['wig','Wigilia'],['bn1','Boże Narodzenie'],['bn2','Drugi dzień Bożego Narodzenia']];
+const HOLI_N = Object.fromEntries(HOLI), HOLI_Y = new Map();
+function easterSunday(y){ const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19*a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2*e + 2*i - h - k) % 7, m = Math.floor((a + 11*h + 22*l) / 451), mo = Math.floor((h + l - 7*m + 114) / 31), da = ((h + l - 7*m + 114) % 31) + 1; return new Date(y, mo - 1, da); }
+function holidaysOf(y){
+  if (HOLI_Y.has(y)) return HOLI_Y.get(y);
+  const M = new Map(), e = easterSunday(y), f = (md, id) => M.set(y + '-' + md, id);
+  f('01-01', 'nowy'); f('01-06', '3krol'); f('05-01', '1maj'); f('05-03', '3maj'); f('08-15', '15sie'); f('11-01', '1lis'); f('11-11', '11lis');
+  if (y >= 2025) f('12-24', 'wig'); // Wigilia wolna od pracy od 2025 r.
+  f('12-25', 'bn1'); f('12-26', 'bn2');
+  [[0, 'wlk'], [1, 'pwlk'], [49, 'ziel'], [60, 'bcia']].forEach(([n, id]) => M.set(dkey(addDays(e, n)), id));
+  HOLI_Y.set(y, M); return M;
+}
+const holidayName = k => { const id = k ? holidaysOf(+k.slice(0, 4)).get(k.slice(0, 10)) : null; return id ? HOLI_N[id] : null; };
+// święto, w które NIE prowadzisz zajęć (wg ustawień) – albo null
+const holidayOn = k => { const H = db.settings.holidays || {}; if (!H.on || !k) return null; const id = holidaysOf(+k.slice(0, 4)).get(k.slice(0, 10)); return id && !(H.work || []).includes(id) ? {id, name: HOLI_N[id]} : null; };
+// lekcje cykliczne od dziś w święta: odwołane (bezpłatnie, bez odrabiania); po zmianie ustawień – przywrócone
+// lekcja raz obsłużona (holDone) nie jest odwoływana ponownie, gdy przywrócisz ją ręcznie
+function holidayApply(list = db.lessons){
+  const today = todayKey(), at = lstr(new Date()); let off = 0, back = 0;
+  for (const l of list){
+    if (!l.seriesId || l.start < today) continue;
+    const h = holidayOn(l.start);
+    if (h && !l.statusManual && !l.holDone){ l.statusManual = 'odwolana'; l.cancel = { by: 'ja', reason: 'dzień wolny – ' + h.name, paid: false, at, holiday: h.id }; l.makeup = false; l.holDone = 1; off++; }
+    else if (!h && l.cancel && l.cancel.holiday && l.statusManual === 'odwolana' && !(l.makeupBy && getLesson(l.makeupBy))){ l.statusManual = null; l.cancel = null; delete l.holDone; back++; }
+  }
+  return {off, back};
+}
+const holidayMark = k => { const n = holidayName(k); if (!n) return ''; return holidayOn(k) ? '🎉 ' + n : '🎉 ' + n + ' (pracuję)'; };
 /* ---- Przerwy w zajęciach (urlop, choroba osoby prowadzącej) ---- */
 const AWAY_R = { urlop: 'Urlop', choroba: 'Choroba', przerwa: 'Przerwa (bez podawania powodu)' };
 const awayReason = r => r === 'urlop' ? 'urlop osoby prowadzącej' : r === 'choroba' ? 'choroba osoby prowadzącej' : 'przerwa w zajęciach';
@@ -895,7 +928,7 @@ function freeSlots(dur){
   const busy = db.lessons.filter(l => l.start >= as && l.start < bs && status(l) !== 'odwolana').map(l => [lStart(l).getTime() - gap, lEnd(l).getTime() + gap]);
   const out = [];
   for (let d = d0; d < end && out.length < 400; d = addDays(d, 1)){
-    if (awayOn(dkey(d))) continue;
+    if (awayOn(dkey(d)) || holidayOn(dkey(d))) continue;
     for (const [a, b] of ((V.days || {})[wdIndex(d)] || [])){
       const e = hm(b);
       for (let t = hm(a); t + dur <= e; t += step){
@@ -974,6 +1007,7 @@ function generateSeries(se, until){
     const l = newLesson({ studentId: se.studentId, subjId: se.subjId || null, start: k + 'T' + se.time, duration: se.duration, price: se.price, seriesId: se.id, groupId: se.group ? se.group + '_' + k : null, sample: !!se.sample });
     db.lessons.push(l); created.push(l); se.lastDate = k;
   }
+  if (created.length) holidayApply(created);
   return created;
 }
 function extendAllSeries(){ const until = addDays(new Date(), HORIZON); for (const se of db.series){ const s = stu(se.studentId); if (s && !s.archived) generateSeries(se, until); } }
@@ -1717,7 +1751,7 @@ VIEWS.kalendarz = () => {
       const day = addDays(g0, i), k = dkey(day), ls = map[k] || [], t = totals(ls);
       const awd = awayOn(k);
       body += `<div class="mcell ${day.getMonth() !== a.getMonth() ? 'other' : ''} ${k === tk ? 'today' : ''} ${awd ? 'away' : ''}" data-act="calDay" data-date="${k}"${awd ? ` title="${esc(AWAY_R[awd.reason] || 'Przerwa')}"` : ''}>
-        <div class="mhead"><span class="dnum">${day.getDate()}${awd ? ' 🏖' : ''}</span>${t.count ? `<span class="dsum">${t.count} · ${fmtHours(t.min)}</span>` : ''}</div>
+        <div class="mhead"><span class="dnum">${day.getDate()}${awd ? ' 🏖' : ''}${holidayName(k) ? ` <span class="holn" title="${esc(holidayMark(k))}">🎉</span>` : ''}</span>${t.count ? `<span class="dsum">${t.count} · ${fmtHours(t.min)}</span>` : ''}</div>
         ${ls.slice(0, 5).map(l => `<div class="chip st-${status(l)}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}" title="${esc(fmtTime(lStart(l)) + '–' + fmtTime(lEnd(l)) + ' ' + whoLabel(l) + ' (' + l.duration + ' min)')}">${ov.has(l.id) ? '⚠' : ''}${fmtTime(lStart(l))}<span class="n">–${fmtTime(lEnd(l))} ${esc(whoLabel(l, true))}</span></div>`).join('')}
         ${ls.length > 5 ? `<div class="small muted">+${ls.length - 5} więcej</div>` : ''}</div>`;
     }
@@ -1728,14 +1762,14 @@ VIEWS.kalendarz = () => {
     for (let i = 0; i < 7; i++){
       const day = addDays(a, i), k = dkey(day), ls = collapse(all.filter(l => l.start.startsWith(k))), t = totals(ls);
       const awd = awayOn(k);
-      body += `<div class="wcol ${k === tk ? 'today' : ''} ${awd ? 'away' : ''}"><div class="whead" data-act="calDay" data-date="${k}"><b>${DAY_SHORT[i]} ${fmtShort(day)}</b><small>${awd ? '🏖 ' + esc((AWAY_R[awd.reason] || 'Przerwa').split(' (')[0].toLowerCase()) : t.count ? lekcji(t.count) + ' · ' + fmtHours(t.min) : 'wolne'}</small></div>
+      body += `<div class="wcol ${k === tk ? 'today' : ''} ${awd ? 'away' : ''}"><div class="whead" data-act="calDay" data-date="${k}"><b>${DAY_SHORT[i]} ${fmtShort(day)}</b><small>${awd ? '🏖 ' + esc((AWAY_R[awd.reason] || 'Przerwa').split(' (')[0].toLowerCase()) : t.count ? lekcji(t.count) + ' · ' + fmtHours(t.min) : 'wolne'}</small>${holidayName(k) ? `<small class="holn">${esc(holidayMark(k))}</small>` : ''}</div>
         ${ls.map(l => { const grp = isGroup(l); return `<div class="wl st-${status(l)}" style="--sc:${lessonColor(l)}" data-act="openLesson" data-id="${l.id}"><b>${fmtTime(lStart(l))}–${fmtTime(lEnd(l))}</b><div class="nm">${esc(whoLabel(l, grp))}</div><div class="small">${l.duration} min ${ov.has(l.id) ? '· ⚠ nakłada się' : ''}</div><div style="margin-top:2px">${status(l) !== 'zaplanowana' ? stPill(l) + ' ' : ''}${grp ? '<span class="pill">grupowa</span>' : payPill(l)}</div></div>`; }).join('')}
         ${awd ? `<div class="addmini awaymini">🏖 przerwa</div>` : `<button class="addmini" data-act="newLesson" data-date="${k}">+ Dodaj</button>`}</div>`;
     }
     body += '</div>';
   } else {
-    const ls = lessonsBetween(a, b), ov = overlapSet(ls), awd = awayOn(dkey(a));
-    body = `${awd ? `<div class="banner info"><span>🏖 <b>${esc(AWAY_R[awd.reason] || 'Przerwa')}</b> – ${awayRange(awd)}${awd.note ? ' · ' + esc(awd.note) : ''}</span><button class="btn sm" data-act="awayEdit" data-id="${awd.id}">✎ Zmień</button></div>` : ''}<div class="card">${ls.length ? collapse(ls).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Brak lekcji tego dnia.</div>'}${awd ? "" : `<button class="btn" data-act="newLesson" data-date="${dkey(a)}">+ Dodaj lekcję tego dnia</button>`}</div>`;
+    const ls = lessonsBetween(a, b), ov = overlapSet(ls), awd = awayOn(dkey(a)), hn = holidayName(dkey(a));
+    body = `${hn ? `<div class="banner info"><span>${esc(holidayMark(dkey(a)))} – dzień ustawowo wolny od pracy${holidayOn(dkey(a)) ? '. Lekcje cykliczne w tym dniu są odwołane automatycznie.' : '.'}</span></div>` : ''}${awd ? `<div class="banner info"><span>🏖 <b>${esc(AWAY_R[awd.reason] || 'Przerwa')}</b> – ${awayRange(awd)}${awd.note ? ' · ' + esc(awd.note) : ''}</span><button class="btn sm" data-act="awayEdit" data-id="${awd.id}">✎ Zmień</button></div>` : ''}<div class="card">${ls.length ? collapse(ls).map(l => lessonRow(l, {prev: true, ov})).join('') : '<div class="empty">Brak lekcji tego dnia.</div>'}${awd ? "" : `<button class="btn" data-act="newLesson" data-date="${dkey(a)}">+ Dodaj lekcję tego dnia</button>`}</div>`;
   }
   const per = mode === 'miesiac' ? 'W tym miesiącu' : mode === 'tydzien' ? 'W tym tygodniu' : 'Tego dnia';
   return `<div class="caltool">
@@ -1871,6 +1905,7 @@ VIEWS.ustawienia = () => {
       <p class="hint">Logo widać w nagłówku aplikacji, na wydrukach (zestawienie, regulamin) i na stronie dla rodzica; zdjęcie – na stronie dla rodzica obok Twojego imienia. Obrazy są zmniejszane i zapisywane razem z Twoimi danymi (zaszyfrowane w Twoim Dropbox) – każdy korepetytor ma własne. Pliki JPG, PNG lub WebP.</p></div>
     ${contactCard()}
     ${availCard()}
+    ${holidayCard()}
     <div class="card sec"><h2>Regulamin zajęć</h2>
       ${S.terms ? `<p>📜 Regulamin jest gotowy (wersja z ${S.termsDate ? fmtDate(parseD(S.termsDate)) : '—'}). Zaakceptowało go ${db.students.filter(s => !s.archived && s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate)).length} z ${db.students.filter(s => !s.archived).length} uczniów.</p>` : '<p>Regulamin opisuje zasady zajęć: płatności, odwoływanie lekcji, odrabianie i ochronę danych (RODO). Aplikacja przygotuje wzór na podstawie Twoich ustawień.</p>'}
       <div class="btns"><button class="btn ${S.terms ? '' : 'primary'}" data-act="editTerms">${S.terms ? '✎ Edytuj regulamin' : 'Utwórz regulamin'}</button>${S.terms ? '<button class="btn" data-act="printTerms">🖨 Drukuj / PDF</button>' : ''}</div>
@@ -1992,7 +2027,7 @@ function afterRender(){
     [[E.qLimit0, y0], [E.qLimit1, y0 + 1]].forEach(([inp, y]) => { const v = parseNum(inp.value); if (inp.value.trim() === '') delete L[y]; else if (v != null && v > 0) L[y] = v; }); S.qLimits = L;
     save(); toast('Zapisano ustawienia'); render(); };
   if (ui.view !== 'ustawienia') availDraft = null;
-  availBind(); contactBind();
+  availBind(); contactBind(); holidayBind();
   const ls = $('#lockSet');
   if (ls) ls.elements.m.onchange = () => { db.settings.autoLockMin = Math.max(0, parseInt(ls.elements.m.value) || 0); save(); toast('Zapisano'); };
 }
@@ -2264,6 +2299,24 @@ function cancelMail(ls, o = {}){
 }
 /* ---- Godziny dostępności (wolne terminy w linku dla rodzica) ---- */
 let availDraft = null;
+function holidayCard(){
+  const H = db.settings.holidays, y = new Date().getFullYear(), today = todayKey();
+  const next = id => { for (const yy of [y, y + 1]) for (const [k, v] of holidaysOf(yy)) if (v === id && k >= today) return k; return null; };
+  return `<div class="card sec" id="holCard"><h2>🎉 Święta i dni wolne</h2>
+    <form class="form" id="holForm">
+      <label class="chk"><input type="checkbox" name="on" ${H.on ? 'checked' : ''}> Nie prowadzę zajęć w dni ustawowo wolne – lekcje cykliczne w te dni odwołuj automatycznie</label>
+      <div class="holist">${HOLI.map(([id, n]) => { const k = next(id); return `<label class="chk"><input type="checkbox" name="h_${id}" ${(H.work || []).includes(id) ? '' : 'checked'}> <span>${esc(n)} <span class="small muted">${k ? fmtDate(parseD(k)) : ''}</span></span></label>`; }).join('')}</div>
+      <p class="hint">Odznacz święto, w które jednak uczysz (np. Wigilia). Odwołana lekcja jest bezpłatna i nie trafia do „Do odrobienia”; rodzic widzi ją w swoim linku jako odwołaną z powodem. Dotyczy tylko lekcji cyklicznych od dziś – lekcję dodaną ręcznie w święto zostawiam bez zmian. Lekcję odwołaną przez święto możesz przywrócić w jej oknie (status „Automatycznie”).</p>
+      <button class="btn primary">Zapisz</button>
+    </form></div>`;
+}
+function holidayBind(){
+  const f = $('#holForm'); if (!f) return;
+  f.onsubmit = e => { e.preventDefault(); const E = f.elements;
+    db.settings.holidays = { on: E.on.checked, work: HOLI.map(([id]) => id).filter(id => !E['h_' + id].checked) };
+    const r = holidayApply(); save(); render();
+    toast(r.off || r.back ? `Zapisano. ${r.off ? 'Odwołane lekcje w święta: ' + r.off + '. ' : ''}${r.back ? 'Przywrócone lekcje: ' + r.back + '.' : ''}` : 'Zapisano ustawienia świąt'); };
+}
 function availCard(){
   const S = db.settings, V = S.avail;
   if (!availDraft) availDraft = JSON.parse(JSON.stringify(V.days || {}));
@@ -2732,7 +2785,7 @@ function openLessonDialog(id, preset = {}){
     $('#pkgRow', m).innerHTML = `<label>Rozliczenie z pakietu${cur && !l.pkgManual ? ' (teraz: ' + esc(cur.name) + ')' : ''}<select name="pkg"><option value="auto">Automatycznie (jeśli w pakiecie jest miejsce)</option><option value="none">Bez pakietu – płatna osobno</option>${pk.map(p => { const st = pkgStats(p); return `<option value="${p.id}">${esc(p.name)} (pozostało ${st.left} z ${p.count})</option>`; }).join('')}</select></label>`;
     $('#pkgRow select', m).value = pkgVal;
   };
-  const dayHint = () => { const v = E.date.value; $('#dayHint', m).textContent = v ? cap(fmtDateLong(parseD(v))) : ''; };
+  const dayHint = () => { const v = E.date.value; $('#dayHint', m).textContent = v ? cap(fmtDateLong(parseD(v))) + (holidayName(v) ? ' · ' + holidayMark(v) + ' – dzień wolny od pracy' : '') : ''; };
   const fillMk = () => {
     const sidv = E.studentId.value, prevSel = E.makeupOf ? E.makeupOf.value : null;
     const cr = creditsOf(sidv).filter(x => !l || x.id !== l.id);
@@ -3098,7 +3151,7 @@ function parentPayload(s, live){
   const sbl = subjList(s), multi = sbl.length > 1, sjIdx = l => multi ? Math.max(0, sbl.findIndex(x => x.id === subjOf(s, l.subjId).id)) : 0;
   return { v: 1, gen: lstr(now), teacher: S.teacherName || '', st: { name: s.name, col: subjColor(s.subject), subj: multi ? subjNames(s) : s.subject || '', lvl: s.level || '', meet: s.meet || '', drive: s.drive || '' }, gl,
     sb: multi ? sbl.map(x => { const k = sjLinks(s, x); return { n: x.subject, col: subjColor(x.subject), meet: k.meet, drive: k.drive }; }) : [],
-    ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { sj: sjIdx(l), gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cr: l.cancel && l.cancel.away ? l.cancel.reason : '', cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
+    ls: ls.map(l => { const mo = l.makeupOf && getLesson(l.makeupOf); return { sj: sjIdx(l), gl: isGroup(l) ? gIdx.get(groupKey(l)) || 0 : 0, s: l.start, d: l.duration, p: l.price, m: l.statusManual || 0, cb: l.cancel && l.cancel.by === 'ja' ? 1 : 0, cr: l.cancel && (l.cancel.away || l.cancel.holiday) ? l.cancel.reason : '', cp: l.cancel && l.cancel.paid ? 1 : 0, ap: l.absencePaid === false ? 0 : 1, pd: l.paid ? 1 : 0, pk: l.packageId && idx.get(l.packageId) || 0, g: isGroup(l) ? 1 : 0, mo: mo ? mo.start : 0, mk: makeupOpen(l) ? 1 : 0, t: l.notes.topic || '', h: l.notes.homework || '', o: l.notes.own || '' }; }),
     pk: pk.map(p => ({ i: idx.get(p.id), n: p.name, c: p.count, pd: p.paidDate || '', pu: db.lessons.filter(l => l.packageId === p.id && status(l) === 'odbyla' && !ls.includes(l)).length })),
     logo: live && isImgData(S.logo) ? S.logo : '', photo: live && isImgData(S.photo) ? S.photo : '',
     bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '',
@@ -3337,7 +3390,7 @@ function openGroupDialog(groupId, preset = {}){
     else for (const r of rows.values()){ const p = prevLesson(r.sid, curStart(), r.x ? r.x.id : null); if (!p) continue; const k = p.groupId || p.id; if (seen.has(k)) continue; seen.add(k); out.push(p); }
     $('#gPrev', m).innerHTML = out.slice(0, 3).map(p => `<div class="prev" style="margin:0 0 .6rem"><b>📝 Poprzednia lekcja – ${esc(whoLabel(p))} (${fmtDT(lStart(p))}):</b>${hasNotes(p) ? notesBlock(p.notes) : ' <span class="muted">brak notatek</span>'}</div>`).join('');
   };
-  const dayHint = () => { const v = E.date.value; $('#dayHint', m).textContent = v ? cap(fmtDateLong(parseD(v))) : ''; };
+  const dayHint = () => { const v = E.date.value; $('#dayHint', m).textContent = v ? cap(fmtDateLong(parseD(v))) + (holidayName(v) ? ' · ' + holidayMark(v) + ' – dzień wolny od pracy' : '') : ''; };
   const toggles = () => { if (isNew) $$('.rec', m).forEach(x => x.hidden = !E.recurring.checked); };
   fillPick(); fillRows(); fillPrev(); dayHint(); toggles();
   const picked = keepQ => { if (!keepQ) $('#gQ', m).value = ''; fillPick(); fillRows(); fillPrev(); $('#gQ', m).focus(); };
@@ -3498,7 +3551,7 @@ function loadSample(){
 
 /* ================= START APLIKACJI ================= */
 function startApp(){
-  extendAllSeries(); autoAssignAll(); save();
+  extendAllSeries(); holidayApply(); autoAssignAll(); save();
   route();
   setInterval(() => { if (!modalOpen() && ['start','kalendarz','uczen','podsumowanie'].includes(ui.view)) render(); }, 60000);
   let last = Date.now();
