@@ -508,7 +508,7 @@ legend{font-weight:700;padding:0 .3rem}
 #dbxSetup{flex-direction:column;justify-content:flex-start;overflow:auto;gap:1.5rem;padding:2rem 1rem}
 #dbxSetup > .lockbox{margin-top:auto}
 .about{max-width:720px;width:100%;margin-bottom:auto;color:var(--ink);font-size:.95rem;line-height:1.55}
-.about h2{font-size:1.2rem;margin:.5rem 0 .6rem}.about h3{font-size:1.02rem;margin:1.1rem 0 .35rem}
+.about h1{font-size:1.25rem;margin:.5rem 0 .6rem}.lockh{font-size:1.75rem;font-weight:700;margin:0 0 .6rem;line-height:1.2}.about h3{font-size:1.02rem;margin:1.1rem 0 .35rem}
 .about ul{margin:.2rem 0;padding-left:1.2rem}.about li{margin:.2rem 0}.about p{margin:.4rem 0}
 .lock input{width:100%;padding:.6rem;border:1px solid var(--line2);border-radius:8px;margin:.5rem 0}
 /* pomoc: dymek „?” i okno z instrukcją (README.md) */
@@ -594,7 +594,7 @@ legend{font-weight:700;padding:0 .3rem}
 
 <div id="lock" class="lock" hidden>
   <form id="lockForm" autocomplete="off">
-    <h1>🔒 Korepetycje</h1>
+    <div class="lockh">🔒 Korepetycje</div>
     <p class="muted">Dane są chronione hasłem. Wpisz hasło, aby je odblokować.</p>
     <input type="password" id="lockPw" placeholder="Hasło" autocomplete="current-password">
     <label class="small" id="lockRememberRow" hidden style="display:flex;gap:.4rem;align-items:center;margin:.2rem 0 .4rem"><input type="checkbox" id="lockRemember" style="width:auto;margin:0"> Zapamiętaj hasło na tym urządzeniu (tylko na własnym telefonie lub komputerze)</label>
@@ -610,7 +610,7 @@ legend{font-weight:700;padding:0 .3rem}
 
 <div id="dbxSetup" class="lock" hidden><div class="lockbox" id="dbxSetupBody" style="max-width:460px"></div>
 <section id="about" class="about" aria-labelledby="aboutH">
-  <h2 id="aboutH">Darmowy program dla korepetytorów – kalendarz lekcji, uczniowie i płatności w jednym miejscu</h2>
+  <h1 id="aboutH">Darmowy program dla korepetytorów – kalendarz lekcji, uczniowie i płatności w jednym miejscu</h1>
   <p>Korepetycje to darmowa aplikacja dla korepetytorów i nauczycieli prywatnych. Działa w przeglądarce na komputerze i telefonie – można ją też dodać do ekranu głównego jak zwykłą aplikację. Zastępuje arkusz kalkulacyjny, papierowy kalendarz i notatki w telefonie. Nie ma abonamentu, reklam ani limitu uczniów.</p>
   <h3>Dlaczego ten program?</h3>
   <ul>
@@ -634,8 +634,8 @@ legend{font-weight:700;padding:0 .3rem}
 
 <div id="connect" class="lock" hidden>
   <form onsubmit="return false">
-    <h1>📚 Korepetycje</h1>
-    <p>Twoje dane są w pliku <b id="cName"></b>. Kliknij przycisk poniżej, a gdy przeglądarka zapyta o dostęp do pliku, wybierz <b>„Zezwól”</b> (lub „Edytuj plik”).</p>
+    <div class="lockh">📚 Korepetycje</div>
+    <p id="cTxt"></p>
     <div class="err" id="cErr"></div>
     <button class="btn primary" type="button" id="cOpen" style="width:100%;justify-content:center">Otwórz moje dane</button>
     <details style="margin-top:1rem">
@@ -1385,7 +1385,7 @@ function dbxScreen(html){
 function dbxSetup(err){
   const key = dbxKey();
   const b = dbxScreen(`
-    <h1>📚 Korepetycje</h1>
+    <div class="lockh">📚 Korepetycje</div>
     ${err ? `<div class="banner warnb"><span>⚠ ${esc(err)}</span></div>` : ''}
     ${key ? `
       <p><b>Połącz to urządzenie ze swoim kontem Dropbox</b> (robisz to raz na każdym urządzeniu):</p>
@@ -1529,7 +1529,7 @@ function startDemo(saved){
   startApp();
 }
 async function dbxFirstRun(){
-  const b = dbxScreen(`<h1>📚 Korepetycje</h1><p>✅ Połączono z Dropbox. W Dropbox nie ma jeszcze danych aplikacji.</p><p><b>Jak chcesz zacząć?</b></p>
+  const b = dbxScreen(`<div class="lockh">📚 Korepetycje</div><p>✅ Połączono z Dropbox. W Dropbox nie ma jeszcze danych aplikacji.</p><p><b>Jak chcesz zacząć?</b></p>
     <div class="btns" style="flex-direction:column">
       <button class="btn primary" type="button" data-c="sample" style="justify-content:center;white-space:normal;text-align:center">Z przykładowymi danymi (do wypróbowania)</button>
       <button class="btn" type="button" data-c="empty" style="justify-content:center;white-space:normal;text-align:center">Od pustej aplikacji</button>
@@ -1637,7 +1637,7 @@ async function openFromHandle(h){
   else done(obj.data || obj, null, null);
 }
 function showConnect(h, err){
-  $('#connect').hidden = false; $('#cName').textContent = h.name; $('#cErr').textContent = err || '';
+  $('#connect').hidden = false; $('#cTxt').innerHTML = `Twoje dane są w pliku <b>${esc(h.name)}</b>. Kliknij przycisk poniżej, a gdy przeglądarka zapyta o dostęp do pliku, wybierz <b>„Zezwól”</b> (lub „Edytuj plik”).`; $('#cErr').textContent = err || '';
   $('#cOpen').onclick = async () => {
     try { if ((await h.requestPermission({mode: 'readwrite'})) !== 'granted'){ $('#cErr').textContent = 'Bez zgody przeglądarki nie da się otworzyć danych. Kliknij ponownie i wybierz „Zezwól”.'; return; } }
     catch (e) { $('#cErr').textContent = 'Nie udało się uzyskać dostępu do pliku: ' + (e.message || e); return; }
