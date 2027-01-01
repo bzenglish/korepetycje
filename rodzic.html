@@ -64,6 +64,9 @@ details summary{cursor:pointer;font-weight:600}
 .pick{margin-top:.8rem;padding:.8rem;border-radius:10px;background:#f5f3ff;border:1px solid #c7d2fe}
 .pick label{display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0;font-size:.9rem}
 .pick input[type=checkbox]{width:18px;height:18px;margin-top:.1rem;flex:none}
+.lb.wa{background:#e7f8ee;border-color:#86d9a8;color:#0b6b33}
+.lb.ms{background:#eaf2ff;border-color:#a9c7fb;color:#0b57d0}
+.ctln{display:inline-block;margin-top:.35rem;font-size:.85rem;font-weight:600;color:var(--brand);text-decoration:none}
 .linkbtn{background:none;border:0;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;padding:.4rem 0}
 footer{max-width:760px;margin:0 auto;padding:0 1rem 2rem;font-size:.8rem;color:var(--muted)}
 </style>
@@ -196,8 +199,29 @@ function show(d, snap){
       <div class="${l.st === 'odwolana' ? 'strike' : ''}"><b>${esc(cap(fLong(l.at)))}</b></div>
       <div><span class="pill ${l.st === 'odwolana' || l.st === 'nieobecnosc' ? 'p-warn' : ''}">${STATUS[l.st]}${l.st === 'odwolana' && l.cb ? (l.cr ? ' – ' + esc(l.cr) : ' przez osobę prowadzącą') : ''}</span>${payPill(l)}${l.pay !== 'free' && l.pay !== 'pakiet' ? `<span class="pill">${money(l.p)}</span>` : ''}${extra(l)}</div>
       ${!notes && (l.st === 'zaplanowana' || l.st === 'trwa') && okUrl(lessonLinks(l).meet) ? `<div style="margin-top:.35rem">${lnk({meet: lessonLinks(l).meet}, true)}</div>` : ''}
+      ${!notes && l.st === 'zaplanowana' && lessonMsg(l) ? `<a class="ctln" href="${esc(lessonMsg(l))}"${/^https:/.test(lessonMsg(l)) ? ' target="_blank" rel="noopener noreferrer"' : ''}>💬 Napisz w sprawie tej lekcji</a>` : ''}
       ${notes && l.t ? `<div class="note"><b>Co robiliśmy:</b> ${esc(l.t)}</div>` : ''}${notes && l.h ? `<div class="note"><b>Praca domowa:</b> ${esc(l.h)}</div>` : ''}${notes && l.o ? `<div class="note"><b>Uwaga:</b> ${esc(l.o)}</div>` : ''}
     </div></div>`;
+  // kontakt z osobą prowadzącą: d.ct = {ph, w, s, t, sg, e, m, tg, ig, h}
+  const ct = d.ct && typeof d.ct === 'object' ? d.ct : {};
+  const ph = /^\d{10,15}$/.test(ct.ph || '') ? ct.ph : '', hd = v => /^[A-Za-z0-9._-]{2,64}$/.test(v || '') ? v : '';
+  const cEmail = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(ct.e || '') ? ct.e : '';
+  const hello = extra => 'Dzień dobry, piszę w sprawie ' + (extra ? 'lekcji: ' + extra : 'zajęć') + (d.st.name ? ' (uczeń: ' + d.st.name + ')' : '') + '.\n\n';
+  const waUrl = txt => 'https://wa.me/' + ph + '?text=' + encodeURIComponent(txt);
+  const smsUrl = txt => 'sms:+' + ph + '?&body=' + encodeURIComponent(txt);
+  const mailUrl = (txt, subj) => 'mailto:' + encodeURIComponent(cEmail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(txt);
+  const ctBtns = [];
+  if (ph && ct.w) ctBtns.push(`<a class="lb wa" href="${esc(waUrl(hello()))}" target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>`);
+  if (ph && ct.s) ctBtns.push(`<a class="lb" href="${esc(smsUrl(hello()))}">✉️ SMS</a>`);
+  if (ph && ct.t) ctBtns.push(`<a class="lb" href="tel:+${ph}">📞 Zadzwoń</a>`);
+  if (hd(ct.m)) ctBtns.push(`<a class="lb ms" href="https://m.me/${esc(hd(ct.m))}" target="_blank" rel="noopener noreferrer">💬 Messenger</a>`);
+  if (ph && ct.sg) ctBtns.push(`<a class="lb" href="https://signal.me/#p/+${ph}" target="_blank" rel="noopener noreferrer">🔵 Signal</a>`);
+  if (hd(ct.tg)) ctBtns.push(`<a class="lb" href="https://t.me/${esc(hd(ct.tg))}" target="_blank" rel="noopener noreferrer">✈️ Telegram</a>`);
+  if (hd(ct.ig)) ctBtns.push(`<a class="lb" href="https://ig.me/m/${esc(hd(ct.ig))}" target="_blank" rel="noopener noreferrer">📷 Instagram</a>`);
+  if (cEmail) ctBtns.push(`<a class="lb" href="${esc(mailUrl(hello(), 'Zajęcia – ' + (d.st.name || '')))}">✉ E-mail</a>`);
+  // „Napisz w sprawie tej lekcji” – najwygodniejszym kanałem z gotową treścią
+  const lessonMsg = l => { const x = fLong(l.at) + ', godz. ' + fTime(l.at), txt = hello(x);
+    if (ph && ct.w) return waUrl(txt); if (ph && ct.s) return smsUrl(txt); if (cEmail) return mailUrl(txt, 'Lekcja ' + fDate(l.at) + ' ' + fTime(l.at) + ' – ' + (d.st.name || '')); return ''; };
   const lastHw = past.find(l => l.h && l.st === 'odbyla');
   const pk = (d.pk || []).map(p => { const used = p.pu + ls.filter(l => l.pk === p.i && l.st === 'odbyla').length; return Object.assign({}, p, {used, left: p.c - used}); });
   let h = '';
@@ -219,10 +243,11 @@ function show(d, snap){
     ${okUrl(d.st.drive) || grpL.some(k => okUrl(k.drive)) ? '<p class="small muted" style="margin:.6rem 0 0">Jeśli folder się nie otwiera, poproś osobę prowadzącą o udostępnienie go w Google Drive.</p>' : ''}</div>`;
   h += `<div class="card"><h2>📅 Najbliższe zajęcia</h2>${upcoming.length ? upcoming.slice(0, 8).map(l => row(l, false)).join('') : '<p class="muted">Brak zaplanowanych zajęć.</p>'}
     ${cancelledFuture.length ? `<p class="small muted" style="margin-top:.6rem">Odwołane: ${cancelledFuture.map(l => esc(fDate(l.at) + ' ' + fTime(l.at))).join(', ')}</p>` : ''}</div>`;
+  if (ctBtns.length) h += `<div class="card" id="ctCard"><h2>💬 Kontakt z osobą prowadzącą</h2><div class="links">${ctBtns.join('')}</div>${ct.h ? `<p class="small muted" style="margin:.6rem 0 0">🕘 Odpowiadam: ${esc(ct.h)}</p>` : ''}</div>`;
   // dni przerwy (urlop, choroba) nigdy nie pokazują terminów – także gdy dane są sprzed dodania przerwy
   const awR = (d.aw || []).filter(a => okD(a.f) && okD(a.t));
   const inAway = t => { const k = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return awR.some(a => k >= a.f && k <= a.t); };
-  const fsl = snap || !d.te ? [] : (d.fs || []).filter(s => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)).map(parseL).filter(t => t > now && !inAway(t));
+  const fsl = snap || !(d.te || (ph && ct.w)) ? [] : (d.fs || []).filter(s => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)).map(parseL).filter(t => t > now && !inAway(t));
   if (fsl.length){
     // wolne godziny + własne lekcje dziecka (zajęć innych uczniów strona nie zna)
     const last = fsl.reduce((a, t) => t > a ? t : a, fsl[0]), horizon = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
@@ -246,9 +271,9 @@ function show(d, snap){
   if (d.terms) h += `<div class="card"><details><summary>📜 Regulamin zajęć${d.td ? ' (wersja z ' + esc(fDate(parseD(d.td))) + ')' : ''}</summary><div class="terms">${esc(d.terms)}</div></details></div>`;
   if (!snap) h += `<p class="small muted">Dane z dnia ${esc(fDate(parseL(d.gen)))}, ${esc(fTime(parseL(d.gen)))}. Strona pokazuje zawsze najnowszą wersję – odśwież ją, aby zobaczyć zmiany.</p>`;
   $('#app').innerHTML = h;
-  if (fsl.length) bindSlots(d);
+  if (fsl.length) bindSlots(d, ph && ct.w ? waUrl : null);
 }
-function bindSlots(d){
+function bindSlots(d, waUrl){
   const card = $('#freeCard'), pick = $('#fPick'), more = $('#fMore');
   if (more) more.onclick = () => { card.querySelectorAll('[data-more]').forEach(x => x.hidden = false); more.remove(); };
   card.querySelectorAll('button.slot[data-t]').forEach(b => b.onclick = () => {
@@ -258,12 +283,13 @@ function bindSlots(d){
     pick.hidden = false;
     pick.innerHTML = `<div>Wybrany termin: <b>${esc(when)}</b></div>
       <label><input type="checkbox" id="fWeekly"> Na stałe – co tydzień ${esc(t.toLocaleDateString('pl-PL', {weekday: 'long'}))} o ${esc(fTime(t))}</label>
-      <a class="lb meet" id="fSend" href="#">✉ Poproś o ten termin</a>
-      <div class="small muted" style="margin-top:.5rem">Otworzy się gotowy e-mail do osoby prowadzącej. Jeśli nic się nie otworzy, napisz na adres: <b>${esc(d.te)}</b>.</div>`;
+      <div class="links">${d.te ? '<a class="lb meet" id="fSend" href="#">✉ Poproś e-mailem</a>' : ''}${waUrl ? '<a class="lb wa" id="fWa" href="#" target="_blank" rel="noopener noreferrer">💬 Poproś przez WhatsApp</a>' : ''}</div>
+      <div class="small muted" style="margin-top:.5rem">Otworzy się gotowa wiadomość do osoby prowadzącej – wystarczy ją wysłać.${d.te ? ` Jeśli nic się nie otworzy, napisz na adres: <b>${esc(d.te)}</b>.` : ''}</div>`;
     const mk = () => {
       const weekly = $('#fWeekly').checked;
       const body = `Dzień dobry,\n\nproszę o ${weekly ? 'stały termin zajęć – co tydzień' : 'lekcję w terminie'}:\n${when}${weekly ? '\n(od ' + fDate(t) + ')' : ''}\n\nUczeń: ${d.st.name}\n\nProszę o potwierdzenie, czy ten termin jest możliwy.\n\nPozdrawiam`;
-      $('#fSend').href = 'mailto:' + encodeURIComponent(d.te).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Prośba o termin zajęć – ' + d.st.name + ', ' + fDate(t) + ' ' + fTime(t)) + '&body=' + encodeURIComponent(body);
+      if (waUrl) $('#fWa').href = waUrl(body.replace(/\n\nPozdrawiam$/, ''));
+      if (d.te) $('#fSend').href = 'mailto:' + encodeURIComponent(d.te).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Prośba o termin zajęć – ' + d.st.name + ', ' + fDate(t) + ' ' + fTime(t)) + '&body=' + encodeURIComponent(body);
     };
     $('#fWeekly').onchange = mk; mk();
     pick.scrollIntoView({block: 'nearest', behavior: 'smooth'});

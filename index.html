@@ -497,6 +497,7 @@ legend{font-weight:700;padding:0 .3rem}
 .tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;border-radius:50%;background:var(--brand);color:#fff;font-size:.75rem;font-weight:700;border:0;cursor:pointer;vertical-align:middle;margin-left:.3rem;padding:0}
 .tip::after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);width:min(280px,80vw);background:#111827;color:#fff;font-weight:400;font-size:.8rem;line-height:1.35;text-align:left;padding:.55rem .7rem;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:0;visibility:hidden;transition:opacity .15s;z-index:5;white-space:normal}
 .tip:hover::after,.tip:focus::after{opacity:1;visibility:visible}
+.ctchk{display:flex;flex-wrap:wrap;gap:.2rem 1.2rem;margin:-.2rem 0 .4rem}
 .demobox{margin-top:1rem;padding-top:.9rem;border-top:1px solid var(--line)}
 .helplink{display:flex;align-items:center;gap:.5rem;width:100%;margin-top:.8rem;padding:.6rem .8rem;border:1px dashed var(--brand3);border-radius:10px;background:var(--brand2);color:var(--brandInk);font:inherit;font-size:.9rem;text-align:left;cursor:pointer}
 .helplink:hover{background:var(--brand2)}
@@ -649,7 +650,7 @@ const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), show
 
 function emptyDb(){
   return { version: 1,
-    settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, logo: '', photo: '', theme: '', style: '', parentTrash: [], groupLinks: {}, subjectColors: {}, avail: { on: false, days: {}, weeks: 3, notice: 24, step: 30, gap: 0 }, away: [] },
+    settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, logo: '', photo: '', theme: '', style: '', parentTrash: [], groupLinks: {}, subjectColors: {}, avail: { on: false, days: {}, weeks: 3, notice: 24, step: 30, gap: 0 }, away: [], contact: { phone: '', wa: false, sms: false, tel: false, signal: false, email: false, msgr: '', tg: '', ig: '', hours: '' } },
     students: [], lessons: [], series: [], packages: [] };
 }
 function migrate(o){
@@ -658,6 +659,7 @@ function migrate(o){
   o.settings = Object.assign(emptyDb().settings, o.settings || {});
   o.settings.avail = Object.assign(emptyDb().settings.avail, o.settings.avail || {});
   if (!Array.isArray(o.settings.away)) o.settings.away = [];
+  o.settings.contact = Object.assign(emptyDb().settings.contact, o.settings.contact || {});
   for (const k of ['students','lessons','series','packages']) if (!Array.isArray(o[k])) o[k] = [];
   for (const l of o.lessons){ if (!l.notes) l.notes = {topic:'', homework:'', plan:''}; if (!l.history) l.history = []; }
   return o;
@@ -1805,6 +1807,7 @@ VIEWS.ustawienia = () => {
         <button class="btn primary">Zapisz ustawienia</button>
       </form></div>
     ${availCard()}
+    ${contactCard()}
     <div class="card sec"><h2>Wygląd</h2>
       <h3 style="margin-top:0">Styl</h3>
       <div class="themes">${STYLES.map(t => `<button type="button" class="thm ${(S.style || 'nowoczesny') === t.id ? 'on' : ''}" data-act="setStyle" data-t="${t.id}" aria-pressed="${(S.style || 'nowoczesny') === t.id}" title="${esc(t.desc)}"><span class="spv" style="${sq(t.pv.wrap)}"><span class="c" style="font-family:${sq(t.pv.font)};border-radius:${t.pv.r};${sq(t.pv.card)}">${esc(t.txt || 'Aa')}<span class="b" style="border-radius:${t.pv.br};${sq(t.pv.btn)}"></span></span></span><span class="small">${t.name}</span></button>`).join('')}</div>
@@ -1920,7 +1923,7 @@ function afterRender(){
     [[E.qLimit0, y0], [E.qLimit1, y0 + 1]].forEach(([inp, y]) => { const v = parseNum(inp.value); if (inp.value.trim() === '') delete L[y]; else if (v != null && v > 0) L[y] = v; }); S.qLimits = L;
     save(); toast('Zapisano ustawienia'); render(); };
   if (ui.view !== 'ustawienia') availDraft = null;
-  availBind();
+  availBind(); contactBind();
   const ls = $('#lockSet');
   if (ls) ls.elements.m.onchange = () => { db.settings.autoLockMin = Math.max(0, parseInt(ls.elements.m.value) || 0); save(); toast('Zapisano'); };
 }
@@ -2201,8 +2204,8 @@ function availCard(){
       <div class="avdays">${DAY_NAMES.map((dn, i) => { const w = availDraft[i] || []; return `<div class="avday"><b>${cap(dn)}</b><div class="avw">${w.length ? w.map(([a, b], j) => `<span class="avwin"><input type="time" data-d="${i}" data-j="${j}" data-k="0" value="${a}" step="900" aria-label="${dn} od"> – <input type="time" data-d="${i}" data-j="${j}" data-k="1" value="${b}" step="900" aria-label="${dn} do"><button type="button" class="btn sm" data-avdel="${i}:${j}" aria-label="Usuń godziny">✕</button></span>`).join('') : '<span class="muted small">nie pracuję</span>'}<button type="button" class="btn sm" data-avadd="${i}">+ godziny</button></div></div>`; }).join('')}</div>
       <div class="row2"><label>Pokazuj terminy na${sel('weeks', V.weeks, [[1, '1 tydzień'], [2, '2 tygodnie'], [3, '3 tygodnie'], [4, '4 tygodnie'], [6, '6 tygodni'], [8, '8 tygodni']])}</label><label>Najwcześniej za${sel('notice', V.notice, [[2, '2 godziny'], [12, '12 godzin'], [24, '1 dzień'], [48, '2 dni'], [72, '3 dni'], [168, 'tydzień']])}</label></div>
       <div class="row2"><label>Lekcja może zaczynać się co${sel('step', V.step, [[15, '15 min'], [30, '30 min'], [60, '60 min']])}</label><label>Przerwa między lekcjami${sel('gap', V.gap, [[0, 'bez przerwy'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min']])}</label></div>
-      ${!S.teacherEmail ? '<p class="warn small">⚠ Wpisz wyżej „Twój e-mail” – bez niego rodzic nie wyśle prośby, więc terminy się nie pokażą.</p>' : ''}
-      <p class="hint">Rodzic widzi tylko wolne godziny – bez nazwisk i szczegółów innych lekcji. Zajęte terminy, dni przerw (🏖) i lekcje odwołane są uwzględniane automatycznie. Długość lekcji = domyślny czas ucznia. Prośba przychodzi zwykłym e-mailem – nic nie zapisuje się samo, lekcję dodajesz dopiero po potwierdzeniu.${V.on ? ` Teraz wolnych terminów 60-min: <b>${prev}</b>.` : ''}</p>
+      ${!S.teacherEmail && !((contactPayload() || {}).w && (contactPayload() || {}).ph) ? '<p class="warn small">⚠ Wpisz wyżej „Twój e-mail” albo włącz WhatsApp w karcie „Kontakt dla rodziców” – bez tego rodzic nie wyśle prośby, więc terminy się nie pokażą.</p>' : ''}
+      <p class="hint">Rodzic widzi tylko wolne godziny – bez nazwisk i szczegółów innych lekcji. Zajęte terminy, dni przerw (🏖) i lekcje odwołane są uwzględniane automatycznie. Długość lekcji = domyślny czas ucznia. Prośba przychodzi zwykłym e-mailem (albo na WhatsApp, jeśli włączysz go w „Kontakt dla rodziców”) – nic nie zapisuje się samo, lekcję dodajesz dopiero po potwierdzeniu.${V.on ? ` Teraz wolnych terminów 60-min: <b>${prev}</b>.` : ''}</p>
       <button class="btn primary">Zapisz godziny</button>
     </form></div>`;
 }
@@ -2227,6 +2230,52 @@ function availBind(){
     if (on && !Object.keys(days).length){ alert('Dodaj godziny przynajmniej w jednym dniu (przycisk „+ godziny”).'); return; }
     db.settings.avail = { on, days, weeks: +E.weeks.value, notice: +E.notice.value, step: +E.step.value, gap: +E.gap.value };
     availDraft = null; save(); render(); toast(on ? 'Zapisano – rodzice zobaczą wolne terminy' : 'Zapisano godziny');
+  };
+}
+/* ---- Kontakt rodzica z osobą prowadzącą (przyciski w linku dla rodzica) ---- */
+function phoneNorm(v){ // → cyfry z numerem kierunkowym, np. 48500100200; '' = puste; null = błędny
+  let t = String(v || '').trim(); if (!t) return '';
+  t = t.replace(/\(.*?\)/g, ''); const plus = /^\s*(\+|00)/.test(t); let d = t.replace(/\D/g, '');
+  if (!plus && d.length === 9) d = '48' + d; else if (t.trim().startsWith('00')) d = d.slice(2);
+  return /^\d{10,15}$/.test(d) ? d : null;
+}
+const phoneFmt = d => d ? '+' + (d.startsWith('48') && d.length === 11 ? '48 ' + d.slice(2).replace(/(\d{3})(?=\d)/g, '$1 ') : d) : '';
+function handleNorm(v){ // nazwa profilu z linku albo z @nazwa; '' = puste; null = błędna
+  let t = String(v || '').trim(); if (!t) return '';
+  const id = t.match(/profile\.php\?id=(\d+)/); if (id) return id[1];
+  t = t.replace(/^https?:\/\//i, '').replace(/^(www\.|m\.|web\.)/i, '').replace(/^(facebook\.com|fb\.com|m\.me|messenger\.com\/t|t\.me|telegram\.me|instagram\.com|ig\.me\/m)\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
+  return /^[A-Za-z0-9._-]{2,64}$/.test(t) ? t : null;
+}
+function contactPayload(){
+  const C = db.settings.contact || {}, S = db.settings, ph = phoneNorm(C.phone) || '';
+  const o = { ph: ph && (C.wa || C.sms || C.tel || C.signal) ? ph : '', w: C.wa ? 1 : 0, s: C.sms ? 1 : 0, t: C.tel ? 1 : 0, sg: C.signal ? 1 : 0,
+    e: C.email && S.teacherEmail ? S.teacherEmail : '', m: handleNorm(C.msgr) || '', tg: handleNorm(C.tg) || '', ig: handleNorm(C.ig) || '', h: (C.hours || '').trim() };
+  return o.ph || o.e || o.m || o.tg || o.ig ? o : null;
+}
+function contactCard(){
+  const C = db.settings.contact || {}, S = db.settings, ck = (n, l) => `<label class="chk"><input type="checkbox" name="${n}" ${C[n] ? 'checked' : ''}> ${l}</label>`;
+  const p = contactPayload(), list = p ? [p.ph && p.w && 'WhatsApp', p.ph && p.s && 'SMS', p.ph && p.t && 'Zadzwoń', p.ph && p.sg && 'Signal', p.m && 'Messenger', p.tg && 'Telegram', p.ig && 'Instagram', p.e && 'E-mail'].filter(Boolean) : [];
+  return `<div class="card sec" id="contactCard"><h2>Kontakt dla rodziców</h2>
+    <p class="small">Przyciski, którymi rodzic napisze albo zadzwoni do Ciebie prosto z linku dla rodzica. Każdy sposób włączasz osobno – pokaże się tylko to, co zaznaczysz lub wpiszesz.</p>
+    <form class="form" id="contactForm">
+      <div class="row"><label>Numer telefonu<input name="phone" inputmode="tel" autocomplete="off" placeholder="np. 500 100 200" value="${esc(C.phone || '')}"></label></div>
+      <div class="ctchk">${ck('wa', '💬 WhatsApp')}${ck('sms', '✉️ SMS')}${ck('tel', '📞 Zadzwoń')}${ck('signal', '🔵 Signal')}</div>
+      ${ck('email', '✉ E-mail – adres z pola „Twój e-mail” powyżej')}${C.email && !S.teacherEmail ? '<p class="warn small">⚠ Wpisz wyżej „Twój e-mail”, inaczej przycisk e-mail się nie pokaże.</p>' : ''}
+      <div class="row2"><label>Messenger – nazwa profilu lub link<input name="msgr" autocomplete="off" placeholder="np. facebook.com/twoja.nazwa" value="${esc(C.msgr || '')}"></label><label>Telegram – nazwa użytkownika<input name="tg" autocomplete="off" placeholder="np. @twojanazwa" value="${esc(C.tg || '')}"></label></div>
+      <div class="row2"><label>Instagram – nazwa profilu<input name="ig" autocomplete="off" placeholder="np. @twojanazwa" value="${esc(C.ig || '')}"></label><label>Kiedy odpisujesz (opcjonalnie)<input name="hours" maxlength="80" placeholder="np. pon–pt 9:00–19:00" value="${esc(C.hours || '')}"></label></div>
+      <p class="hint">${list.length ? 'Rodzic zobaczy: <b>' + list.join(' · ') + '</b>. ' : 'Teraz rodzic nie widzi żadnego przycisku kontaktu. '}WhatsApp i SMS otwierają się z gotowym początkiem wiadomości (imię i nazwisko ucznia). Messenger, Telegram i Instagram otwierają samą rozmowę. Numer i profile widzi każdy, kto ma link dla rodzica.</p>
+      <button class="btn primary">Zapisz kontakt</button>
+    </form></div>`;
+}
+function contactBind(){
+  const f = $('#contactForm'); if (!f) return;
+  f.onsubmit = e => { e.preventDefault(); const E = f.elements;
+    const ph = phoneNorm(E.phone.value), usePh = E.wa.checked || E.sms.checked || E.tel.checked || E.signal.checked;
+    if (ph === null){ alert('Numer telefonu wygląda na nieprawidłowy. Wpisz 9 cyfr, np. 500 100 200, albo numer z kierunkowym, np. +44 7700 900123.'); E.phone.focus(); return; }
+    if (usePh && !ph){ alert('Zaznaczono WhatsApp, SMS, telefon lub Signal – wpisz numer telefonu.'); E.phone.focus(); return; }
+    for (const [k, n] of [['msgr', 'Messenger'], ['tg', 'Telegram'], ['ig', 'Instagram']]) if (handleNorm(E[k].value) === null){ alert(n + ': wpisz samą nazwę profilu (np. twoja.nazwa) albo skopiuj link do profilu.'); E[k].focus(); return; }
+    db.settings.contact = { phone: E.phone.value.trim(), wa: E.wa.checked, sms: E.sms.checked, tel: E.tel.checked, signal: E.signal.checked, email: E.email.checked, msgr: E.msgr.value.trim(), tg: E.tg.value.trim(), ig: E.ig.value.trim(), hours: E.hours.value.trim() };
+    save(); render(); toast(contactPayload() ? 'Zapisano – rodzice zobaczą przyciski kontaktu' : 'Zapisano');
   };
 }
 A.planMakeup = d => { const o = getLesson(d.id); if (o) openLessonDialog(null, {studentId: o.studentId, makeupOf: o.id, subjId: o.subjId || ''}); };
@@ -2984,7 +3033,8 @@ function parentPayload(s, live){
     bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '',
     ta: s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate) ? 1 : 0, te: live ? (S.teacherEmail || '') : '',
     aw: awayAll().filter(a => a.to >= dkey(now)).map(a => ({ f: a.from, t: a.to, r: a.reason, n: a.note || '' })),
-    fs: live && S.teacherEmail ? freeSlots(s.duration) : [], fd: +s.duration || 60 };
+    ct: contactPayload(),
+    fs: live && (S.teacherEmail || (contactPayload() || {}).w && (contactPayload() || {}).ph) ? freeSlots(s.duration) : [], fd: +s.duration || 60 };
 }
 const parentBase = () => new URL('rodzic.html', location.href.split('#')[0]).href;
 const parentUrl = pl => parentBase() + '#f=' + pl.f + (pl.r ? '&r=' + encodeURIComponent(pl.r) : '') + '&k=' + pl.k;
