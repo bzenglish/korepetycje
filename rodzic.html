@@ -184,7 +184,9 @@ let accMem = null; // gdy przeglądarka nie pozwala zapisywać (np. tryb prywatn
 const tKey = () => 'kor.regulamin.' + (new URLSearchParams(location.hash.slice(1)).get('k') || '').slice(0, 12);
 function getAcc(){ try { return JSON.parse(localStorage.getItem(tKey())) || accMem; } catch { return accMem; } }
 function setAcc(v){ accMem = v; try { localStorage.setItem(tKey(), JSON.stringify(v)); } catch {} }
-const tdLabel = d => d.td ? ' (wersja z ' + fDate(parseD(d.td)) + ')' : '';
+// wersja regulaminu: „RRRR-MM-DD” (starsze) albo „RRRR-MM-DDTGG:MM:SS”
+const verLbl = v => fDate(parseD(String(v).slice(0, 10))) + (String(v).length > 10 ? ', godz. ' + String(v).slice(11, 16) : '');
+const tdLabel = d => d.td ? ' (wersja z ' + verLbl(d.td) + ')' : '';
 // porównanie akapitów dwóch wersji regulaminu (najdłuższy wspólny podciąg wierszy)
 function tDiff(a, b){
   const A = String(a || '').split('\n').map(x => x.trim()).filter(Boolean), B = String(b || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -212,8 +214,8 @@ function termsChanges(d, base){
   const notes = th.filter(x => x.d > base && x.n).map(x => [x.d, x.n]).concat(d.tn ? [[d.td, d.tn]] : []);
   const old = th.filter(x => x.d <= base).pop(), diff = old && old.t ? tDiff(old.t, d.terms) : '';
   if (!notes.length && !diff) return '';
-  return `<div class="tchg"><b>🔎 Co się zmieniło od wersji z ${esc(fDate(parseD(base)))}, którą zaakceptowano</b>
-    ${notes.length ? `<ul>${notes.map(([dd, n]) => `<li><b>${esc(fDate(parseD(dd)))}:</b> <span style="white-space:pre-line">${esc(n)}</span></li>`).join('')}</ul>` : ''}
+  return `<div class="tchg"><b>🔎 Co się zmieniło od wersji z ${esc(verLbl(base))}, którą zaakceptowano</b>
+    ${notes.length ? `<ul>${notes.map(([dd, n]) => `<li><b>${esc(verLbl(dd))}:</b> <span style="white-space:pre-line">${esc(n)}</span></li>`).join('')}</ul>` : ''}
     ${diff ? `<div class="small muted" style="margin-top:.3rem">Zmienione punkty – <del style="background:#fee2e2;padding:0 .2rem">usunięte</del>, <ins style="background:#dcfce7;text-decoration:none;padding:0 .2rem">nowe</ins>:</div><div class="tdiff">${diff}</div>` : ''}</div>`;
 }
 function termsGate(d, snap, acc){
@@ -364,7 +366,7 @@ function show(d, snap){
     ${pk.length ? pk.map(p => `<div style="margin-top:.7rem"><b>${esc(p.n)}</b>${p.pd ? ` <span class="small muted">(wpłata ${esc(fDate(parseD(p.pd)))})</span>` : ''}<div class="bar"><i style="width:${Math.min(100, Math.max(0, p.used / p.c * 100))}%"></i></div><div class="small">Wykorzystano ${p.used} z ${p.c}, zostało <b>${Math.max(0, p.left)}</b></div></div>`).join('') : ''}
     ${credits ? `<p class="small" style="margin-top:.7rem">↺ Lekcje do odrobienia: <b>${credits}</b> – termin ustalicie z osobą prowadzącą.</p>` : ''}</div>`;
   h += `<div class="card"><h2>📚 Ostatnie zajęcia</h2>${past.length ? past.slice(0, 10).map(l => row(l, true)).join('') : '<p class="muted">Brak odbytych zajęć w ostatnim czasie.</p>'}</div>`;
-  if (d.terms) h += `<div class="card"><details><summary>📜 Regulamin zajęć${d.td ? ' (wersja z ' + esc(fDate(parseD(d.td))) + ')' : ''}</summary><div class="terms">${esc(d.terms)}</div></details></div>`;
+  if (d.terms) h += `<div class="card"><details><summary>📜 Regulamin zajęć${d.td ? ' (wersja z ' + esc(verLbl(d.td)) + ')' : ''}</summary><div class="terms">${esc(d.terms)}</div></details></div>`;
   if (!snap) h += `<p class="small muted">Dane z dnia ${esc(fDate(parseL(d.gen)))}, ${esc(fTime(parseL(d.gen)))}. Strona pokazuje zawsze najnowszą wersję – odśwież ją, aby zobaczyć zmiany.</p>`;
   $('#app').innerHTML = h;
   if (fsl.length) bindSlots(d, ph && ct.w ? waUrl : null);

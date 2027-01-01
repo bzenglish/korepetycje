@@ -2084,7 +2084,7 @@ VIEWS.ustawienia = () => {
     ${holidayCard()}
     ${scenCard()}
     <div class="card sec"><h2>Regulamin zajęć</h2>
-      ${S.terms ? `<p>📜 Regulamin jest gotowy (wersja z ${S.termsDate ? fmtDate(parseD(S.termsDate)) : '—'}). Zaakceptowało go ${db.students.filter(s => !s.archived && s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate)).length} z ${db.students.filter(s => !s.archived).length} uczniów.</p>` : '<p>Regulamin opisuje zasady zajęć: płatności, odwoływanie lekcji, odrabianie i ochronę danych (RODO). Aplikacja przygotuje wzór na podstawie Twoich ustawień.</p>'}
+      ${S.terms ? `<p>📜 Regulamin jest gotowy (wersja z ${verLbl(S.termsDate)}). Zaakceptowało go ${db.students.filter(s => !s.archived && s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate)).length} z ${db.students.filter(s => !s.archived).length} uczniów.</p>` : '<p>Regulamin opisuje zasady zajęć: płatności, odwoływanie lekcji, odrabianie i ochronę danych (RODO). Aplikacja przygotuje wzór na podstawie Twoich ustawień.</p>'}
       <div class="btns"><button class="btn ${S.terms ? '' : 'primary'}" data-act="editTerms">${S.terms ? '✎ Edytuj regulamin' : 'Utwórz regulamin'}</button>${S.terms ? '<button class="btn" data-act="printTerms">🖨 Drukuj / PDF</button>' : ''}</div>
       <p class="hint">Wysyłkę i akceptację zaznaczasz w profilu każdego ucznia. Gdy zmienisz zasady w ustawieniach (np. godziny odwołania), zaktualizuj też regulamin.</p></div>
   </div>
@@ -3269,8 +3269,11 @@ function termsSyncCancel(){
   termsCommit(t, 'Zmieniono zasady odwoływania lekcji: bezpłatnie najpóźniej ' + hrsPl(h) + ' przed lekcją; późniejsze odwołanie ' + (on ? 'jest płatne w całości' : 'może zostać uznane za płatne') + '.'); return 'ok';
 }
 // zapis nowej wersji regulaminu: poprzednia wersja trafia do historii (do porównania w linku rodzica), note = opis zmian
+// wersja = data i godzina zapisu (RRRR-MM-DDTGG:MM:SS), żeby zmiana tego samego dnia też wymagała ponownej akceptacji;
+// starsze wersje mają samą datę – porównanie tekstowe nadal działa („RRRR-MM-DD” < „RRRR-MM-DDT…”)
+const verLbl = v => v ? fmtDate(parseD(v.slice(0, 10))) + (v.length > 10 ? ', godz. ' + v.slice(11, 16) : '') : '—';
 function termsCommit(t, note){
-  const S = db.settings, today = todayKey();
+  const S = db.settings, now = new Date(), today = lstr(now) + ':' + pad(now.getSeconds());
   const H = S.termsHist = Array.isArray(S.termsHist) ? S.termsHist : [];
   if (S.terms && !H.some(x => x.d === (S.termsDate || today))) H.push({ d: S.termsDate || today, t: S.terms, n: '' });
   S.terms = t; S.termsDate = t ? today : null;
@@ -3356,7 +3359,7 @@ function termsHtml(text, student){
     if (/^§/.test(lines[0])) return `<h3>${esc(lines[0])}</h3>${lines.length > 1 ? `<p style="white-space:pre-line">${esc(lines.slice(1).join('\n'))}</p>` : ''}`;
     return `<p style="white-space:pre-line">${esc(b)}</p>`;
   }).join('');
-  const date = db.settings.termsDate ? `<p style="font-size:9pt">Wersja z dnia ${fmtDate(parseD(db.settings.termsDate))}</p>` : '';
+  const date = db.settings.termsDate ? `<p style="font-size:9pt">Wersja z dnia ${verLbl(db.settings.termsDate)}</p>` : '';
   const sign = `<div style="margin-top:2rem"><p>Zapoznałem/zapoznałam się z regulaminem i akceptuję go.</p>
     <p>Imię i nazwisko ucznia: ${student ? '<b>' + esc(student.name) + '</b>' : '…………………………………………………'}</p>
     <p style="margin-top:1.6rem">…………………………………………………&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;…………………………………………………<br><span style="font-size:9pt">data&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;podpis rodzica / opiekuna prawnego (lub pełnoletniego ucznia)</span></p></div>`;
@@ -3367,8 +3370,8 @@ function openTermsEditor(){
   const m = openModal('Regulamin zajęć', `<form class="form" id="tf">
     <p class="hint">${S.terms ? 'Możesz zmieniać tekst dowolnie.' : 'Poniżej jest wzór przygotowany na podstawie Twoich ustawień (godziny odwołania, sposoby płatności, dane do przelewu). Przeczytaj go i dopasuj do siebie.'} Akapit zaczynający się od „§” będzie nagłówkiem. To wzór, nie porada prawna.</p>
     <div class="row"><label>Treść regulaminu<textarea name="t" style="min-height:55vh;font-size:.9rem">${esc(S.terms || termsTemplate())}</textarea></label></div>
-    ${S.terms ? `<div class="row"><label>Co zmieniono? (opcjonalnie)<input name="note" maxlength="300" placeholder="np. Wydłużyliśmy czas na bezpłatne odwołanie do 48 godzin"></label><p class="hint" style="margin:.3rem 0 0">Jeśli zmienisz treść, zapisze się nowa wersja. Rodzice, którzy zaakceptowali wcześniejszą, zobaczą w linku ten opis i zaznaczone zmiany (stary tekst przekreślony, nowy podświetlony).</p></div>` : ''}
-    ${(S.termsHist || []).length > 1 ? `<details class="row"><summary class="small">🕘 Historia wersji (${S.termsHist.length})</summary><div class="small" style="margin-top:.4rem">${S.termsHist.slice().reverse().map(x => `<div class="list-row"><div><b>${fmtDate(parseD(x.d))}</b>${x.d === S.termsDate ? ' <span class="pill">aktualna</span>' : ''}${x.n ? `<div class="muted" style="white-space:pre-line">${esc(x.n)}</div>` : ''}</div><button class="btn sm" type="button" data-hv="${esc(x.d)}">🖨 Podgląd</button></div>`).join('')}</div></details>` : ''}
+    ${S.terms ? `<div class="row"><label>Co zmieniono? (opcjonalnie)<input name="note" maxlength="300" placeholder="np. Wydłużyliśmy czas na bezpłatne odwołanie do 48 godzin"></label><p class="hint" style="margin:.3rem 0 0">Jeśli zmienisz treść albo wpiszesz opis zmian, zapisze się nowa wersja i rodzice zostaną poproszeni o ponowną akceptację. Rodzice, którzy zaakceptowali wcześniejszą, zobaczą w linku ten opis i zaznaczone zmiany (stary tekst przekreślony, nowy podświetlony).</p></div>` : ''}
+    ${(S.termsHist || []).length > 1 ? `<details class="row"><summary class="small">🕘 Historia wersji (${S.termsHist.length})</summary><div class="small" style="margin-top:.4rem">${S.termsHist.slice().reverse().map(x => `<div class="list-row"><div><b>${verLbl(x.d)}</b>${x.d === S.termsDate ? ' <span class="pill">aktualna</span>' : ''}${x.n ? `<div class="muted" style="white-space:pre-line">${esc(x.n)}</div>` : ''}</div><button class="btn sm" type="button" data-hv="${esc(x.d)}">🖨 Podgląd</button></div>`).join('')}</div></details>` : ''}
     <div class="actions"><div class="btns"><button class="btn" type="button" id="tReset">↺ Wstaw wzór od nowa</button><button class="btn" type="button" id="tPrint">🖨 Podgląd / Drukuj</button></div>
       <div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz</button></div></div></form>`, {wide: true, noFocus: true});
   const f = $('#tf', m), E = f.elements;
@@ -3376,7 +3379,8 @@ function openTermsEditor(){
   $('#tPrint', m).onclick = () => printHtml(termsHtml(E.t.value));
   m.querySelectorAll('[data-hv]').forEach(b => b.onclick = () => { const x = (S.termsHist || []).find(y => y.d === b.dataset.hv); if (x) printHtml(termsHtml(x.t)); });
   f.onsubmit = e => { e.preventDefault(); const t = E.t.value.trim();
-    if (t !== (S.terms || '')) termsCommit(t, E.note ? E.note.value.trim() : '');
+    const note = E.note ? E.note.value.trim() : '';
+    if (t !== (S.terms || '') || (t && note)) termsCommit(t, note);
     save(); closeModal(); render(); toast('Zapisano regulamin'); };
 }
 function termsStatus(s){
