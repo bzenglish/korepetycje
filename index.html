@@ -1681,7 +1681,7 @@ function promptDialog(title, label, type = 'text'){
   });
 }
 let toastT;
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(msg, ms = 2600){ const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), ms); }
 function download(name, text, type){
   const blob = new Blob([text], {type: type || 'text/plain;charset=utf-8'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
@@ -2080,10 +2080,15 @@ function afterRender(){
   if (f) f.onsubmit = e => { e.preventDefault(); const S = db.settings, E = f.elements;
     S.teacherName = E.teacherName.value.trim(); S.teacherEmail = E.teacherEmail.value.trim(); S.bankInfo = E.bankInfo.value.trim();
     const pm = E.payMethods.value.split(',').map(x => x.trim()).filter(Boolean); S.payMethods = pm.length ? pm : ['gotówka','przelew'];
-    S.lateCancel = E.lateCancel.checked; S.lateCancelHours = Math.max(1, parseInt(E.lateCancelHours.value) || 24);
+    const oldLc = !!S.lateCancel, oldH = S.lateCancelHours || 24;
+    S.lateCancel = E.lateCancel.checked; S.lateCancelHours = Math.max(1, Math.min(168, parseInt(E.lateCancelHours.value) || 24));
+    const tsync = oldLc !== S.lateCancel || oldH !== S.lateCancelHours ? termsSyncCancel(oldLc, oldH) : '';
     S.limitOn = E.limitOn.checked; S.incomeMode = E.incomeMode.value; const L = Object.assign({}, S.qLimits), y0 = new Date().getFullYear();
     [[E.qLimit0, y0], [E.qLimit1, y0 + 1]].forEach(([inp, y]) => { const v = parseNum(inp.value); if (inp.value.trim() === '') delete L[y]; else if (v != null && v > 0) L[y] = v; }); S.qLimits = L;
-    save(); toast('Zapisano ustawienia'); render(); };
+    save(); render();
+    if (tsync === 'ok') toast('Zapisano ustawienia i zaktualizowano regulamin (§ 3 – odwoływanie lekcji). Rodzice zobaczą w linku prośbę o akceptację nowej wersji.', 7000);
+    else if (tsync === 'miss') toast('Zapisano ustawienia. Nie udało się znaleźć zasad odwoływania w Twoim regulaminie – popraw je ręcznie (Ustawienia → Regulamin zajęć).', 8000);
+    else toast('Zapisano ustawienia'); };
   if (ui.view !== 'ustawienia') availDraft = null;
   availBind(); contactBind(); holidayBind(); scenCardBind();
   const ls = $('#lockSet');
@@ -3111,6 +3116,17 @@ function openStatement(sid, month){
 }
 
 /* ---- Regulamin zajęć ---- */
+const hrsPl = h => h + ' ' + (h === 1 ? 'godzinę' : [2, 3, 4].includes(h % 10) && ![12, 13, 14].includes(h % 100) ? 'godziny' : 'godzin');
+const lateTxt = (on, h, hs = hrsPl(h)) => on ? `Lekcja odwołana później niż ${hs} przed rozpoczęciem jest płatna w całości (z pakietu zostaje wtedy wykorzystana jedna lekcja).` : `Odwołanie lekcji później niż ${hs} przed rozpoczęciem może zostać uznane za lekcję płatną – zwłaszcza gdy powtarza się.`;
+// po zmianie zasad odwoływania w ustawieniach: popraw § 3 w zapisanym regulaminie (także gdy był ręcznie edytowany)
+function termsSyncCancel(oldOn, oldH){
+  const S = db.settings; if (!S.terms) return 'none';
+  const h = S.lateCancelHours || 24, on = !!S.lateCancel; let t = S.terms;
+  for (const hs of [hrsPl(oldH), oldH + ' godzin']) for (const o of [true, false]) t = t.split(lateTxt(o, oldH, hs)).join(lateTxt(on, h));
+  t = t.replace(/(\d+) godzin[ęy]? przed/g, (m, n) => +n === oldH ? hrsPl(h) + ' przed' : m);
+  if (t === S.terms) return 'miss';
+  S.terms = t; S.termsDate = todayKey(); return 'ok';
+}
 function termsTemplate(){
   const S = db.settings, h = S.lateCancelHours || 24;
   const who = S.teacherName ? S.teacherName : '……………………………… (imię i nazwisko)';
@@ -3133,8 +3149,8 @@ ${S.bankInfo ? 4 : 3}. Pakiet lekcji opłaca się z góry. Lekcja z pakietu jest
 ${S.bankInfo ? 5 : 4}. O zmianie ceny osoba prowadząca informuje z co najmniej 30-dniowym wyprzedzeniem. Nowa cena dotyczy tylko przyszłych lekcji.
 
 § 3. Odwoływanie i przekładanie lekcji
-1. Lekcję można bezpłatnie odwołać lub przełożyć najpóźniej ${h} godzin przed jej rozpoczęciem – e-mailem, SMS-em lub telefonicznie.
-2. ${S.lateCancel ? `Lekcja odwołana później niż ${h} godzin przed rozpoczęciem jest płatna w całości (z pakietu zostaje wtedy wykorzystana jedna lekcja).` : `Odwołanie lekcji później niż ${h} godzin przed rozpoczęciem może zostać uznane za lekcję płatną – zwłaszcza gdy powtarza się.`}
+1. Lekcję można bezpłatnie odwołać lub przełożyć najpóźniej ${hrsPl(h)} przed jej rozpoczęciem – e-mailem, SMS-em lub telefonicznie.
+2. ${lateTxt(!!S.lateCancel, h)}
 3. Nieobecność bez odwołania traktowana jest jak lekcja odbyta i jest płatna.
 4. Lekcję odwołaną w terminie można odrobić w innym, wspólnie ustalonym terminie. Jeśli była opłacona z góry, płatność przechodzi na lekcję odrabianą.
 5. Jeśli lekcję odwołuje osoba prowadząca, lekcja jest bezpłatna albo zostaje odrobiona w innym terminie.
