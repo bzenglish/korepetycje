@@ -559,6 +559,9 @@ legend{font-weight:700;padding:0 .3rem}
 }
 @media (max-width:420px){ .row4,.row3{grid-template-columns:1fr 1fr} .mdn{font-size:.7rem} }
 .printonly{display:none}
+.srcfoot{display:block!important;visibility:visible!important;opacity:1!important;text-align:center;font-size:.78rem;color:var(--muted);padding:1.2rem 1rem 1.6rem;max-width:1200px;margin:0 auto}
+.srcfoot a,.srcline a{color:inherit;text-decoration:underline}
+.srcline{display:block!important;margin-top:1rem;text-align:center;font-size:.72rem;color:var(--muted);opacity:.85}
 @media print{ .top,nav.main,.btn,.btns,.noprint{display:none!important} .printonly{display:inline!important} .tscroll{overflow:visible!important} .card,.tile{break-inside:avoid;box-shadow:none!important} }
 </style>
 </head>
@@ -611,6 +614,7 @@ legend{font-weight:700;padding:0 .3rem}
 </header>
 <div id="srvbar" style="max-width:1200px;margin:0 auto;padding:1rem 1rem 0"></div>
 <main id="view"></main>
+<footer class="srcfoot" id="srcFoot"></footer>
 <div id="modals"></div>
 <div id="toast"></div>
 <div id="printArea"></div>
@@ -1942,7 +1946,20 @@ function route(){
   if (ui.view !== 'szukaj' && $('#q').value){ $('#q').value = ''; ui.q = ''; }
   render(); window.scrollTo(0, 0);
 }
+/* ---- link do kodu źródłowego (program open source) – odtwarzany przy każdym odświeżeniu ekranu ---- */
+const SRC_URL = 'https://github.com/bzenglish/korepetycje';
+const SRC_HTML = `📚 Korepetycje – darmowy program open source · kod źródłowy: <a href="${SRC_URL}" target="_blank" rel="noopener">github.com/bzenglish/korepetycje</a>`;
+function srcFoot(){
+  let f = document.getElementById('srcFoot');
+  if (!f){ f = document.createElement('footer'); f.id = 'srcFoot'; f.className = 'srcfoot'; }
+  const main = document.getElementById('view'); if (main && f.previousElementSibling !== main) main.after(f);
+  if (f.innerHTML !== SRC_HTML) f.innerHTML = SRC_HTML;
+  f.removeAttribute('hidden'); f.removeAttribute('style');
+  document.querySelectorAll('.lock > form, .lock > .lockbox').forEach(b => { let x = b.querySelector(':scope > .srcline'); if (!x){ x = document.createElement('div'); x.className = 'srcline'; b.append(x); } if (x.innerHTML !== SRC_HTML) x.innerHTML = SRC_HTML; });
+}
+new MutationObserver(() => { const f = document.getElementById('srcFoot'); if (!f || f.innerHTML !== SRC_HTML || f.hidden || f.getAttribute('style') || [...document.querySelectorAll('.lock > form, .lock > .lockbox')].some(b => { const x = b.querySelector(':scope > .srcline'); return !x || x.innerHTML !== SRC_HTML; })) srcFoot(); }).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style']});
 function render(){
+  srcFoot();
   if (!db) return;
   if ((document.documentElement.dataset.style || 'nowoczesny') !== (db.settings.style || 'nowoczesny')){ applyStyle(db.settings.style || 'nowoczesny'); applyTheme(db.settings.theme || 'indygo'); }
   else if ((document.documentElement.dataset.theme || 'indygo') !== (db.settings.theme || 'indygo') && !(STYLES.find(x => x.id === db.settings.style) || {}).own) applyTheme(db.settings.theme || 'indygo');

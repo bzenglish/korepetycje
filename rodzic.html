@@ -89,15 +89,21 @@ details summary{cursor:pointer;font-weight:600}
 .ctln{display:inline-block;margin-top:.35rem;font-size:.85rem;font-weight:600;color:var(--brand);text-decoration:none}
 .linkbtn{background:none;border:0;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;padding:.4rem 0}
 footer{max-width:760px;margin:0 auto;padding:0 1rem 2rem;font-size:.8rem;color:var(--muted)}
+footer .src{display:block!important;visibility:visible!important;margin-top:.6rem}
+footer .src a{color:inherit}
 </style>
 </head>
 <body>
 <header><div class="hwrap"><div class="hlogo" id="hlogo" hidden></div><div class="htxt"><h1 id="ttl">Zajęcia</h1><div id="who"></div><div id="sub"><img id="tph" alt="" hidden><span id="subt">Podgląd dla rodzica</span></div><div class="hct" id="hct" hidden></div></div></div></header>
 <main id="app"><div class="msg">Wczytywanie…</div></main>
-<footer>Strona tylko do odczytu. Dane są zaszyfrowane, a klucz do nich jest tylko w tym linku – nie przekazuj go innym osobom. Zmiany terminów i płatności ustalaj bezpośrednio z osobą prowadzącą zajęcia.</footer>
+<footer>Strona tylko do odczytu. Dane są zaszyfrowane, a klucz do nich jest tylko w tym linku – nie przekazuj go innym osobom. Zmiany terminów i płatności ustalaj bezpośrednio z osobą prowadzącą zajęcia.<div class="src" id="srcLine"></div></footer>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
+// link do kodu źródłowego (program open source) – odtwarzany, gdyby zniknął
+const SRC_HTML = '📚 Korepetycje – darmowy program open source · kod źródłowy: <a href="https://github.com/bzenglish/korepetycje" target="_blank" rel="noopener">github.com/bzenglish/korepetycje</a>';
+function srcLine(){ let ft = document.querySelector('body > footer'); if (!ft){ ft = document.createElement('footer'); document.body.append(ft); } ft.hidden = false; let x = document.getElementById('srcLine'); if (!x){ x = document.createElement('div'); x.id = 'srcLine'; x.className = 'src'; ft.append(x); } if (x.innerHTML !== SRC_HTML) x.innerHTML = SRC_HTML; }
+srcLine(); new MutationObserver(() => { const x = document.getElementById('srcLine'); if (!x || x.innerHTML !== SRC_HTML) srcLine(); }).observe(document.body, {childList: true, subtree: true, characterData: true});
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MONEY = new Intl.NumberFormat('pl-PL', {style: 'currency', currency: 'PLN'});
 const money = v => MONEY.format(v || 0);
