@@ -1106,9 +1106,9 @@ async function serverBoot(){
 const DBX = location.protocol === 'https:' || (['localhost', '127.0.0.1'].includes(location.hostname) && location.port !== '8765');
 const DK = { key: 'kor.dbx.key', auth: 'kor.dbx.auth', pkce: 'kor.dbx.pkce', cache: 'kor.dbx.cache', pending: 'kor.dbx.pending', device: 'kor.dbx.device', backupDay: 'kor.dbx.backupDay' };
 const DEV_LABEL = { iphone: 'iPhone', ipad: 'iPad', android: 'telefon z Androidem', mac: 'Mac', windows: 'komputer z Windows', inne: 'inne urządzenie' };
-let dbxRev = null, dbxPolling = false, dbxLastBeat = 0, dbxLastStatus = 0, dbxConfigKey = '', keyRemembered = false, lastPwRemember = false;
+let dbxRev = null, dbxPolling = false, dbxLastBeat = 0, dbxLastStatus = 0, keyRemembered = false, lastPwRemember = false;
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const dbxKey = () => localStorage.getItem(DK.key) || dbxConfigKey || ''; // klucz wpisany na urządzeniu ma pierwszeństwo (kilku administratorów, każdy z własną aplikacją Dropbox)
+const dbxKey = () => localStorage.getItem(DK.key) || ''; // klucz wpisany na tym urządzeniu (kilku administratorów, każdy z własną aplikacją Dropbox)
 function device(){
   let d = lsGet(DK.device);
   if (!d){
@@ -1420,7 +1420,6 @@ async function dbxFirstRun(){
 async function dbxBoot(){
   if (!cryptoOK()){ document.body.innerHTML = '<div style="padding:2rem;font-family:sans-serif"><h1>Przeglądarka nie obsługuje szyfrowania</h1><p>Otwórz aplikację w aktualnej przeglądarce (Safari, Chrome, Edge, Firefox).</p></div>'; return; }
   if (location.hash.startsWith('#klucz=')){ localStorage.setItem(DK.key, decodeURIComponent(location.hash.slice(7))); history.replaceState(null, '', location.pathname); }
-  try { const c = await (await fetch('konfiguracja.json', { cache: 'no-store' })).json(); dbxConfigKey = String(c.dropboxAppKey || '').trim(); } catch {}
   if (!dbxKey() || !lsGet(DK.auth)){ let sd = null; try { sd = sessionStorage.getItem(DEMO_K); } catch {} return sd ? startDemo(sd) : dbxSetup(); }
   const cache = lsGet(DK.cache), pending = lsGet(DK.pending);
   let remote = null;

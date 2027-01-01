@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only (z dodatkowymi warunkami – patrz plik LICENSE)
 // Korepetycje – praca bez internetu: najpierw sieć, a gdy jej nie ma – ostatnia zapisana wersja aplikacji.
 // (Dane uczniów NIE są tu przechowywane – tylko pliki samej aplikacji.)
-const CACHE = 'korepetycje-v1';
-const FILES = ['./', './index.html', './manifest.webmanifest', './ikona.png', './konfiguracja.json'];
+const CACHE = 'korepetycje-v2';
+const FILES = ['./', './index.html', './manifest.webmanifest', './ikona.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

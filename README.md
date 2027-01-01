@@ -181,8 +181,8 @@ Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Us
 
 ## Dla właściciela repozytorium
 
-- **Repozytorium zawiera 8 plików:** `index.html`, `rodzic.html` (strona dla rodzica), `sw.js`, `manifest.webmanifest`, `ikona.png`, `konfiguracja.json`, `README.md` (ta instrukcja) i pusty plik `.nojekyll`. Ten ostatni sprawia, że GitHub udostępnia README.md bez przeróbek, a aplikacja pokazuje tę instrukcję pod przyciskiem 📖 na ekranie konfiguracji.
-- **`konfiguracja.json` zostaw z pustym kluczem:** `{ "dropboxAppKey": "" }`. Klucz wpisany tutaj byłby domyślny dla wszystkich korepetytorów. Każdy korepetytor używa swojego.
+- **Repozytorium zawiera 8 plików:** `index.html`, `rodzic.html` (strona dla rodzica), `sw.js`, `manifest.webmanifest`, `ikona.png`, `LICENSE` (licencja), `README.md` (ta instrukcja) i pusty plik `.nojekyll`. Ten ostatni sprawia, że GitHub udostępnia README.md bez przeróbek, a aplikacja pokazuje tę instrukcję pod przyciskiem 📖 na ekranie konfiguracji.
+- **Klucz aplikacji Dropbox nie jest zapisany w repozytorium:** każdy korepetytor wpisuje swój przy pierwszej konfiguracji i zostaje on tylko na jego urządzeniu. (Dawny plik `konfiguracja.json` nie jest już potrzebny – jeśli jest w repozytorium, można go usunąć.)
 - **Aktualizacja:** „Add file” → „Upload files” → przeciągnij nowe pliki → „Commit changes”. Po 1–2 minutach urządzenia dostaną nową wersję; czasem trzeba zamknąć i ponownie otworzyć aplikację. Dane w Dropbox się nie zmieniają.
 - **GitHub Pages:** Settings → Pages → „Deploy from a branch”, `main`, `/ (root)`.
 
