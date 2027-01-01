@@ -3233,6 +3233,8 @@ function openGroupDialog(groupId, preset = {}){
       <div class="btns" style="margin-bottom:.4rem">${isNew ? '' : `<button class="btn sm" type="button" id="gAllIn">✓ Wszyscy obecni</button><button class="btn sm" type="button" id="gAllPaid">✓ Wszyscy zapłacili</button>`}</div>
       <div class="grow ghead"><span>Uczeń</span><span>Cena (zł)</span><span class="att">Obecność</span><span class="gpaid">Opłacona</span><span class="gdet"></span></div>
       <div id="gRows"></div>
+      <div class="row2" id="gPayRow" hidden style="margin:.6rem 0 0"><label>Data płatności<input type="date" name="gpDate" value="${todayKey()}"></label><label>Sposób płatności<select name="gpMethod">${methodOptions(db.settings.lastMethod)}</select></label></div>
+      <p class="hint" id="gPayHint" hidden>Data i sposób zapiszą się u uczniów, których teraz zaznaczasz jako opłaconych. Wcześniej zapisane płatności zachowują swoją datę – zmienisz ją przyciskiem ⋯ przy uczniu.</p>
       <p class="hint">Cena jest dla każdego ucznia osobno – wpisuje się sama z cennika ucznia według czasu trwania (zmienia się razem z czasem, dopóki nie wpiszesz jej ręcznie). Możesz ją zmienić, np. na cenę za zajęcia grupowe. Pakiety rozliczają się jak zwykle, każdemu uczniowi osobno.</p>
     </fieldset>
     <fieldset><legend>Linki dla grupy</legend>
@@ -3296,8 +3298,10 @@ function openGroupDialog(groupId, preset = {}){
       <span class="gdet">${r.x ? `<button class="btn sm" type="button" data-det="${r.x.id}" title="Szczegóły lekcji tego ucznia (pakiet, data płatności, e-mail)">⋯</button>` : ''}</span>
       <input name="go" class="own" placeholder="Uwaga tylko dla tego ucznia (opcjonalnie)" value="${esc(r.own)}">
     </div>`).join('') : '<div class="empty">Zaznacz uczniów powyżej.</div>';
-    fillSum();
+    fillSum(); payRow();
   };
+  // pole daty i sposobu płatności – widoczne, gdy ktoś jest właśnie oznaczany jako opłacony
+  const payRow = () => { const on = !isNew && [...rows.values()].some(r => r.paid && !(r.x && r.x.paid)); $('#gPayRow', m).hidden = !on; $('#gPayHint', m).hidden = !on; };
   const fillPrev = () => {
     const seen = new Set(), out = [];
     const pg = rep && rep.start === curStart() ? prevGroupLesson(rep) : null;
@@ -3322,7 +3326,7 @@ function openGroupDialog(groupId, preset = {}){
   $('#gRecent', m).onclick = e => { const b = e.target.closest('[data-rc]'); if (!b) return; recent[+b.dataset.rc].forEach(addS); picked(true); };
   $('#gRows', m).oninput = $('#gRows', m).onchange = e => { const row = e.target.closest('.grow'); if (!row) return; const r = rows.get(row.dataset.sid);
     if (e.target.name === 'gsj'){ r.sj = e.target.value; if (r.auto){ r.price = priceFor(subjOf(stu(r.sid), r.sj), gDur); fillRows(); } return; }
-    if (e.target.name === 'gp'){ r.price = e.target.value; r.auto = false; } else if (e.target.name === 'ga'){ r.att = e.target.value; if (r.att.startsWith('odw')) r.by = r.by || 'uczen'; } else if (e.target.name === 'gpd') r.paid = e.target.checked; else if (e.target.name === 'go') r.own = e.target.value;
+    if (e.target.name === 'gp'){ r.price = e.target.value; r.auto = false; } else if (e.target.name === 'ga'){ r.att = e.target.value; if (r.att.startsWith('odw')) r.by = r.by || 'uczen'; } else if (e.target.name === 'gpd'){ r.paid = e.target.checked; payRow(); } else if (e.target.name === 'go') r.own = e.target.value;
     fillSum(); };
   $('#gRows', m).onclick = e => { const b = e.target.closest('[data-det]'); if (!b) return; closeModal(); openLessonDialog(b.dataset.det); };
   if (isNew) E.recurring.onchange = toggles;
@@ -3378,7 +3382,7 @@ function openGroupDialog(groupId, preset = {}){
     const removed = members.filter(x => !rows.has(x.studentId));
     if (removed.length && !await confirmDialog(`<p>Z tej lekcji zostanie usunięty: <b>${removed.map(x => esc(stu(x.studentId).name)).join(', ')}</b> (razem z notatkami i płatnością za tę lekcję).</p>`, {danger: true, ok: 'Usuń z lekcji'})) return;
     const notes = { topic: E.topic.value.trim(), homework: E.homework.value.trim(), plan: E.plan.value.trim() };
-    const method = db.settings.lastMethod || db.settings.payMethods[0] || '';
+    const method = (E.gpMethod && E.gpMethod.value) || db.settings.lastMethod || db.settings.payMethods[0] || '', payDate = (E.gpDate && E.gpDate.value) || todayKey();
     const fill = (x, r) => {
       x.duration = dur; x.price = r.pv; x.subjId = r.sj || null;
       const a = r.att;
@@ -3386,7 +3390,7 @@ function openGroupDialog(groupId, preset = {}){
       else if (a === 'obecny'){ x.statusManual = 'odbyla'; x.cancel = null; }
       else if (a.startsWith('nb')){ x.statusManual = 'nieobecnosc'; x.absencePaid = a === 'nb_p'; x.cancel = null; }
       else { const c = x.cancel || {}; x.statusManual = 'odwolana'; x.cancel = { by: r.by || c.by || 'uczen', reason: c.reason || '', paid: a === 'odw_p', at: c.at || lstr(new Date()) }; }
-      if (r.paid && !x.paid){ x.paid = true; x.paidDate = todayKey(); x.payMethod = method; }
+      if (r.paid && !x.paid){ x.paid = true; x.paidDate = payDate; x.payMethod = method; }
       else if (!r.paid){ x.paid = false; x.paidDate = null; x.payMethod = null; }
       x.notes = Object.assign({}, notes, { own: r.own.trim() });
     };
