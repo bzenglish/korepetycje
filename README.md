@@ -189,7 +189,7 @@ Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Us
 
 ## Dla właściciela repozytorium
 
-- **Repozytorium zawiera 9 plików:** `index.html`, `rodzic.html` (strona dla rodzica), `sw.js`, `manifest.webmanifest`, `ikona.png`, `LICENSE` (licencja), `README.md` (ta instrukcja) i pusty plik `.nojekyll`. Ten ostatni sprawia, że GitHub udostępnia README.md bez przeróbek, a aplikacja pokazuje tę instrukcję pod przyciskiem 📖 na ekranie konfiguracji. Plik `.github/FUNDING.yml` (w folderze `.github`) dodaje na GitHubie przycisk „Sponsor” z linkiem do wsparcia.
+- **Repozytorium zawiera 10 plików:** `index.html`, `rodzic.html` (strona dla rodzica), `sw.js`, `manifest.webmanifest`, `ikona.png`, `podglad.png` (obrazek podglądu linku na Facebooku i w komunikatorach), `LICENSE` (licencja), `README.md` (ta instrukcja) i pusty plik `.nojekyll`. Ten ostatni sprawia, że GitHub udostępnia README.md bez przeróbek, a aplikacja pokazuje tę instrukcję pod przyciskiem 📖 na ekranie konfiguracji. Plik `.github/FUNDING.yml` (w folderze `.github`) dodaje na GitHubie przycisk „Sponsor” z linkiem do wsparcia.
 - **Klucz aplikacji Dropbox nie jest zapisany w repozytorium:** każdy korepetytor wpisuje swój przy pierwszej konfiguracji i zostaje on tylko na jego urządzeniu. (Dawny plik `konfiguracja.json` nie jest już potrzebny – jeśli jest w repozytorium, można go usunąć.)
 - **Aktualizacja:** „Add file” → „Upload files” → przeciągnij nowe pliki → „Commit changes”. Po 1–2 minutach urządzenia dostaną nową wersję; czasem trzeba zamknąć i ponownie otworzyć aplikację. Dane w Dropbox się nie zmieniają.
 - **GitHub Pages:** Settings → Pages → „Deploy from a branch”, `main`, `/ (root)`.
@@ -202,6 +202,22 @@ Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Us
 - **Zakres dostępu:** aplikacja ma dostęp tylko do własnego folderu w Dropbox. Uprawnienie do udostępniania (sharing) służy tylko do linków dla rodziców i dotyczy wyłącznie plików w folderze `rodzice/`.
 - **Link dla rodzica:** dane jednego ucznia, zaszyfrowane osobnym losowym kluczem, który jest tylko w linku. Ani Dropbox, ani GitHub nie widzą klucza. Link można w każdej chwili wyłączyć.
 - **Minimalizacja danych:** wpisuj tylko dane potrzebne do zajęć. U uczniów niepełnoletnich podawaj kontakt do rodzica lub opiekuna.
+- **Ochrona przed obcymi skryptami (CSP):** obie strony mają politykę bezpieczeństwa treści. Program nie ładuje żadnych zewnętrznych skryptów, czcionek ani statystyk, a może łączyć się tylko z Dropboxem (oraz z GitHubem po instrukcję). Strona rodzica może pobrać wyłącznie zaszyfrowany plik z Dropbox i nie wczytuje niczego z zewnątrz – nawet gdyby ktoś znalazł błąd w wyświetlaniu danych, nie wyśle ich ani klucza z linku na obcy serwer.
+- **Unieważnianie linku rodzica:** „Nowy link” albo „Wyłącz link” (oraz archiwizacja ucznia) usuwa zaszyfrowany plik w Dropbox – stary link od razu przestaje działać. Wyjątek: **„📸 Migawka”** ma dane zapisane w samym linku, więc działa zawsze i nie da się jej wyłączyć – wysyłaj ją tylko zaufanej osobie.
+
+### Gdzie to sprawdzić w kodzie
+
+Cały kod jest jawny: logika programu jest wewnątrz `index.html` (znaczniki `<script>`), strona rodzica w `rodzic.html`, praca bez internetu w `sw.js`. Nie ma innych plików z kodem ani zewnętrznych bibliotek.
+
+| Co | Gdzie (nazwa funkcji) | Szczegóły |
+|---|---|---|
+| Klucz z hasła | `deriveKey` w `index.html` | PBKDF2, SHA-256, 250 000 powtórzeń, losowa sól 16 bajtów |
+| Szyfrowanie danych | `encryptStr` / `decryptObj` w `index.html` | AES-GCM 256 bit, nowy losowy IV (12 bajtów) przy każdym zapisie, gzip przed szyfrowaniem |
+| „Zapamiętaj hasło” | `rememberedKey` w IndexedDB | zapisywany jest klucz jako nieeksportowalny obiekt przeglądarki, nie hasło |
+| Link rodzica | `parentUpload` / `snapshotLink` w `index.html`, `decrypt` w `rodzic.html` | osobny losowy klucz AES-GCM 256 bit na ucznia, tylko w części linku po `#` (nie trafia do serwera); nowy IV przy każdym zapisie |
+| Logowanie do Dropbox | `dbxAuthUrl` / `dbxToken` w `index.html` | OAuth z PKCE, bez sekretu aplikacji; token tylko w pamięci przeglądarki korepetytora |
+| Wyświetlanie danych | `esc` w obu plikach | cały tekst z danych jest zabezpieczany przed wstawieniem HTML; linki tylko `https://`, obrazki tylko `data:image` |
+| Pamięć offline | `sw.js` | zapisuje tylko pliki aplikacji z tej samej strony – nigdy danych ani odpowiedzi z Dropbox |
 
 ## Wyszukiwarki (Google)
 

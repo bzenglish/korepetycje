@@ -10,6 +10,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<!-- Polityka bezpieczeństwa: strona może pobrać tylko zaszyfrowane dane z Dropbox; żadnych zewnętrznych skryptów i obrazków -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://dl.dropboxusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#4f46e5">
 <title>Zajęcia – podgląd dla rodzica</title>
 <style>
@@ -233,7 +235,7 @@ function show(d, snap){
   const sbCol = x => /^#[0-9a-f]{6}$/i.test(x && x.col || '') ? x.col : '#64748b';
   const sbPill = l => { const x = sbOf(l); return x && x.n ? `<span class="pill" style="background:${sbCol(x)}1f;color:${sbCol(x)}">● ${esc(x.n)}</span>` : ''; };
   const lessonLinks = l => l.gl ? (gl[l.gl - 1] || {}) : (l.g ? {} : (sbOf(l) || d.st));
-  const ls = d.ls.map(l => { const st = statusOf(l, now); return Object.assign({}, l, {st, pay: payOf(l, st), at: parseL(l.s)}); });
+  const ls = d.ls.map(l => { const st = statusOf(l, now); return Object.assign({}, l, {st, pay: payOf(l, st), at: parseL(l.s), d: Math.max(0, +l.d || 0), p: +l.p || 0}); });
   const isDue = l => !['zaplanowana', 'trwa'].includes(l.st);
   const upcoming = ls.filter(l => l.st === 'zaplanowana' || l.st === 'trwa');
   const past = ls.filter(l => isDue(l) && l.at <= now).sort((a, b) => b.at - a.at);
@@ -275,7 +277,7 @@ function show(d, snap){
   const cxCh = () => [ph && ct.w ? {k: 'wa', n: '💬 Wyślij przez WhatsApp', u: t => waUrl(t), ext: 1} : null, ph && ct.s ? {k: 'sms', n: '✉️ Wyślij SMS-em', u: t => smsUrl(t)} : null,
     cxMail ? {k: 'mail', n: '✉ Wyślij e-mailem', u: (t, subj) => 'mailto:' + encodeURIComponent(cxMail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(t)} : null].filter(Boolean);
   const lastHw = past.find(l => l.h && l.st === 'odbyla');
-  const pk = (d.pk || []).map(p => { const used = p.pu + ls.filter(l => l.pk === p.i && l.st === 'odbyla').length; return Object.assign({}, p, {used, left: p.c - used}); });
+  const pk = (d.pk || []).map(p => { p = Object.assign({}, p, {c: Math.max(0, +p.c || 0), pu: Math.max(0, +p.pu || 0)}); const used = p.pu + ls.filter(l => l.pk === p.i && l.st === 'odbyla').length; return Object.assign({}, p, {used, left: p.c - used}); });
   let h = '';
   if (snap) h += `<div class="banner">📸 To migawka z dnia ${esc(fDate(parseL(d.gen)))}, godz. ${esc(fTime(parseL(d.gen)))}. Późniejszych zmian tu nie widać – po zmianie terminu osoba prowadząca wyśle nowy link.</div>`;
   if (!snap) h += accBanner(d, accOk ? acc : null);
