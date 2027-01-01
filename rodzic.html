@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Korepetycje – Copyright (C) 2026 bzenglish – https://github.com/bzenglish/korepetycje
+  Kajet – Copyright (C) 2026 bzenglish – https://github.com/bzenglish/korepetycje
   SPDX-License-Identifier: AGPL-3.0-only (z dodatkowymi warunkami – patrz plik LICENSE)
   Widoczny link do oryginalnego repozytorium (stopka) musi pozostać w każdej kopii i zmienionej wersji.
 -->
@@ -130,7 +130,7 @@ footer .src a{color:inherit}
 'use strict';
 const $ = s => document.querySelector(s);
 // link do kodu źródłowego (program open source) – odtwarzany, gdyby zniknął
-const SRC_HTML = '📚 Korepetycje – darmowy program open source · kod źródłowy: <a href="https://github.com/bzenglish/korepetycje" target="_blank" rel="noopener">github.com/bzenglish/korepetycje</a>';
+const SRC_HTML = '📚 Kajet – darmowy program open source · kod źródłowy: <a href="https://github.com/bzenglish/korepetycje" target="_blank" rel="noopener">github.com/bzenglish/korepetycje</a>';
 function srcLine(){ let ft = document.querySelector('body > footer'); if (!ft){ ft = document.createElement('footer'); document.body.append(ft); } ft.hidden = false; let x = document.getElementById('srcLine'); if (!x){ x = document.createElement('div'); x.id = 'srcLine'; x.className = 'src'; ft.append(x); } if (x.innerHTML !== SRC_HTML) x.innerHTML = SRC_HTML; }
 srcLine(); new MutationObserver(() => { const x = document.getElementById('srcLine'); if (!x || x.innerHTML !== SRC_HTML) srcLine(); }).observe(document.body, {childList: true, subtree: true, characterData: true});
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
