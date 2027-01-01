@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Kajet – Copyright (C) 2026 bzenglish – https://github.com/bzenglish/korepetycje
+  Kajet – Copyright (C) 2026 bzenglish – https://github.com/bzenglish/kajet
   SPDX-License-Identifier: AGPL-3.0-only (z dodatkowymi warunkami – patrz plik LICENSE)
   Widoczny link do oryginalnego repozytorium (stopka) musi pozostać w każdej kopii i zmienionej wersji.
 -->
@@ -16,8 +16,8 @@
 <meta property="og:site_name" content="Kajet">
 <meta property="og:title" content="Kajet – darmowy program dla korepetytorów">
 <meta property="og:description" content="Darmowy program open source dla korepetytorów: kalendarz lekcji, uczniowie, płatności, notatki i link dla rodzica. Dane szyfrowane w Twoim Dropbox.">
-<meta property="og:url" content="https://bzenglish.github.io/korepetycje/">
-<meta property="og:image" content="https://bzenglish.github.io/korepetycje/podglad.png">
+<meta property="og:url" content="https://bzenglish.github.io/kajet/">
+<meta property="og:image" content="https://bzenglish.github.io/kajet/podglad.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Kajet – darmowy program dla korepetytorów">
@@ -1480,7 +1480,7 @@ function dbxSetup(err){
       <details style="margin-top:.4rem"><summary class="small">Zmień klucz aplikacji Dropbox</summary><button class="btn sm" type="button" id="dsReset" style="margin-top:.5rem">Wpisz inny klucz</button></details>`
     : `
       <p><b>Pierwsza konfiguracja.</b> Wklej <b>klucz aplikacji</b> (App key) ze swojej aplikacji w Dropbox.</p>
-      <form class="form" id="dsKey"><label><span style="display:flex;align-items:center;gap:.1rem">Klucz aplikacji Dropbox (App key)<button type="button" class="tip" data-help="dropbox" aria-label="Pomoc: skąd wziąć klucz" data-tip="Klucz znajdziesz w Dropbox: dropbox.com/developers/apps → Twoja aplikacja Korepetycje → w menu po lewej „Poświadczenia” → kolumna „Klucz” (ok. 15 małych liter i cyfr). NIE wklejaj „Klucza tajnego” (App secret). Kliknij, aby zobaczyć pełną instrukcję.">?</button></span><input name="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="np. a1b2c3d4e5f6g7h"></label><button class="btn primary" style="width:100%;justify-content:center;margin-top:.5rem">Zapisz klucz</button></form>
+      <form class="form" id="dsKey"><label><span style="display:flex;align-items:center;gap:.1rem">Klucz aplikacji Dropbox (App key)<button type="button" class="tip" data-help="dropbox" aria-label="Pomoc: skąd wziąć klucz" data-tip="Klucz znajdziesz w Dropbox: dropbox.com/developers/apps → Twoja aplikacja (np. Kajet-XY-2027) → w menu po lewej „Poświadczenia” → kolumna „Klucz” (ok. 15 małych liter i cyfr). NIE wklejaj „Klucza tajnego” (App secret). Kliknij, aby zobaczyć pełną instrukcję.">?</button></span><input name="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="np. a1b2c3d4e5f6g7h"></label><button class="btn primary" style="width:100%;justify-content:center;margin-top:.5rem">Zapisz klucz</button></form>
       <div class="err" id="dsErr"></div>`}
     <button type="button" class="helplink" data-help="${key ? 'connect' : 'dropbox'}"><span style="font-size:1.2rem">📖</span><span><b>${key ? 'Instrukcja łączenia z Dropbox' : 'Nie masz klucza? Instrukcja krok po kroku'}</b><br><span class="small">${key ? 'otwiera się tutaj, bez szukania' : 'jak utworzyć aplikację w Dropbox i skopiować klucz'}</span></span></button>
     <div class="demobox"><p class="small" style="margin:0 0 .5rem"><b>Chcesz najpierw zobaczyć, jak działa aplikacja?</b> Wypróbuj ją na przykładowych uczniach – bez Dropbox i bez hasła.</p>
@@ -1581,7 +1581,7 @@ async function showHelp(section){
   bg.addEventListener('click', e => { if (e.target === bg) close(); });
   $('#helpClose', bg).onclick = close;
   const body = $('#helpBody', bg), md = await loadReadme();
-  if (!md){ body.innerHTML = '<p>Nie udało się wczytać instrukcji (brak internetu albo brak pliku README.md na stronie).</p><p><b>W skrócie – skąd wziąć klucz:</b></p><ol><li>Wejdź na <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a> → „Utwórz aplikację”: „Scoped access”, „App folder”, nazwa np. Korepetycje-XY-2027.</li><li>Zakładka „Uprawnienia”: zaznacz files.metadata.read, files.content.write, files.content.read → na dole „Prześlij”.</li><li>W menu po lewej „Poświadczenia” → skopiuj wartość z kolumny „Klucz”.</li></ol>'; return; }
+  if (!md){ body.innerHTML = '<p>Nie udało się wczytać instrukcji (brak internetu albo brak pliku README.md na stronie).</p><p><b>W skrócie – skąd wziąć klucz:</b></p><ol><li>Wejdź na <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a> → „Utwórz aplikację”: „Scoped access”, „App folder”, nazwa np. Kajet-XY-2027.</li><li>Zakładka „Uprawnienia”: zaznacz files.metadata.read, files.content.write, files.content.read → na dole „Prześlij”.</li><li>W menu po lewej „Poświadczenia” → skopiuj wartość z kolumny „Klucz”.</li></ol>'; return; }
   body.innerHTML = mdToHtml(md);
   const want = section === 'connect' ? /pierwsze uruchomienie/i : /utwórz własną/i;
   const h = $$('h2,h3', body).find(x => want.test(x.textContent));
@@ -2171,9 +2171,9 @@ function route(){
   render(); window.scrollTo(0, 0);
 }
 /* ---- link do kodu źródłowego (program open source) – odtwarzany przy każdym odświeżeniu ekranu ---- */
-const SRC_URL = 'https://github.com/bzenglish/korepetycje';
+const SRC_URL = 'https://github.com/bzenglish/kajet';
 const SUPPORT_URL = 'https://buycoffee.to/bzenglish';
-const SRC_HTML = `📚 Kajet – darmowy program open source · kod źródłowy: <a href="${SRC_URL}" target="_blank" rel="noopener">github.com/bzenglish/korepetycje</a>`;
+const SRC_HTML = `📚 Kajet – darmowy program open source · kod źródłowy: <a href="${SRC_URL}" target="_blank" rel="noopener">github.com/bzenglish/kajet</a>`;
 function srcFoot(){
   let f = document.getElementById('srcFoot');
   if (!f){ f = document.createElement('footer'); f.id = 'srcFoot'; f.className = 'srcfoot'; }

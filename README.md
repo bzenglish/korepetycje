@@ -3,7 +3,7 @@
 **Kajet** to darmowa aplikacja dla korepetytorów: uczniowie, kalendarz lekcji, płatności, pakiety i notatki z zajęć.
 Działa w przeglądarce na iPhonie, iPadzie, Androidzie, Windows i Macu, także bez internetu.
 
-**👉 Otwórz program: [bzenglish.github.io/korepetycje](https://bzenglish.github.io/korepetycje/)** – możesz od razu wypróbować wersję demo, bez konta i bez Dropboxa.
+**👉 Otwórz program: [bzenglish.github.io/kajet](https://bzenglish.github.io/kajet/)** – możesz od razu wypróbować wersję demo, bez konta i bez Dropboxa.
 
 ## Jak to działa
 
@@ -28,7 +28,7 @@ Dropbox bywa po polsku albo po angielsku, więc podaję obie nazwy: „polska”
 3. Wybierz:
    - **„Dostęp w określonym zakresie” / „Scoped access”**,
    - **„Folder aplikacji” / „App folder”**. To ważne: aplikacja widzi wtedy tylko swój folder, a nie Twoje pozostałe pliki. Nie wybieraj „Full Dropbox”.
-   - **Nazwa** musi być unikalna na świecie, np. `Korepetycje-XY-2027`, gdzie XY to Twoje inicjały.
+   - **Nazwa** musi być unikalna na świecie, np. `Kajet-XY-2027`, gdzie XY to Twoje inicjały.
 4. Zakładka **„Uprawnienia” / „Permissions”**, sekcja „Zakresy indywidualne” / „Individual Scopes”. Ustaw dokładnie tak:
 
    | Uprawnienie | Ustawienie |
@@ -47,7 +47,7 @@ Dropbox bywa po polsku albo po angielsku, więc podaję obie nazwy: „polska”
 5. W menu po lewej kliknij **„Poświadczenia” / „Credentials”** (ikona klucza). Z kolumny **„Klucz”** skopiuj klucz aplikacji: ciąg ok. 15 małych liter i cyfr. Stan „Projektowanie” jest w porządku.
    - **„Klucz tajny” / „App secret” nie jest potrzebny.** Nigdzie go nie wpisuj i nikomu nie podawaj.
    - Zakładka „Ustawienia” (Domeny, Webhooki) nie jest potrzebna, nic tam nie wpisuj.
-   - Na jednym koncie Dropbox wystarczy **jedna** aplikacja Korepetycje.
+   - Na jednym koncie Dropbox wystarczy **jedna** aplikacja (np. Kajet-XY-2027).
 
 ### 2. Pierwsze uruchomienie (komputer)
 
@@ -122,7 +122,7 @@ Rodzic może w każdej chwili sprawdzić zajęcia swojego dziecka – bez logowa
 
 1. Wejdź na [dropbox.com/developers/apps](https://www.dropbox.com/developers/apps) i wybierz swoją aplikację.
 2. Zakładka **„Uprawnienia” / „Permissions”** → zaznacz **sharing.write** (sharing.read zaznaczy się sam) → kliknij **„Zapisz zmiany”** u góry strony (w starszym wyglądzie: „Prześlij” / „Submit” na dole). Po zapisaniu przycisk robi się szary.
-3. W aplikacji Korepetycje: Ustawienia → **„Połącz ponownie z Dropbox”** i zaloguj się jeszcze raz. Zrób to na każdym urządzeniu, z którego chcesz tworzyć linki – nowe uprawnienie działa dopiero po ponownym połączeniu.
+3. W aplikacji Kajet: Ustawienia → **„Połącz ponownie z Dropbox”** i zaloguj się jeszcze raz. Zrób to na każdym urządzeniu, z którego chcesz tworzyć linki – nowe uprawnienie działa dopiero po ponownym połączeniu.
 
 Jeśli tego nie zrobisz, aplikacja przy próbie utworzenia linku sama pokaże tę instrukcję.
 
@@ -237,6 +237,6 @@ Program jest udostępniony na licencji **GNU AGPL-3.0 z dodatkowymi warunkami** 
 
 - Możesz za darmo używać programu, kopiować go, zmieniać i udostępniać innym – także na własnej stronie (np. GitHub Pages).
 - Jeśli udostępniasz program lub jego zmienioną wersję (również jako stronę w internecie), musisz udostępnić jej kod źródłowy na tej samej licencji.
-- **Na stronie musi pozostać widoczny napis z linkiem do oryginalnego repozytorium**: „📚 Kajet – darmowy program open source · kod źródłowy: github.com/bzenglish/korepetycje” – w aplikacji i na stronie dla rodzica. Nie wolno go usuwać, ukrywać ani zmieniać linku.
+- **Na stronie musi pozostać widoczny napis z linkiem do oryginalnego repozytorium**: „📚 Kajet – darmowy program open source · kod źródłowy: github.com/bzenglish/kajet” – w aplikacji i na stronie dla rodzica. Nie wolno go usuwać, ukrywać ani zmieniać linku.
 - Zmieniona wersja musi być oznaczona jako zmieniona (np. „zmodyfikowana wersja – <nazwa>”) i nie może udawać oryginału.
 - Program jest dostarczany „tak jak jest”, bez żadnej gwarancji.

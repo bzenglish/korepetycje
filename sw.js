@@ -1,4 +1,4 @@
-// Kajet – Copyright (C) 2026 bzenglish – https://github.com/bzenglish/korepetycje
+// Kajet – Copyright (C) 2026 bzenglish – https://github.com/bzenglish/kajet
 // SPDX-License-Identifier: AGPL-3.0-only (z dodatkowymi warunkami – patrz plik LICENSE)
 // Kajet – praca bez internetu: najpierw sieć, a gdy jej nie ma – ostatnia zapisana wersja aplikacji.
 // (Dane uczniów NIE są tu przechowywane – tylko pliki samej aplikacji.)
