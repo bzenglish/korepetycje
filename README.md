@@ -3,6 +3,8 @@
 Aplikacja dla korepetytorów: uczniowie, kalendarz lekcji, płatności, pakiety i notatki z zajęć.
 Działa w przeglądarce na iPhonie, iPadzie, Androidzie, Windows i Macu, także bez internetu.
 
+**👉 Otwórz program: [bzenglish.github.io/korepetycje](https://bzenglish.github.io/korepetycje/)** – możesz od razu wypróbować wersję demo, bez konta i bez Dropboxa.
+
 ## Jak to działa
 
 - **Ta strona zawiera tylko kod aplikacji.** Nie ma tu żadnych danych uczniów.
