@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Kajet – Copyright (C) 2026 bzenglish – https://github.com/bzenglish/korepetycje
+  Kajet – Copyright (C) 2026 bzenglish – https://github.com/bzenglish/kajet
   SPDX-License-Identifier: AGPL-3.0-only (z dodatkowymi warunkami – patrz plik LICENSE)
   Widoczny link do oryginalnego repozytorium (stopka) musi pozostać w każdej kopii i zmienionej wersji.
 -->
@@ -16,8 +16,8 @@
 <meta property="og:site_name" content="Kajet">
 <meta property="og:title" content="Kajet – darmowy program dla korepetytorów">
 <meta property="og:description" content="Darmowy program open source dla korepetytorów: kalendarz lekcji, uczniowie, płatności, notatki i link dla rodzica. Dane szyfrowane w Twoim Dropbox.">
-<meta property="og:url" content="https://bzenglish.github.io/korepetycje/">
-<meta property="og:image" content="https://bzenglish.github.io/korepetycje/podglad.png">
+<meta property="og:url" content="https://bzenglish.github.io/kajet/">
+<meta property="og:image" content="https://bzenglish.github.io/kajet/podglad.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Kajet – darmowy program dla korepetytorów">
@@ -2171,9 +2171,9 @@ function route(){
   render(); window.scrollTo(0, 0);
 }
 /* ---- link do kodu źródłowego (program open source) – odtwarzany przy każdym odświeżeniu ekranu ---- */
-const SRC_URL = 'https://github.com/bzenglish/korepetycje';
+const SRC_URL = 'https://github.com/bzenglish/kajet';
 const SUPPORT_URL = 'https://buycoffee.to/bzenglish';
-const SRC_HTML = `📚 Kajet – darmowy program open source · kod źródłowy: <a href="${SRC_URL}" target="_blank" rel="noopener">github.com/bzenglish/korepetycje</a>`;
+const SRC_HTML = `📚 Kajet – darmowy program open source · kod źródłowy: <a href="${SRC_URL}" target="_blank" rel="noopener">github.com/bzenglish/kajet</a>`;
 function srcFoot(){
   let f = document.getElementById('srcFoot');
   if (!f){ f = document.createElement('footer'); f.id = 'srcFoot'; f.className = 'srcfoot'; }

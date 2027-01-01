@@ -1,6 +1,6 @@
 Kajet – aplikacja do prowadzenia korepetycji
 Copyright (C) 2026 bzenglish (https://github.com/bzenglish)
-Original source code: https://github.com/bzenglish/korepetycje
+Original source code: https://github.com/bzenglish/kajet
 
 This program is free software: you can redistribute it and/or modify it
 under the terms of the GNU Affero General Public License as published by
@@ -20,9 +20,9 @@ ADDITIONAL TERMS (Section 7 of the GNU Affero General Public License v3)
    The user interface of this program displays the following notice:
 
      "Kajet – darmowy program open source · kod źródłowy:
-      github.com/bzenglish/korepetycje"
+      github.com/bzenglish/kajet"
 
-   with a working link to https://github.com/bzenglish/korepetycje.
+   with a working link to https://github.com/bzenglish/kajet.
    This notice is an Appropriate Legal Notice and an author attribution.
    Every copy of the program and every modified version that is conveyed,
    or with which users interact remotely (including hosting it on a website

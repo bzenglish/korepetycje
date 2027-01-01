@@ -3,7 +3,7 @@
 **Kajet** to darmowa aplikacja dla korepetytorów: uczniowie, kalendarz lekcji, płatności, pakiety i notatki z zajęć.
 Działa w przeglądarce na iPhonie, iPadzie, Androidzie, Windows i Macu, także bez internetu.
 
-**👉 Otwórz program: [bzenglish.github.io/korepetycje](https://bzenglish.github.io/korepetycje/)** – możesz od razu wypróbować wersję demo, bez konta i bez Dropboxa.
+**👉 Otwórz program: [bzenglish.github.io/kajet](https://bzenglish.github.io/kajet/)** – możesz od razu wypróbować wersję demo, bez konta i bez Dropboxa.
 
 ## Jak to działa
 
@@ -237,6 +237,6 @@ Program jest udostępniony na licencji **GNU AGPL-3.0 z dodatkowymi warunkami** 
 
 - Możesz za darmo używać programu, kopiować go, zmieniać i udostępniać innym – także na własnej stronie (np. GitHub Pages).
 - Jeśli udostępniasz program lub jego zmienioną wersję (również jako stronę w internecie), musisz udostępnić jej kod źródłowy na tej samej licencji.
-- **Na stronie musi pozostać widoczny napis z linkiem do oryginalnego repozytorium**: „📚 Kajet – darmowy program open source · kod źródłowy: github.com/bzenglish/korepetycje” – w aplikacji i na stronie dla rodzica. Nie wolno go usuwać, ukrywać ani zmieniać linku.
+- **Na stronie musi pozostać widoczny napis z linkiem do oryginalnego repozytorium**: „📚 Kajet – darmowy program open source · kod źródłowy: github.com/bzenglish/kajet” – w aplikacji i na stronie dla rodzica. Nie wolno go usuwać, ukrywać ani zmieniać linku.
 - Zmieniona wersja musi być oznaczona jako zmieniona (np. „zmodyfikowana wersja – <nazwa>”) i nie może udawać oryginału.
 - Program jest dostarczany „tak jak jest”, bez żadnej gwarancji.
