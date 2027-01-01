@@ -589,6 +589,7 @@ legend{font-weight:700;padding:0 .3rem}
 .holist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.15rem .8rem;margin:.5rem 0}
 .holn{display:block;color:var(--muted);font-size:.72rem;font-weight:600}
 .dnum .holn{display:inline;font-size:.8rem}
+.suppline{text-align:center;font-size:.78rem;margin:-1.2rem auto 1.4rem;max-width:1200px}.suppline a{color:var(--muted)}
 .srcfoot{display:block!important;visibility:visible!important;opacity:1!important;text-align:center;font-size:.78rem;color:var(--muted);padding:1.2rem 1rem 1.6rem;max-width:1200px;margin:0 auto}
 .srcfoot a,.srcline a{color:inherit;text-decoration:underline}
 .srcline{display:block!important;margin-top:1rem;text-align:center;font-size:.72rem;color:var(--muted);opacity:.85}
@@ -634,6 +635,7 @@ legend{font-weight:700;padding:0 .3rem}
   <h3>Częste pytania</h3>
   <p><b>Czy program jest naprawdę darmowy?</b> Tak. Nie ma płatnych planów ani limitu uczniów.</p>
   <p><b>Gdzie są przechowywane dane?</b> Na Twoim Dropboxie, w zaszyfrowanym pliku. Bez Twojego hasła nikt ich nie odczyta – także autor programu.</p>
+  <p><b>Czy mogę wesprzeć projekt?</b> Tak, dobrowolnie – <a href="https://buycoffee.to/bzenglish" target="_blank" rel="noopener">stawiając autorowi kawę na buycoffee.to</a>. Program pozostaje darmowy dla wszystkich.</p>
   <p><b>Czy mogę najpierw wypróbować?</b> Tak – wersja demo działa od razu, na przykładowych danych, bez łączenia z Dropboxem.</p>
 </section></div>
 
@@ -655,6 +657,7 @@ legend{font-weight:700;padding:0 .3rem}
 <div id="srvbar" style="max-width:1200px;margin:0 auto;padding:1rem 1rem 0"></div>
 <main id="view"></main>
 <footer class="srcfoot" id="srcFoot"></footer>
+<p class="suppline noprint"><a href="https://buycoffee.to/bzenglish" target="_blank" rel="noopener">☕ Wesprzyj projekt</a></p>
 <div id="modals"></div>
 <div id="toast"></div>
 <div id="printArea"></div>
@@ -2148,6 +2151,7 @@ VIEWS.ustawienia = () => {
     <div class="card sec"><h2>Przykładowe dane</h2>
       ${nSample ? `<p class="small">W aplikacji jest ${nSample} przykładowych uczniów wraz z lekcjami.</p><button class="btn danger" data-act="removeSample">Usuń przykładowe dane</button>` : `<p class="small">Przykładowe dane są usunięte. Możesz je wczytać ponownie, żeby coś przetestować (Twoje dane zostaną nietknięte).</p><button class="btn" data-act="loadSample">Wczytaj przykładowe dane</button>`}</div>
     <div class="card sec"><h2>Usuwanie wszystkich danych</h2><p class="small">Usuwa wszystkich uczniów, lekcje i ustawienia z tej przeglądarki.</p><button class="btn danger" data-act="wipeAll">Usuń wszystkie dane</button></div>
+    <div class="card sec support"><h2>☕ Wesprzyj projekt</h2><p class="small" style="margin-top:0">Program jest darmowy i bez reklam. Jeśli oszczędza Ci czas, możesz dobrowolnie postawić autorowi wirtualną kawę – to pomaga rozwijać kolejne funkcje. Wsparcie nie jest wymagane i niczego nie odblokowuje.</p><a class="btn primary" href="${SUPPORT_URL}" target="_blank" rel="noopener">☕ Postaw kawę na buycoffee.to</a></div>
   </div></div>`;
 };
 
@@ -2161,6 +2165,7 @@ function route(){
 }
 /* ---- link do kodu źródłowego (program open source) – odtwarzany przy każdym odświeżeniu ekranu ---- */
 const SRC_URL = 'https://github.com/bzenglish/korepetycje';
+const SUPPORT_URL = 'https://buycoffee.to/bzenglish';
 const SRC_HTML = `📚 Korepetycje – darmowy program open source · kod źródłowy: <a href="${SRC_URL}" target="_blank" rel="noopener">github.com/bzenglish/korepetycje</a>`;
 function srcFoot(){
   let f = document.getElementById('srcFoot');

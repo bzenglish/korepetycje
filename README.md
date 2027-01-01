@@ -187,7 +187,7 @@ Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Us
 
 ## Dla właściciela repozytorium
 
-- **Repozytorium zawiera 8 plików:** `index.html`, `rodzic.html` (strona dla rodzica), `sw.js`, `manifest.webmanifest`, `ikona.png`, `LICENSE` (licencja), `README.md` (ta instrukcja) i pusty plik `.nojekyll`. Ten ostatni sprawia, że GitHub udostępnia README.md bez przeróbek, a aplikacja pokazuje tę instrukcję pod przyciskiem 📖 na ekranie konfiguracji.
+- **Repozytorium zawiera 9 plików:** `index.html`, `rodzic.html` (strona dla rodzica), `sw.js`, `manifest.webmanifest`, `ikona.png`, `LICENSE` (licencja), `README.md` (ta instrukcja) i pusty plik `.nojekyll`. Ten ostatni sprawia, że GitHub udostępnia README.md bez przeróbek, a aplikacja pokazuje tę instrukcję pod przyciskiem 📖 na ekranie konfiguracji. Plik `.github/FUNDING.yml` (w folderze `.github`) dodaje na GitHubie przycisk „Sponsor” z linkiem do wsparcia.
 - **Klucz aplikacji Dropbox nie jest zapisany w repozytorium:** każdy korepetytor wpisuje swój przy pierwszej konfiguracji i zostaje on tylko na jego urządzeniu. (Dawny plik `konfiguracja.json` nie jest już potrzebny – jeśli jest w repozytorium, można go usunąć.)
 - **Aktualizacja:** „Add file” → „Upload files” → przeciągnij nowe pliki → „Commit changes”. Po 1–2 minutach urządzenia dostaną nową wersję; czasem trzeba zamknąć i ponownie otworzyć aplikację. Dane w Dropbox się nie zmieniają.
 - **GitHub Pages:** Settings → Pages → „Deploy from a branch”, `main`, `/ (root)`.
@@ -206,6 +206,10 @@ Każdą kopię można przywrócić: pobierz plik z Dropbox, potem w aplikacji Us
 Strona programu ma opis i dane strukturalne dla wyszukiwarek. Pod ekranem pierwszej konfiguracji (gdy nie podano jeszcze klucza Dropbox) jest sekcja **„O programie”** – krótki opis, funkcje i częste pytania. Osoby, które mają już połączony Dropbox, jej nie widzą. Link dla rodzica (rodzic.html) jest wyłączony z wyszukiwarek.
 
 Aby strona szybciej pojawiła się w Google, można ją zgłosić w Google Search Console (search.google.com/search-console) – dodać adres strony i poprosić o zindeksowanie.
+
+## Wesprzyj projekt
+
+Program jest darmowy i taki zostanie. Jeśli oszczędza Ci czas, możesz dobrowolnie postawić autorowi kawę: **[buycoffee.to/bzenglish](https://buycoffee.to/bzenglish)** ☕
 
 ## Licencja
 
