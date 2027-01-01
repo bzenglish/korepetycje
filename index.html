@@ -2082,12 +2082,12 @@ function afterRender(){
     const pm = E.payMethods.value.split(',').map(x => x.trim()).filter(Boolean); S.payMethods = pm.length ? pm : ['gotówka','przelew'];
     const oldLc = !!S.lateCancel, oldH = S.lateCancelHours || 24;
     S.lateCancel = E.lateCancel.checked; S.lateCancelHours = Math.max(1, Math.min(168, parseInt(E.lateCancelHours.value) || 24));
-    const tsync = oldLc !== S.lateCancel || oldH !== S.lateCancelHours ? termsSyncCancel(oldLc, oldH) : '';
+    const chg = oldLc !== S.lateCancel || oldH !== S.lateCancelHours, tsync = termsSyncCancel();
     S.limitOn = E.limitOn.checked; S.incomeMode = E.incomeMode.value; const L = Object.assign({}, S.qLimits), y0 = new Date().getFullYear();
     [[E.qLimit0, y0], [E.qLimit1, y0 + 1]].forEach(([inp, y]) => { const v = parseNum(inp.value); if (inp.value.trim() === '') delete L[y]; else if (v != null && v > 0) L[y] = v; }); S.qLimits = L;
     save(); render();
     if (tsync === 'ok') toast('Zapisano ustawienia i zaktualizowano regulamin (§ 3 – odwoływanie lekcji). Rodzice zobaczą w linku prośbę o akceptację nowej wersji.', 7000);
-    else if (tsync === 'miss') toast('Zapisano ustawienia. Nie udało się znaleźć zasad odwoływania w Twoim regulaminie – popraw je ręcznie (Ustawienia → Regulamin zajęć).', 8000);
+    else if (tsync === 'miss' && chg) toast('Zapisano ustawienia. Nie udało się znaleźć zasad odwoływania w Twoim regulaminie – popraw je ręcznie (Ustawienia → Regulamin zajęć).', 8000);
     else toast('Zapisano ustawienia'); };
   if (ui.view !== 'ustawienia') availDraft = null;
   availBind(); contactBind(); holidayBind(); scenCardBind();
@@ -3118,13 +3118,16 @@ function openStatement(sid, month){
 /* ---- Regulamin zajęć ---- */
 const hrsPl = h => h + ' ' + (h === 1 ? 'godzinę' : [2, 3, 4].includes(h % 10) && ![12, 13, 14].includes(h % 100) ? 'godziny' : 'godzin');
 const lateTxt = (on, h, hs = hrsPl(h)) => on ? `Lekcja odwołana później niż ${hs} przed rozpoczęciem jest płatna w całości (z pakietu zostaje wtedy wykorzystana jedna lekcja).` : `Odwołanie lekcji później niż ${hs} przed rozpoczęciem może zostać uznane za lekcję płatną – zwłaszcza gdy powtarza się.`;
-// po zmianie zasad odwoływania w ustawieniach: popraw § 3 w zapisanym regulaminie (także gdy był ręcznie edytowany)
-function termsSyncCancel(oldOn, oldH){
+// wyrównaj zasady odwoływania w zapisanym regulaminie (§ 3) do ustawień – niezależnie od liczby godzin, która tam stoi
+function termsSyncCancel(){
   const S = db.settings; if (!S.terms) return 'none';
-  const h = S.lateCancelHours || 24, on = !!S.lateCancel; let t = S.terms;
-  for (const hs of [hrsPl(oldH), oldH + ' godzin']) for (const o of [true, false]) t = t.split(lateTxt(o, oldH, hs)).join(lateTxt(on, h));
-  t = t.replace(/(\d+) godzin[ęy]? przed/g, (m, n) => +n === oldH ? hrsPl(h) + ' przed' : m);
-  if (t === S.terms) return 'miss';
+  const h = S.lateCancelHours || 24, on = !!S.lateCancel, H = '(\\d+)\\s*godzin[ęy]?';
+  const reFree = new RegExp('(bezpłatnie odwołać lub przełożyć najpóźniej )' + H + '( przed)', 'g');
+  const reLate = new RegExp('(?:Lekcja odwołana później niż ' + H + ' przed rozpoczęciem jest płatna w całości \\(z pakietu zostaje wtedy wykorzystana jedna lekcja\\)\\.|Odwołanie lekcji później niż ' + H + ' przed rozpoczęciem może zostać uznane za lekcję płatną – zwłaszcza gdy powtarza się\\.)', 'g');
+  const found = reFree.test(S.terms) || reLate.test(S.terms); reFree.lastIndex = reLate.lastIndex = 0;
+  if (!found) return 'miss';
+  const t = S.terms.replace(reFree, (m, a, n, b) => a + hrsPl(h) + b).replace(reLate, () => lateTxt(on, h));
+  if (t === S.terms) return 'same';
   S.terms = t; S.termsDate = todayKey(); return 'ok';
 }
 function termsTemplate(){
