@@ -558,7 +558,8 @@ legend{font-weight:700;padding:0 .3rem}
   .toolbar input[type=search]{min-width:0}
 }
 @media (max-width:420px){ .row4,.row3{grid-template-columns:1fr 1fr} .mdn{font-size:.7rem} }
-@media print{ .top,nav.main,.btn,.btns{display:none!important} }
+.printonly{display:none}
+@media print{ .top,nav.main,.btn,.btns,.noprint{display:none!important} .printonly{display:inline!important} .tscroll{overflow:visible!important} .card,.tile{break-inside:avoid;box-shadow:none!important} }
 </style>
 </head>
 <body>
@@ -1802,7 +1803,7 @@ VIEWS.podsumowanie = () => {
     if (p === 'paid') r.paid += l.price; if (p === 'pakiet') r.pkg++;
     if (p === 'unpaid') { if (isDue(l)) r.due += l.price; else r.future += l.price; } }
   const od = overdueGroups();
-  return `<div class="page-head"><h1>Podsumowanie miesiąca</h1><div class="nav btns"><button class="btn" data-act="sumNav" data-dir="-1">‹</button><b style="align-self:center;min-width:150px;text-align:center">${cap(a.toLocaleDateString('pl-PL', {month:'long', year:'numeric'}))}</b><button class="btn" data-act="sumNav" data-dir="1">›</button><button class="btn" data-act="exportCSV" data-kind="miesiac">⤓ CSV miesiąca</button><a class="btn" href="#ewidencja">📒 Limit i ewidencja</a></div></div>
+  return `<div class="page-head"><h1>Podsumowanie miesiąca<span class="printonly"> – ${cap(a.toLocaleDateString('pl-PL', {month:'long', year:'numeric'}))}</span></h1><div class="nav btns"><button class="btn" data-act="sumNav" data-dir="-1">‹</button><b style="align-self:center;min-width:150px;text-align:center">${cap(a.toLocaleDateString('pl-PL', {month:'long', year:'numeric'}))}</b><button class="btn" data-act="sumNav" data-dir="1">›</button><button class="btn" data-act="exportCSV" data-kind="miesiac">⤓ CSV miesiąca</button><button class="btn" data-act="printPage">🖨 Drukuj / PDF</button><a class="btn" href="#ewidencja">📒 Limit i ewidencja</a></div></div>
   <div class="tiles">
     <div class="tile"><b>${fmtHours(minutes)}</b><span>przepracowane godziny (${lekcji(collapse(held).length)}${collapse(held).length !== held.length ? ', w tym grupowe' : ''})</span></div>
     <div class="tile"><b style="color:var(--ok)">${fmtMoney(received)}</b><span>otrzymane w tym miesiącu (wg daty wpłaty${recP.length ? ', w tym pakiety' : ''})</span></div>
@@ -2126,6 +2127,7 @@ A.pickImg = d => {
 A.dropImg = async d => { if (!await confirmDialog(d.kind === 'logo' ? '<p>Usunąć logo?</p>' : '<p>Usunąć zdjęcie?</p>', {ok: 'Usuń'})) return; db.settings[d.kind] = ''; save(); render(); };
 A.subjColorReset = d => { delete (db.settings.subjectColors || {})[d.subj]; save(); render(); };
 A.editTerms = () => openTermsEditor();
+A.printPage = () => window.print();
 A.printTerms = d => { if (db.settings.terms) printHtml(termsHtml(db.settings.terms, d.id ? stu(d.id) : null)); };
 A.sendTerms = d => { const s = stu(d.id); if (!s) return; s.termsSent = todayKey(); save(); render(); emailDialog('regulamin', d.id); };
 A.acceptTerms = async d => { const s = stu(d.id); if (!s) return; if (!await confirmDialog(`<p>Zapisać, że <b>${esc(s.name)}</b> (lub rodzic/opiekun) zaakceptował(a) regulamin? Data: ${fmtDate(new Date())}.</p><p class="hint">Najlepiej mieć potwierdzenie: podpisany wydruk albo odpowiedź na e-mail.</p>`, {ok: 'Zapisz akceptację'})) return; s.termsAccepted = {date: todayKey(), version: db.settings.termsDate || todayKey()}; save(); render(); toast('Zapisano akceptację regulaminu'); };
