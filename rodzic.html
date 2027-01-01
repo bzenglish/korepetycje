@@ -66,6 +66,22 @@ main{max-width:760px;margin:0 auto;padding:1rem}
 .muted{color:var(--muted)}.small{font-size:.85rem}
 .note{font-size:.88rem;margin-top:.25rem}
 .msg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:1.2rem;text-align:center;margin-top:2rem}
+.ovl{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:flex-start;justify-content:center;padding:1rem;z-index:50;overflow:auto}
+.dlg{background:var(--card);border-radius:14px;padding:1rem 1.1rem 1.2rem;width:100%;max-width:540px;margin:auto 0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.dlg h2{margin:0 0 .6rem;font-size:1.15rem;display:flex;justify-content:space-between;gap:.5rem}
+.dlg .x{border:0;background:none;font-size:1.5rem;line-height:1;cursor:pointer;color:var(--muted)}
+.dlg textarea{width:100%;box-sizing:border-box;min-height:4rem;font:inherit;padding:.5rem;border:1px solid var(--line);border-radius:8px;margin-top:.25rem}
+.dlg label{display:block;margin-top:.7rem}
+.dlg .chk{display:flex;gap:.45rem;align-items:flex-start}
+.rules{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;font-size:.88rem}
+.rules ul{margin:.3rem 0 0;padding-left:1.1rem}
+.cxs{border-radius:10px;padding:.6rem .8rem;margin-top:.7rem;font-size:.92rem;border:1px solid}
+.cxs.ok{background:#ecfdf5;border-color:#86efac;color:#14532d}
+.cxs.late{background:#fef2f2;border-color:#fca5a5;color:#7f1d1d}
+.cxs.warn{background:#fffbeb;border-color:#fcd34d;color:#78350f}
+.dlg .links{margin-top:.8rem;display:flex;flex-wrap:wrap;gap:.4rem}
+.dlg .links a[aria-disabled="true"]{opacity:.45;pointer-events:none}
+a.ctln.cx{color:var(--bad);margin-left:.8rem}
 .banner{background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:.6rem .8rem;margin-bottom:1rem;font-size:.9rem}
 .bar{height:8px;background:#eef0f3;border-radius:99px;overflow:hidden;margin:.3rem 0}.bar i{display:block;height:100%;background:var(--brand)}
 details summary{cursor:pointer;font-weight:600}
@@ -231,7 +247,7 @@ function show(d, snap){
       <div class="${l.st === 'odwolana' ? 'strike' : ''}"><b>${esc(cap(fLong(l.at)))}</b></div>
       <div><span class="pill ${l.st === 'odwolana' || l.st === 'nieobecnosc' ? 'p-warn' : ''}">${STATUS[l.st]}${l.st === 'odwolana' && l.cb ? (l.cr ? ' – ' + esc(l.cr) : ' przez osobę prowadzącą') : ''}</span>${payPill(l)}${l.pay !== 'free' && l.pay !== 'pakiet' ? `<span class="pill">${money(l.p)}</span>` : ''}${extra(l)}</div>
       ${!notes && (l.st === 'zaplanowana' || l.st === 'trwa') && okUrl(lessonLinks(l).meet) ? `<div style="margin-top:.35rem">${lnk({meet: lessonLinks(l).meet}, true)}</div>` : ''}
-      ${!notes && l.st === 'zaplanowana' && lessonMsg(l) ? `<a class="ctln" href="${esc(lessonMsg(l))}"${/^https:/.test(lessonMsg(l)) ? ' target="_blank" rel="noopener noreferrer"' : ''}>💬 Napisz w sprawie tej lekcji</a>` : ''}
+      ${!notes && l.st === 'zaplanowana' && lessonMsg(l) ? `<a class="ctln" href="${esc(lessonMsg(l))}"${/^https:/.test(lessonMsg(l)) ? ' target="_blank" rel="noopener noreferrer"' : ''}>💬 Napisz w sprawie tej lekcji</a>` : ''}${!notes && !snap && l.st === 'zaplanowana' && cxCh().length ? `<a class="ctln cx" href="#" data-cx="${esc(l.s)}">✕ Poproś o odwołanie</a>` : ''}
       ${notes && l.t ? `<div class="note"><b>Co robiliśmy:</b> ${esc(l.t)}</div>` : ''}${notes && l.h ? `<div class="note"><b>Praca domowa:</b> ${esc(l.h)}</div>` : ''}${notes && l.o ? `<div class="note"><b>Uwaga:</b> ${esc(l.o)}</div>` : ''}
     </div></div>`;
   // kontakt z osobą prowadzącą: d.ct = {ph, w, s, t, sg, e, m, tg, ig, h}
@@ -254,6 +270,10 @@ function show(d, snap){
   // „Napisz w sprawie tej lekcji” – najwygodniejszym kanałem z gotową treścią
   const lessonMsg = l => { const x = fLong(l.at) + ', godz. ' + fTime(l.at), txt = hello(x);
     if (ph && ct.w) return waUrl(txt); if (ph && ct.s) return smsUrl(txt); if (cEmail) return mailUrl(txt, 'Lekcja ' + fDate(l.at) + ' ' + fTime(l.at) + ' – ' + (d.st.name || '')); return ''; };
+  // prośba o odwołanie: kanały z gotową wiadomością
+  const cxMail = cEmail || (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(d.te || '') ? d.te : '');
+  const cxCh = () => [ph && ct.w ? {k: 'wa', n: '💬 Wyślij przez WhatsApp', u: t => waUrl(t), ext: 1} : null, ph && ct.s ? {k: 'sms', n: '✉️ Wyślij SMS-em', u: t => smsUrl(t)} : null,
+    cxMail ? {k: 'mail', n: '✉ Wyślij e-mailem', u: (t, subj) => 'mailto:' + encodeURIComponent(cxMail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(t)} : null].filter(Boolean);
   const lastHw = past.find(l => l.h && l.st === 'odbyla');
   const pk = (d.pk || []).map(p => { const used = p.pu + ls.filter(l => l.pk === p.i && l.st === 'odbyla').length; return Object.assign({}, p, {used, left: p.c - used}); });
   let h = '';
@@ -307,6 +327,48 @@ function show(d, snap){
   if (!snap) h += `<p class="small muted">Dane z dnia ${esc(fDate(parseL(d.gen)))}, ${esc(fTime(parseL(d.gen)))}. Strona pokazuje zawsze najnowszą wersję – odśwież ją, aby zobaczyć zmiany.</p>`;
   $('#app').innerHTML = h;
   if (fsl.length) bindSlots(d, ph && ct.w ? waUrl : null);
+  $('#app').querySelectorAll('[data-cx]').forEach(a => a.onclick = e => { e.preventDefault(); const l = ls.find(x => x.s === a.dataset.cx && x.st === 'zaplanowana'); if (l) cancelDlg(d, l, cxCh()); });
+}
+// okno „Poproś o odwołanie” – zasady z regulaminu i ostrzeżenie o późnym odwołaniu
+const dur = ms => { const m = Math.max(0, Math.round(ms / 60000)), dd = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60), mm = m % 60;
+  return dd >= 2 ? dd + ' dni' + (hh ? ' ' + hh + ' godz.' : '') : (dd ? dd * 24 + hh : hh) ? (dd * 24 + hh) + ' godz.' + (mm && !dd ? ' ' + mm + ' min' : '') : mm + ' min'; };
+function cancelDlg(d, l, ch){
+  const cx = d.cx && typeof d.cx === 'object' ? d.cx : {}, H = Math.max(1, +cx.h || 24), strict = !!cx.lc;
+  const now = new Date(), left = l.at - now, dl = new Date(l.at.getTime() - H * 3600000), late = left < H * 3600000;
+  if (left <= 0){ alert('Ta lekcja już się zaczęła – napisz bezpośrednio do osoby prowadzącej.'); return; }
+  const when = cap(fLong(l.at)) + ' (' + fDate(l.at) + '), godz. ' + fTime(l.at);
+  const cost = l.pay === 'pakiet' ? 'z pakietu zostanie wykorzystana jedna lekcja' : l.pay === 'paid' ? 'wpłata za nią nie przechodzi na inny termin' : l.pay === 'free' ? '' : 'do zapłaty będzie ' + money(l.p);
+  const mustAck = late && strict && l.pay !== 'free';
+  let st;
+  if (!late) st = `<div class="cxs ok">✓ <b>Odwołanie w terminie.</b> Termin bezpłatnego odwołania: <b>${esc(fLong(dl))}, godz. ${esc(fTime(dl))}</b> (zostało jeszcze ${esc(dur(dl - now))}). Lekcja nie będzie płatna${l.pay === 'free' ? '' : ' i można ją odrobić w innym terminie'}.</div>`;
+  else if (strict) st = `<div class="cxs late">⚠ <b>Za późno na bezpłatne odwołanie.</b> Do lekcji zostało tylko ${esc(dur(left))}, a bezpłatnie można było odwołać do ${esc(fDate(dl))}, godz. ${esc(fTime(dl))} (${H} godz. przed lekcją).<br>${l.pay === 'free' ? 'Ta lekcja jest bezpłatna, więc nic nie zapłacisz – ale prosimy o wcześniejsze odwoływanie.' : `Według regulaminu <b>lekcja jest płatna w całości</b> – ${esc(cost)}.`}</div>`;
+  else st = `<div class="cxs warn">⚠ <b>Późne odwołanie.</b> Do lekcji zostało ${esc(dur(left))} – to mniej niż ${H} godz. Według regulaminu osoba prowadząca może uznać tę lekcję za płatną${l.pay === 'free' ? '' : ' (' + esc(cost) + ')'}.</div>`;
+  const w = document.createElement('div'); w.className = 'ovl';
+  w.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cxT"><h2 id="cxT">Prośba o odwołanie lekcji <button class="x" type="button" aria-label="Zamknij">×</button></h2>
+    <div><b>${esc(when)}</b>, ${l.d} min</div>
+    <div class="rules" style="margin-top:.6rem"><b>📜 Zasady odwoływania lekcji</b><ul>
+      <li>Lekcję można <b>bezpłatnie</b> odwołać najpóźniej <b>${H} godz.</b> przed jej rozpoczęciem.</li>
+      <li>${strict ? `Lekcja odwołana później jest <b>płatna w całości</b> (z pakietu zostaje wykorzystana jedna lekcja).` : `Późniejsze odwołanie może zostać uznane za lekcję płatną – zwłaszcza gdy się powtarza.`}</li>
+      <li>Nieobecność bez odwołania jest traktowana jak lekcja odbyta i jest płatna.</li>
+      <li>Lekcję odwołaną w terminie można odrobić w innym, wspólnie ustalonym terminie.</li></ul>
+      ${d.terms ? '<div class="small muted" style="margin-top:.3rem">Pełna treść: „📜 Regulamin zajęć” na dole strony.</div>' : ''}</div>
+    ${st}
+    <label>Powód (opcjonalnie)<textarea id="cxR" maxlength="500" placeholder="np. choroba, wyjazd, sprawdzian w szkole"></textarea></label>
+    ${!late && l.pay !== 'free' ? '<label class="chk"><input type="checkbox" id="cxM" checked> <span>Proszę o odrobienie lekcji w innym terminie</span></label>' : ''}
+    ${mustAck ? '<label class="chk"><input type="checkbox" id="cxA"> <span><b>Rozumiem, że zgodnie z regulaminem ta lekcja będzie płatna.</b></span></label>' : ''}
+    <div class="links">${ch.map(c => `<a class="lb${c.k === 'wa' ? ' wa' : c.k === 'mail' ? ' meet' : ''}" data-k="${c.k}" href="#"${c.ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>${c.n}</a>`).join('')}</div>
+    <div class="small muted" style="margin-top:.6rem">Otworzy się gotowa wiadomość do osoby prowadzącej – wystarczy ją wysłać. To <b>prośba</b>: lekcja zostanie odwołana, gdy osoba prowadząca ją potwierdzi.</div></div>`;
+  document.body.appendChild(w);
+  const close = () => { w.remove(); removeEventListener('keydown', esc1); }, esc1 = e => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', esc1); w.querySelector('.x').onclick = close; w.onclick = e => { if (e.target === w) close(); };
+  const mk = () => {
+    const r = w.querySelector('#cxR').value.trim(), mkp = w.querySelector('#cxM'), ack = w.querySelector('#cxA');
+    const body = `Dzień dobry,\n\nproszę o odwołanie lekcji: ${when}.\nUczeń: ${d.st.name}${r ? '\nPowód: ' + r : ''}${mkp && mkp.checked ? '\n\nProszę o odrobienie lekcji w innym terminie.' : ''}${late ? '\n\n' + (mustAck ? `Wiem, że odwołuję później niż ${H} godz. przed lekcją i zgodnie z regulaminem lekcja jest płatna.` : `Przepraszam, że odwołuję później niż ${H} godz. przed lekcją.`) : ''}\n\nPozdrawiam`;
+    const subj = 'Odwołanie lekcji ' + fDate(l.at) + ' ' + fTime(l.at) + ' – ' + (d.st.name || '');
+    w.querySelectorAll('[data-k]').forEach(a => { const c = ch.find(x => x.k === a.dataset.k); a.href = c.u(c.k === 'mail' ? body : body.replace(/\n\nPozdrawiam$/, ''), subj); a.setAttribute('aria-disabled', ack && !ack.checked ? 'true' : 'false'); });
+  };
+  w.querySelectorAll('textarea,input').forEach(x => x.oninput = x.onchange = mk); mk();
+  w.querySelector(mustAck ? '#cxA' : '#cxR').focus();
 }
 function bindSlots(d, waUrl){
   const card = $('#freeCard'), pick = $('#fPick'), more = $('#fMore');

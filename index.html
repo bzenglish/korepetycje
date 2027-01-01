@@ -3222,7 +3222,7 @@ function parentPayload(s, live){
     bank: S.bankInfo || '', terms: live ? (S.terms || '') : '', td: live ? (S.termsDate || '') : '',
     ta: s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate) ? 1 : 0, te: live ? (S.teacherEmail || '') : '',
     aw: awayAll().filter(a => a.to >= dkey(now)).map(a => ({ f: a.from, t: a.to, r: a.reason, n: a.note || '' })),
-    ct: contactPayload(),
+    ct: contactPayload(), cx: { lc: S.lateCancel ? 1 : 0, h: Math.max(1, +S.lateCancelHours || 24) },
     fs: live && (S.teacherEmail || (contactPayload() || {}).w && (contactPayload() || {}).ph) ? freeSlots(s.duration) : [], fd: +s.duration || 60 };
 }
 const parentBase = () => new URL('rodzic.html', location.href.split('#')[0]).href;
