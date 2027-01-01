@@ -571,6 +571,10 @@ legend{font-weight:700;padding:0 .3rem}
 }
 @media (max-width:420px){ .row4,.row3{grid-template-columns:1fr 1fr} .mdn{font-size:.7rem} }
 .printonly{display:none}
+.scenbar{margin:-.1rem 0 .5rem;gap:.35rem;flex-wrap:wrap}
+.sclist{display:flex;flex-direction:column;gap:.35rem;max-height:55vh;overflow:auto}
+.scopt{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;text-align:left;padding:.55rem .7rem;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.scopt:hover,.scopt:focus-visible{border-color:var(--accent,#4f46e5);background:var(--hover,rgba(79,70,229,.06))}
 .holist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.15rem .8rem;margin:.5rem 0}
 .holn{display:block;color:var(--muted);font-size:.72rem;font-weight:600}
 .dnum .holn{display:inline;font-size:.8rem}
@@ -688,7 +692,7 @@ const ui = { calMode: 'tydzien', calDate: new Date(), sumMonth: new Date(), show
 function emptyDb(){
   return { version: 1,
     settings: { teacherName: '', teacherEmail: '', bankInfo: '', lateCancel: false, lateCancelHours: 24, payMethods: ['gotówka','przelew','BLIK'], lastMethod: 'przelew', lastBackup: null, autoLockMin: 15, limitOn: true, qLimits: {}, incomeMode: 'nalezny', terms: '', termsDate: null, logo: '', photo: '', theme: '', style: '', parentTrash: [], groupLinks: {}, subjectColors: {}, avail: { on: false, days: {}, weeks: 3, notice: 24, step: 30, gap: 0 }, away: [], contact: { phone: '', wa: false, sms: false, tel: false, signal: false, email: false, msgr: '', tg: '', ig: '', hours: '' }, holidays: { on: true, work: [] } },
-    students: [], lessons: [], series: [], packages: [] };
+    students: [], lessons: [], series: [], packages: [], scenarios: [] };
 }
 function migrate(o){
   const e = emptyDb();
@@ -698,7 +702,7 @@ function migrate(o){
   if (!Array.isArray(o.settings.away)) o.settings.away = [];
   o.settings.contact = Object.assign(emptyDb().settings.contact, o.settings.contact || {});
   o.settings.holidays = Object.assign(emptyDb().settings.holidays, o.settings.holidays || {}); if (!Array.isArray(o.settings.holidays.work)) o.settings.holidays.work = [];
-  for (const k of ['students','lessons','series','packages']) if (!Array.isArray(o[k])) o[k] = [];
+  for (const k of ['students','lessons','series','packages','scenarios']) if (!Array.isArray(o[k])) o[k] = [];
   for (const l of o.lessons){ if (!l.notes) l.notes = {topic:'', homework:'', plan:''}; if (!l.history) l.history = []; }
   return o;
 }
@@ -870,6 +874,59 @@ function quarterInfo(d){
     .reduce((x, l) => { const p = payState(l) === 'pakiet' && getPkg(l.packageId); return x + (p ? (kas ? 0 : p.price / p.count) : l.price); }, 0));
   return {a, b, days, sum: run, plan, limit: limitFor(a.getFullYear())};
 }
+/* ---- Scenariusze lekcji: gotowe notatki (temat, praca domowa, plan) do wielokrotnego użycia ---- */
+const SCEN_F = [['topic', 'Co robiliśmy'], ['homework', 'Praca domowa'], ['plan', 'Plan na następne zajęcia']];
+const allSubjects = () => [...new Set(db.students.flatMap(s => subjList(s).map(x => (x.subject || '').trim())).concat(db.scenarios.map(x => x.subject || '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pl'));
+const scenSorted = subj => db.scenarios.slice().sort((a, b) => (subj ? (b.subject === subj) - (a.subject === subj) : 0) || (b.usedAt || '').localeCompare(a.usedAt || '') || a.name.localeCompare(b.name, 'pl'));
+// okno edycji scenariusza; sc = null → nowy (pre: wartości startowe)
+function scenEdit(sc, pre = {}){
+  const v = sc || Object.assign({ name: '', subject: '', topic: '', homework: '', plan: '' }, pre);
+  const m = openModal(sc ? 'Scenariusz lekcji' : 'Nowy scenariusz lekcji', `<form class="form" id="scf">
+    <div class="row2"><label>Nazwa scenariusza<input name="name" required maxlength="120" value="${esc(v.name)}" placeholder="np. Funkcja kwadratowa – wierzchołek"></label>
+    <label>Przedmiot (opcjonalnie)<input name="subject" list="scSubj" value="${esc(v.subject || '')}" placeholder="np. Matematyka"><datalist id="scSubj">${allSubjects().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
+    ${SCEN_F.map(([k, lb]) => `<div class="row"><label>${lb}<textarea name="${k}">${esc(v[k] || '')}</textarea></label></div>`).join('')}
+    <p class="hint">Scenariusz to gotowe notatki, które wstawisz jednym kliknięciem do dowolnej lekcji (przycisk „📋 Wstaw scenariusz” w oknie lekcji). Po wstawieniu możesz je dowolnie zmienić – scenariusz zostaje bez zmian.</p>
+    <div class="actions"><span></span><div class="btns"><button class="btn" type="button" data-act="closeModal">Anuluj</button><button class="btn primary">Zapisz scenariusz</button></div></div></form>`, {wide: true});
+  $('#scf', m).onsubmit = e => { e.preventDefault(); const E = e.target.elements;
+    const o = { name: E.name.value.trim(), subject: E.subject.value.trim(), topic: E.topic.value.trim(), homework: E.homework.value.trim(), plan: E.plan.value.trim() };
+    if (!o.name){ alert('Wpisz nazwę scenariusza.'); return; }
+    if (!o.topic && !o.homework && !o.plan){ alert('Scenariusz jest pusty – wpisz temat, pracę domową albo plan.'); return; }
+    if (sc) Object.assign(sc, o); else db.scenarios.push(Object.assign({ id: uid(), createdAt: todayKey(), usedAt: '' }, o));
+    save(); m.remove(); toast(sc ? 'Zapisano scenariusz' : 'Dodano scenariusz'); if (ui.view === 'ustawienia' && !modalOpen()) render(); else { const c = $('#scenCard'); if (c){ c.outerHTML = scenCard(); scenCardBind(); } } };
+}
+// wybór scenariusza i wstawienie go do pól notatek (E: elementy formularza lekcji)
+function scenPick(E, subj){
+  if (!db.scenarios.length){ toast('Nie masz jeszcze scenariuszy – wpisz notatki i kliknij „💾 Zapisz jako scenariusz”'); return; }
+  const m = openModal('Wstaw scenariusz', `<input type="search" id="scQ" placeholder="🔍 Szukaj po nazwie, przedmiocie lub treści…" autocomplete="off" style="width:100%;margin-bottom:.6rem"><div id="scList" class="sclist"></div><p class="hint">${subj ? 'Na górze scenariusze z przedmiotu „' + esc(subj) + '”, potem ostatnio używane.' : 'Na górze ostatnio używane.'}</p>`, {wide: true});
+  const draw = () => { const q = norm($('#scQ', m).value);
+    const list = scenSorted(subj).filter(x => !q || norm([x.name, x.subject, x.topic, x.homework, x.plan].join(' ')).includes(q));
+    $('#scList', m).innerHTML = list.length ? list.map(x => `<button type="button" class="scopt" data-id="${x.id}"><span><b>${esc(x.name)}</b>${x.subject ? ` <span class="pill">${esc(x.subject)}</span>` : ''}</span><span class="small muted">${esc([x.topic, x.homework && 'Praca domowa: ' + x.homework].filter(Boolean).join(' · ').slice(0, 160))}</span></button>`).join('') : '<div class="empty">Nic nie znaleziono.</div>'; };
+  draw(); $('#scQ', m).oninput = draw; $('#scQ', m).focus();
+  $('#scList', m).onclick = async e => { const b = e.target.closest('[data-id]'); if (!b) return; const x = db.scenarios.find(y => y.id === b.dataset.id); if (!x) return;
+    const filled = SCEN_F.some(([k]) => E[k].value.trim());
+    let mode = 'replace';
+    if (filled){ mode = await choiceDialog('<p>W notatkach tej lekcji coś już jest. Co zrobić?</p>', [{v: 'append', label: 'Dopisz scenariusz pod obecnymi notatkami', cls: 'primary'}, {v: 'replace', label: 'Zastąp obecne notatki scenariuszem'}, {v: null, label: 'Anuluj'}], 'Wstaw scenariusz'); if (!mode) return; }
+    for (const [k] of SCEN_F){ if (!x[k]) { if (mode === 'replace') E[k].value = ''; continue; } E[k].value = mode === 'append' && E[k].value.trim() ? E[k].value.replace(/\s+$/, '') + '\n' + x[k] : x[k]; E[k].dispatchEvent(new Event('input', {bubbles: true})); }
+    x.usedAt = lstr(new Date()); m.remove(); toast('Wstawiono scenariusz „' + x.name + '” – kliknij Zapisz, żeby zapisać lekcję'); };
+}
+function scenBind(m, E, subjFn){
+  $$('[data-scen]', m).forEach(b => b.onclick = () => {
+    if (b.dataset.scen === 'use') return scenPick(E, subjFn());
+    const pre = { subject: subjFn(), name: (E.topic.value.trim().split('\n')[0] || '').slice(0, 120) };
+    SCEN_F.forEach(([k]) => pre[k] = E[k].value.trim());
+    if (!pre.topic && !pre.homework && !pre.plan){ toast('Najpierw wpisz notatki (temat, pracę domową lub plan), potem zapisz je jako scenariusz'); return; }
+    scenEdit(null, pre);
+  });
+}
+function scenCard(){
+  const L = scenSorted('');
+  return `<div class="card sec" id="scenCard"><h2>📋 Scenariusze lekcji <span class="muted small">${L.length}</span></h2>
+    <p class="hint" style="margin-top:0">Gotowe notatki (temat, praca domowa, plan) do wstawiania w lekcjach jednym kliknięciem. Nowy scenariusz zapiszesz też z okna lekcji: „💾 Zapisz jako scenariusz”.</p>
+    ${L.length > 6 ? '<input type="search" id="scF" placeholder="🔍 Filtruj scenariusze…" style="width:100%;margin-bottom:.5rem">' : ''}
+    <div id="scRows">${L.length ? L.map(x => `<div class="list-row" data-s="${esc(norm([x.name, x.subject, x.topic, x.homework, x.plan].join(' ')))}"><div style="min-width:0"><b>${esc(x.name)}</b>${x.subject ? ` <span class="pill">${esc(x.subject)}</span>` : ''}<div class="small muted">${esc((x.topic || x.homework || x.plan).slice(0, 110))}</div></div><div class="btns"><button class="btn sm" data-act="scenEdit" data-id="${x.id}" title="Edytuj">✎</button><button class="btn sm danger" data-act="scenDel" data-id="${x.id}" title="Usuń" aria-label="Usuń scenariusz ${esc(x.name)}">🗑</button></div></div>`).join('') : '<div class="empty">Nie masz jeszcze scenariuszy.</div>'}</div>
+    <button class="btn" data-act="scenNew" style="margin-top:.6rem">+ Nowy scenariusz</button></div>`;
+}
+function scenCardBind(){ const q = $('#scF'); if (q) q.oninput = () => { const v = norm(q.value); $$('#scRows .list-row').forEach(r => r.style.display = r.dataset.s.includes(v) ? '' : 'none'); }; }
 /* ---- Święta: dni ustawowo wolne od pracy w Polsce ---- */
 const HOLI = [['nowy','Nowy Rok'],['3krol','Trzech Króli'],['wlk','Wielkanoc'],['pwlk','Poniedziałek Wielkanocny'],['1maj','Święto Pracy'],['3maj','Święto Konstytucji 3 Maja'],['ziel','Zielone Świątki'],['bcia','Boże Ciało'],['15sie','Wniebowzięcie NMP'],['1lis','Wszystkich Świętych'],['11lis','Święto Niepodległości'],['wig','Wigilia'],['bn1','Boże Narodzenie'],['bn2','Drugi dzień Bożego Narodzenia']];
 const HOLI_N = Object.fromEntries(HOLI), HOLI_Y = new Map();
@@ -1906,6 +1963,7 @@ VIEWS.ustawienia = () => {
     ${contactCard()}
     ${availCard()}
     ${holidayCard()}
+    ${scenCard()}
     <div class="card sec"><h2>Regulamin zajęć</h2>
       ${S.terms ? `<p>📜 Regulamin jest gotowy (wersja z ${S.termsDate ? fmtDate(parseD(S.termsDate)) : '—'}). Zaakceptowało go ${db.students.filter(s => !s.archived && s.termsAccepted && !(S.termsDate && s.termsAccepted.version < S.termsDate)).length} z ${db.students.filter(s => !s.archived).length} uczniów.</p>` : '<p>Regulamin opisuje zasady zajęć: płatności, odwoływanie lekcji, odrabianie i ochronę danych (RODO). Aplikacja przygotuje wzór na podstawie Twoich ustawień.</p>'}
       <div class="btns"><button class="btn ${S.terms ? '' : 'primary'}" data-act="editTerms">${S.terms ? '✎ Edytuj regulamin' : 'Utwórz regulamin'}</button>${S.terms ? '<button class="btn" data-act="printTerms">🖨 Drukuj / PDF</button>' : ''}</div>
@@ -2027,7 +2085,7 @@ function afterRender(){
     [[E.qLimit0, y0], [E.qLimit1, y0 + 1]].forEach(([inp, y]) => { const v = parseNum(inp.value); if (inp.value.trim() === '') delete L[y]; else if (v != null && v > 0) L[y] = v; }); S.qLimits = L;
     save(); toast('Zapisano ustawienia'); render(); };
   if (ui.view !== 'ustawienia') availDraft = null;
-  availBind(); contactBind(); holidayBind();
+  availBind(); contactBind(); holidayBind(); scenCardBind();
   const ls = $('#lockSet');
   if (ls) ls.elements.m.onchange = () => { db.settings.autoLockMin = Math.max(0, parseInt(ls.elements.m.value) || 0); save(); toast('Zapisano'); };
 }
@@ -2044,6 +2102,11 @@ A.calDay = d => { ui.calDate = parseD(d.date); ui.calMode = 'dzien'; if (ui.view
 A.sumNav = d => { const x = ui.sumMonth; ui.sumMonth = new Date(x.getFullYear(), x.getMonth() + (+d.dir), 1); render(); };
 A.toggleArchived = () => { ui.showArchived = !ui.showArchived; render(); };
 A.histAll = d => { ui.histAll = d.id; render(); };
+A.scenNew = () => scenEdit(null);
+A.scenEdit = d => { const x = db.scenarios.find(y => y.id === d.id); if (x) scenEdit(x); };
+A.scenDel = async d => { const x = db.scenarios.find(y => y.id === d.id); if (!x) return;
+  if (!await confirmDialog(`<p>Usunąć scenariusz <b>${esc(x.name)}</b>?</p><p class="small muted">Notatki w lekcjach, do których był już wstawiony, zostają bez zmian.</p>`, {danger: true, ok: 'Usuń scenariusz'})) return;
+  db.scenarios = db.scenarios.filter(y => y !== x); save(); render(); toast('Usunięto scenariusz'); };
 A.openLesson = d => { const l = getLesson(d.id); if (l && isGroup(l)) openGroupDialog(l.groupId); else openLessonDialog(d.id); };
 A.plCreate = d => { const s = stu(d.id); if (s) plCreateFlow(s, false); };
 A.plNew = async d => { const s = stu(d.id); if (!s) return; if (!await confirmDialog('<p>Utworzyć nowy link? <b>Stary link przestanie działać</b> – rodzic będzie potrzebował nowego.</p>', {ok: 'Utwórz nowy link'})) return; plCreateFlow(s, true); };
@@ -2762,6 +2825,7 @@ function openLessonDialog(id, preset = {}){
       <div class="row" id="pkgRow"></div>
     </fieldset>
     <fieldset><legend>Notatki z lekcji</legend>
+      <div class="btns scenbar"><button type="button" class="btn sm" data-scen="use">📋 Wstaw scenariusz</button><button type="button" class="btn sm" data-scen="save">💾 Zapisz jako scenariusz</button></div>
       <div class="row"><label>Co robiliśmy<textarea name="topic">${esc(n.topic)}</textarea></label></div>
       <div class="row"><label>Praca domowa<textarea name="homework">${esc(n.homework)}</textarea></label></div>
       <div class="row" style="margin-bottom:0"><label>Plan na następne zajęcia<textarea name="plan">${esc(n.plan)}</textarea></label></div>
@@ -2773,6 +2837,7 @@ function openLessonDialog(id, preset = {}){
     </div></form>`;
   const m = openModal(isNew ? 'Nowa lekcja' : 'Lekcja – ' + s0.name, body, {wide: true, noFocus: !isNew});
   const f = $('#lf', m), E = f.elements;
+  scenBind(m, E, () => (subjOf(stu(E.studentId.value), E.subjId && E.subjId.value) || {}).subject || '');
   const curStart = () => E.date.value + 'T' + (E.time.value || '00:00');
   const fillPrev = () => {
     const p = prevLesson(E.studentId.value, curStart(), l ? l.id : null, multiSubj(stu(E.studentId.value)) ? E.subjId.value : undefined);
@@ -3324,6 +3389,7 @@ function openGroupDialog(groupId, preset = {}){
       <p class="hint">${hasSeries || isNew ? 'Linki obowiązują dla wszystkich lekcji tej grupy w cyklu. ' : ''}Rodzice uczniów z grupy zobaczą je w swoim linku dla rodzica. Lekcje indywidualne używają linków z profilu ucznia.</p>
     </fieldset>
     <fieldset><legend>Wspólne notatki dla całej grupy</legend>
+      <div class="btns scenbar"><button type="button" class="btn sm" data-scen="use">📋 Wstaw scenariusz</button><button type="button" class="btn sm" data-scen="save">💾 Zapisz jako scenariusz</button></div>
       <div class="row"><label>Co robiliśmy<textarea name="topic">${esc(n.topic)}</textarea></label></div>
       <div class="row"><label>Praca domowa<textarea name="homework">${esc(n.homework)}</textarea></label></div>
       <div class="row" style="margin-bottom:0"><label>Plan na następne zajęcia<textarea name="plan">${esc(n.plan)}</textarea></label></div>
@@ -3335,6 +3401,7 @@ function openGroupDialog(groupId, preset = {}){
     </div></form>`;
   const m = openModal(isNew ? 'Nowa lekcja grupowa' : 'Lekcja grupowa', body, {wide: true, noFocus: !isNew});
   const f = $('#gf', m), E = f.elements;
+  scenBind(m, E, () => { const sj = [...new Set([...rows.values()].map(r => (subjOf(stu(r.sid), r.sj) || {}).subject || ''))]; return sj.length === 1 ? sj[0] : ''; });
   const curStart = () => E.date.value + 'T' + (E.time.value || '00:00');
   // wybór uczniów: wyszukiwarka (wygodna także przy setkach uczniów) + skład ostatnich grup
   const sIdx = new Map(studs.map(s => [s.id, norm([s.name, subjNames(s), s.level].join(' '))]));
