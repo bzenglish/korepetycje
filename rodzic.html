@@ -21,6 +21,16 @@ header h1{margin:0;font-size:1.6rem;line-height:1.25}
 #sub{display:flex;align-items:center;gap:.5rem}
 #tph{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #fff;flex:none}
 @media (max-width:480px){ .hlogo img{max-height:48px;max-width:80px} }
+.htxt{min-width:0}
+.hct[hidden]{display:none}
+.hct{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:.35rem}
+.hct .hl{font-size:.75rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.9}
+.hct .hb{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:flex-end}
+.hct a{display:inline-flex;align-items:center;gap:.3rem;padding:.45rem .8rem;border-radius:999px;background:#fff;color:var(--brand);font-weight:700;font-size:.9rem;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15);white-space:nowrap}
+.hct a:hover{filter:brightness(.95)}
+.hct a.wa{background:#25d366;color:#fff}
+.hct .hh{font-size:.8rem;opacity:.9}
+@media (max-width:700px){ .hwrap{flex-wrap:wrap} .hct{margin-left:0;flex-basis:100%;align-items:flex-start;padding-top:.6rem;border-top:1px solid rgba(255,255,255,.3)} .hct .hb{justify-content:flex-start} }
 header #who{opacity:1;font-weight:700;font-size:1.3rem}
 .links{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.35rem}
 .lb{display:inline-block;padding:.55rem .9rem;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:600}
@@ -72,7 +82,7 @@ footer{max-width:760px;margin:0 auto;padding:0 1rem 2rem;font-size:.8rem;color:v
 </style>
 </head>
 <body>
-<header><div class="hwrap"><div class="hlogo" id="hlogo" hidden></div><div><h1 id="ttl">Zajęcia</h1><div id="who"></div><div id="sub"><img id="tph" alt="" hidden><span id="subt">Podgląd dla rodzica</span></div></div></div></header>
+<header><div class="hwrap"><div class="hlogo" id="hlogo" hidden></div><div class="htxt"><h1 id="ttl">Zajęcia</h1><div id="who"></div><div id="sub"><img id="tph" alt="" hidden><span id="subt">Podgląd dla rodzica</span></div></div><div class="hct" id="hct" hidden></div></div></header>
 <main id="app"><div class="msg">Wczytywanie…</div></main>
 <footer>Strona tylko do odczytu. Dane są zaszyfrowane, a klucz do nich jest tylko w tym linku – nie przekazuj go innym osobom. Zmiany terminów i płatności ustalaj bezpośrednio z osobą prowadzącą zajęcia.</footer>
 <script>
@@ -174,6 +184,7 @@ function show(d, snap){
   $('#hlogo').hidden = !okImg(d.logo); $('#hlogo').innerHTML = okImg(d.logo) ? `<img src="${d.logo}" alt="Logo">` : '';
   $('#tph').hidden = !okImg(d.photo); if (okImg(d.photo)) $('#tph').src = d.photo; else $('#tph').removeAttribute('src');
   if (/^#[0-9a-f]{6}$/i.test(d.st.col || '')){ document.documentElement.style.setProperty('--brand', d.st.col); document.querySelector('meta[name=theme-color]').content = d.st.col; }
+  $('#hct').hidden = true; $('#hct').innerHTML = '';
   const acc = getAcc(), accOk = acc && acc.td === (d.td || '');
   if (!snap && d.terms && !d.ta && !accOk) return termsGate(d, snap, acc);
   const okUrl = u => /^https:\/\//i.test(u || '') ? u : '';
@@ -211,14 +222,14 @@ function show(d, snap){
   const smsUrl = txt => 'sms:+' + ph + '?&body=' + encodeURIComponent(txt);
   const mailUrl = (txt, subj) => 'mailto:' + encodeURIComponent(cEmail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(txt);
   const ctBtns = [];
-  if (ph && ct.w) ctBtns.push(`<a class="lb wa" href="${esc(waUrl(hello()))}" target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>`);
-  if (ph && ct.s) ctBtns.push(`<a class="lb" href="${esc(smsUrl(hello()))}">✉️ SMS</a>`);
-  if (ph && ct.t) ctBtns.push(`<a class="lb" href="tel:+${ph}">📞 Zadzwoń</a>`);
-  if (hd(ct.m)) ctBtns.push(`<a class="lb ms" href="https://m.me/${esc(hd(ct.m))}" target="_blank" rel="noopener noreferrer">💬 Messenger</a>`);
-  if (ph && ct.sg) ctBtns.push(`<a class="lb" href="https://signal.me/#p/+${ph}" target="_blank" rel="noopener noreferrer">🔵 Signal</a>`);
-  if (hd(ct.tg)) ctBtns.push(`<a class="lb" href="https://t.me/${esc(hd(ct.tg))}" target="_blank" rel="noopener noreferrer">✈️ Telegram</a>`);
-  if (hd(ct.ig)) ctBtns.push(`<a class="lb" href="https://ig.me/m/${esc(hd(ct.ig))}" target="_blank" rel="noopener noreferrer">📷 Instagram</a>`);
-  if (cEmail) ctBtns.push(`<a class="lb" href="${esc(mailUrl(hello(), 'Zajęcia – ' + (d.st.name || '')))}">✉ E-mail</a>`);
+  if (ph && ct.w) ctBtns.push(`<a class="wa" href="${esc(waUrl(hello()))}" target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>`);
+  if (ph && ct.s) ctBtns.push(`<a href="${esc(smsUrl(hello()))}">✉️ SMS</a>`);
+  if (ph && ct.t) ctBtns.push(`<a href="tel:+${ph}">📞 Zadzwoń</a>`);
+  if (hd(ct.m)) ctBtns.push(`<a href="https://m.me/${esc(hd(ct.m))}" target="_blank" rel="noopener noreferrer">💬 Messenger</a>`);
+  if (ph && ct.sg) ctBtns.push(`<a href="https://signal.me/#p/+${ph}" target="_blank" rel="noopener noreferrer">🔵 Signal</a>`);
+  if (hd(ct.tg)) ctBtns.push(`<a href="https://t.me/${esc(hd(ct.tg))}" target="_blank" rel="noopener noreferrer">✈️ Telegram</a>`);
+  if (hd(ct.ig)) ctBtns.push(`<a href="https://ig.me/m/${esc(hd(ct.ig))}" target="_blank" rel="noopener noreferrer">📷 Instagram</a>`);
+  if (cEmail) ctBtns.push(`<a href="${esc(mailUrl(hello(), 'Zajęcia – ' + (d.st.name || '')))}">✉ E-mail</a>`);
   // „Napisz w sprawie tej lekcji” – najwygodniejszym kanałem z gotową treścią
   const lessonMsg = l => { const x = fLong(l.at) + ', godz. ' + fTime(l.at), txt = hello(x);
     if (ph && ct.w) return waUrl(txt); if (ph && ct.s) return smsUrl(txt); if (cEmail) return mailUrl(txt, 'Lekcja ' + fDate(l.at) + ' ' + fTime(l.at) + ' – ' + (d.st.name || '')); return ''; };
@@ -243,7 +254,8 @@ function show(d, snap){
     ${okUrl(d.st.drive) || grpL.some(k => okUrl(k.drive)) ? '<p class="small muted" style="margin:.6rem 0 0">Jeśli folder się nie otwiera, poproś osobę prowadzącą o udostępnienie go w Google Drive.</p>' : ''}</div>`;
   h += `<div class="card"><h2>📅 Najbliższe zajęcia</h2>${upcoming.length ? upcoming.slice(0, 8).map(l => row(l, false)).join('') : '<p class="muted">Brak zaplanowanych zajęć.</p>'}
     ${cancelledFuture.length ? `<p class="small muted" style="margin-top:.6rem">Odwołane: ${cancelledFuture.map(l => esc(fDate(l.at) + ' ' + fTime(l.at))).join(', ')}</p>` : ''}</div>`;
-  if (ctBtns.length) h += `<div class="card" id="ctCard"><h2>💬 Kontakt z osobą prowadzącą</h2><div class="links">${ctBtns.join('')}</div>${ct.h ? `<p class="small muted" style="margin:.6rem 0 0">🕘 Odpowiadam: ${esc(ct.h)}</p>` : ''}</div>`;
+  $('#hct').hidden = !ctBtns.length;
+  $('#hct').innerHTML = ctBtns.length ? `<div class="hl">Kontakt z osobą prowadzącą</div><div class="hb">${ctBtns.join('')}</div>${ct.h ? `<div class="hh">🕘 Odpowiadam: ${esc(ct.h)}</div>` : ''}` : '';
   // dni przerwy (urlop, choroba) nigdy nie pokazują terminów – także gdy dane są sprzed dodania przerwy
   const awR = (d.aw || []).filter(a => okD(a.f) && okD(a.t));
   const inAway = t => { const k = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return awR.some(a => k >= a.f && k <= a.t); };
